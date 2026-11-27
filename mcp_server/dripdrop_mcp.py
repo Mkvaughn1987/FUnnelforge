@@ -1035,6 +1035,36 @@ async def tm_dnc(action: str = "list", email: str = "", domain: str = "",
                                      "domain": domain, "reason": reason})
 
 
+@mcp.tool(description=(
+    "Working Sequences: Mike's fixed-script ThriveModal sequences, one per "
+    "industry (Construction, Engineering, Staffing and Recruiting, "
+    "Logistics, Home Healthcare): a LinkedIn connect, 5 emails and 4 calls "
+    "over 11 business days. action='list' shows every sequence and its "
+    "steps. action='start' with industry and contacts=[{email, first_name, "
+    "last_name, company, title}] (or list_name='<saved list>') creates the "
+    "campaign and launches it. The copy is fixed: never write or rewrite "
+    "these emails. inboxslide researches each company and writes the one "
+    "personal sentence itself, and every email then waits on the To Approve "
+    "page; nothing sends until the user approves it there. Optional name "
+    "and start_date (YYYY-MM-DD, default next business day). At most 500 "
+    "contacts per start."
+))
+async def tm_working_sequence(action: str = "list", industry: str = "",
+                              contacts: list | None = None,
+                              list_name: str = "", name: str = "",
+                              start_date: str = "") -> dict:
+    if action == "list":
+        return await _tm_call("tm_working_sequence", None)
+    if action != "start":
+        return {"error": "action must be list or start"}
+    body: dict = {"industry": industry, "name": name, "start_date": start_date}
+    if contacts:
+        body["contacts"] = contacts
+    elif list_name:
+        body["list"] = list_name
+    return await _tm_call("tm_working_sequence", body)
+
+
 # ── connector group A (2026-09-21) begin ──
 @mcp.tool(description=(
     "Edit a campaign's steps, as the campaign editor does. Steps are "

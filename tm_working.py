@@ -285,6 +285,60 @@ def build_steps(seq) -> list:
     return out
 
 
+_KEY_WORDS = {
+    "construction": ("construction", "contractor", "contractors", "gc",
+                     "subcontractor", "builder", "builders"),
+    "engineering": ("engineering", "engineer", "engineers", "design firm",
+                    "a&e", "aec", "civil", "structural", "mep"),
+    "recruitment": ("recruitment", "recruiting", "recruiter", "recruiters",
+                    "staffing", "staffing and recruiting", "search firm",
+                    "agency", "agencies"),
+    "logistics": ("logistics", "3pl", "freight", "trucking", "brokerage",
+                  "freight broker", "carrier", "carriers", "warehousing",
+                  "transportation"),
+    "home_care": ("home care", "home healthcare", "home health care",
+                  "home health", "hospice", "homecare", "private duty"),
+}
+
+
+def resolve_key(text) -> str:
+    """The sequence key for whatever the user called the industry
+    ("Staffing", "home health", "Construction Working Sequence"), or ""."""
+    t = re.sub(r"\s+", " ", str(text or "").strip().lower())
+    t = t.replace("working sequence", "").strip()
+    if not t:
+        return ""
+    for seq in load_sequences():
+        if t in (seq["key"], seq["label"].lower(),
+                 (seq.get("sequence") or "").lower()):
+            return seq["key"]
+    for key, words in _KEY_WORDS.items():
+        if t in words:
+            return key
+    for key, words in _KEY_WORDS.items():
+        if any(re.search(rf"\b{re.escape(w)}\b", t) for w in words):
+            return key
+    return ""
+
+
+def summary(seq) -> dict:
+    """One sequence as the connector lists it: what it is and every step."""
+    steps = []
+    for st in seq.get("steps") or []:
+        kind = st.get("type")
+        row = {"step": st.get("step"), "day": st.get("day"),
+               "type": {"linkedin_connection_request": "linkedin"}.get(kind, kind),
+               "name": st.get("name")}
+        if kind == "email":
+            row["subject"] = st.get("subject")
+            row["ai_writes"] = ("one personal sentence" if st.get("mode") == "ai_prompt"
+                                else "nothing: fixed email")
+        steps.append(row)
+    return {"industry": seq.get("label"), "key": seq.get("key"),
+            "sequence": seq.get("sequence"), "audience": seq.get("audience"),
+            "draft": bool(seq.get("draft")), "steps": steps}
+
+
 def new_campaign(owner: str, key: str, name: str, start: date) -> dict:
     """The draft campaign dict for one Working Sequence (not saved)."""
     seq = sequence(key)

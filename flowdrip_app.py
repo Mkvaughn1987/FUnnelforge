@@ -10002,6 +10002,130 @@ async def api_tm_settings_update(request: Request):
     return JSONResponse(res)
 
 
+@app.get("/api/v1/tm/working")
+async def api_tm_working(request: Request):
+    """Working Sequences (Mike's fixed scripts, tm_working): every industry's
+    sequence and its steps, plus how many emails wait on To Approve."""
+    from starlette.responses import JSONResponse
+
+    owner = _tm_api_owner(request)
+    if not owner:
+        return JSONResponse({"error": "invalid or missing API key"}, status_code=401)
+    _tm_api_bind(owner)
+    if not _is_thrivemodal():
+        return JSONResponse({"error": "not found"}, status_code=404)
+    import tm_working as _tw
+    return JSONResponse({
+        "sequences": [_tw.summary(q) for q in _tw.load_sequences()],
+        "waiting_for_approval": len(_tw.waiting()),
+        "how_it_works": ("The copy is fixed. inboxslide writes one researched "
+                         "sentence into emails 1 to 3 for each company; every "
+                         "email then waits on the To Approve page and nothing "
+                         "sends until the user approves it."),
+    })
+
+
+@app.post("/api/v1/tm/working")
+async def api_tm_working_start(request: Request):
+    """Start a Working Sequence for a list of people.
+
+    Body: {"industry", "contacts": [...]} or {"industry", "list": "<saved
+    list>"}, optional "name" and "start_date" (YYYY-MM-DD, default the next
+    business day). Creates the campaign and launches it, which holds every
+    email on To Approve (tm_working.hold_for_review): nothing sends."""
+    from starlette.responses import JSONResponse
+
+    owner = _tm_api_owner(request)
+    if not owner:
+        return JSONResponse({"error": "invalid or missing API key"}, status_code=401)
+    _tm_api_bind(owner)
+    if not _is_thrivemodal():
+        return JSONResponse({"error": "not found"}, status_code=404)
+    body = await _tm_api_body(request)
+    if body is None:
+        return JSONResponse({"error": "body must be a JSON object"}, status_code=400)
+    import tm_working as _tw
+    key = _tw.resolve_key(body.get("industry"))
+    if not key:
+        return JSONResponse({"error": "industry must be one of: " + ", ".join(
+            q["label"] for q in _tw.load_sequences())}, status_code=400)
+    raw = body.get("contacts")
+    if not isinstance(raw, list):
+        lname = str(body.get("list") or "").strip()
+        if not lname:
+            return JSONResponse({"error": "pass contacts or list"}, status_code=400)
+        if lname not in list_saved_contact_lists():
+            return JSONResponse({"error": f"no saved list named {lname!r}"},
+                                status_code=404)
+        raw = _tm_zi_contacts_on_file(lname)
+    if len(raw) > 500:
+        return JSONResponse({"error": "at most 500 contacts per Working "
+                             "Sequence; split the list"}, status_code=400)
+    contacts, invalid, seen = [], 0, set()
+    for r in raw:
+        c = _tm_api_contact(r)
+        if c is None:
+            invalid += 1
+        elif c["email"] not in seen:
+            seen.add(c["email"])
+            contacts.append(c)
+    if not contacts:
+        return JSONResponse({"error": "no contacts with a valid email",
+                             "invalid_email": invalid}, status_code=400)
+    sd = str(body.get("start_date") or "").strip()
+    start = _add_business_days(date.today(), 1)
+    if sd:
+        try:
+            start = max(date.fromisoformat(sd), date.today())
+        except ValueError:
+            return JSONResponse({"error": "start_date must be YYYY-MM-DD"},
+                                status_code=400)
+    seq = _tw.sequence(key)
+    on_dnc = sum(1 for c in contacts if is_on_dnc(c["email"]))
+
+    def _run():
+        _CURRENT_USER_EMAIL.set(owner)
+        try:
+            _switch_to_user_paths(owner)
+        except Exception:
+            pass
+        import tm_custom_campaign_page as _tmc
+        name = _tmc._unique_camp_name(
+            str(body.get("name") or "").strip()
+            or f"{seq.get('sequence')} {date.today().isoformat()}")
+        camp = _tw.new_campaign(owner, key, name, start)
+        camp.update(contacts=contacts, contact_count=len(contacts),
+                    contact_emails=[c["email"] for c in contacts],
+                    status="active")
+        save_campaign(camp)
+        n = queue_campaign_emails(camp)
+        save_campaign(camp)
+        return camp, n
+
+    try:
+        camp, n = await asyncio.get_event_loop().run_in_executor(None, _run)
+    except Exception as ex:
+        import traceback
+        traceback.print_exc()
+        return JSONResponse({"error": str(ex)}, status_code=500)
+    _cache_campaigns.invalidate()
+    companies = {_norm_company_name(c.get("company")) for c in contacts
+                 if c.get("company")}
+    return JSONResponse({
+        "campaign": camp.get("name"),
+        "campaign_id": Path(camp.get("_path", "")).stem or camp.get("name"),
+        "industry": seq.get("label"), "draft_sequence": bool(seq.get("draft")),
+        "start_date": start.isoformat(),
+        "contacts": len(contacts), "companies": len(companies),
+        "invalid_email": invalid, "on_do_not_contact_not_queued": on_dnc,
+        "emails_waiting_for_approval": n,
+        "next": ("inboxslide is researching each company and writing the "
+                 "personal lines now (about a minute per few companies). "
+                 "Every email waits on To Approve in the sidebar; nothing "
+                 "sends until the user approves it."),
+    })
+
+
 @app.get("/api/v1/tm/dnc")
 async def api_tm_dnc(request: Request):
     """Do Not Contact. ?q= filters by email, domain, name or company."""

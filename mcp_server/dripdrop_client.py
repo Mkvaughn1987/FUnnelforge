@@ -408,6 +408,12 @@ class DripDropClient:
             return await self._tm_get("settings")
         return await self._tm_post("settings", update)
 
+    async def tm_working_sequence(self, body: dict | None = None) -> dict:
+        if not body:
+            return await self._tm_get("working")
+        # Starting creates the campaign and holds every email for approval.
+        return await self._tm_post("working", body, timeout=180.0)
+
     async def tm_dnc(self, body: dict | None = None, q: str = "") -> dict:
         if not body:
             return await self._tm_get("dnc", {"q": q})

@@ -1514,6 +1514,18 @@ TM_POSTING_AGE = [a for a in POSTING_AGE if "30 days" not in a] + [
 TM_POSTING_DEFAULT = "Posted in the last 60 days"
 
 
+# Working Sequences' industries, for the Run a Working Sequence job. Read
+# from tm_working's own data so the two can never disagree.
+def _working_labels():
+    try:
+        import tm_working
+        return [q["label"] for q in tm_working.load_sequences()]
+    except Exception:
+        return ["Construction"]
+
+
+WORKING_LABELS = _working_labels()
+
 SEQUENCES = [
     "Standard Outreach",
     "Quick Intro",
@@ -2520,6 +2532,58 @@ ROUTINES = [
         ],
     },
     {
+        # Mike's fixed-script sequences (tm_working, 2026-11-27): Claude
+        # brings the contact list in and starts it through the connector;
+        # inboxslide writes the one personal line and holds every email on
+        # To Approve. The same sequences start in-app from Start a Campaign.
+        "key": "tm_working",
+        "name": "Run a Working Sequence",
+        "blurb": "Your own scripts for one industry, word for word. Bring "
+                 "the contact list and Claude starts it; inboxslide writes "
+                 "one researched sentence per email and every email waits "
+                 "on To Approve until you OK it.",
+        "example": "Run the Construction Working Sequence on the "
+                   "contractors in the CSV I'm attaching",
+        "tools": ["tm_working_sequence", "tm_contacts", "tm_dnc"],
+        "fields": [
+            F("industry", "Which industry", "details", "select",
+              default=WORKING_LABELS[0], options=WORKING_LABELS,
+              hint="Construction, Engineering and Staffing and Recruiting "
+                   "are your Nooks scripts. Logistics and Home Healthcare "
+                   "are drafts: read them under Start a Campaign first."),
+            F("contacts_from", "Your contact list", "details", "textarea",
+              ask=True,
+              placeholder="e.g. I'll attach the CSV, or my saved list "
+                          "TM - Construction",
+              hint="Attach the file in Claude when you paste the prompt, or "
+                   "name a saved list. Leave it blank and Claude asks you "
+                   "for it.",
+              chips=["I'll attach the CSV in Claude",
+                     "Use my saved list named: "]),
+        ],
+        "steps": [
+            "Call tm_working_sequence action='list' and show me the "
+            "{industry} Working Sequence as a short table: day, step and "
+            "subject. These scripts are final: never write, reword or "
+            "improve any of the copy, and do not draft emails.",
+            "Get my contacts: {contacts_from}. If I have not attached a "
+            "file or named a saved list, stop and ask me for the list: it "
+            "is the one thing you must never guess or find yourself. From "
+            "an attached file, read "
+            "every row and keep email, first name, last name, company and "
+            "title. From a saved list, use its name. Tell me how many "
+            "people at how many companies, and list anyone without a valid "
+            "email. Leave out anyone on my do-not-contact list (tm_dnc).",
+            "Call tm_working_sequence action='start' with industry "
+            "'{industry}' and those contacts (or list_name for a saved "
+            "list). Over 500 people: split them into starts of up to 500 "
+            "and say so.",
+            "Tell me the campaign name and how many emails now wait on To "
+            "Approve, and remind me that nothing sends until I approve each "
+            "one on the To Approve page in inboxslide.",
+        ],
+    },
+    {
         "key": "other",
         "name": "Create Your Own",
         "blurb": "Describe it in your own words and the prompt is built "
@@ -2643,6 +2707,17 @@ STARTERS = [
         "summary": "Find the buyers at one company and build a campaign "
                    "that opens on why I'm writing now.",
         "routine": "tm_one_company",
+        "vals": {},
+    },
+    {
+        "id": "working_seq",
+        "icon": "playlist_add_check",
+        "label": "Run a Working Sequence",
+        "sub": "Your own scripts for one industry. Bring the list; every "
+               "email waits for your OK.",
+        "summary": "Start my Working Sequence for an industry on a contact "
+                   "list I give you.",
+        "routine": "tm_working",
         "vals": {},
     },
     {
@@ -2985,7 +3060,8 @@ TM = Catalogue(
     tile_groups=[
         ("Find new business", ["signal", "lookalike", "displace",
                                "pressure", "season"]),
-        ("Use what you have", ["audience", "account", "one_company"]),
+        ("Use what you have", ["audience", "account", "one_company",
+                               "working_seq"]),
         ("Off script", ["other"]),
     ],
     tile_short={

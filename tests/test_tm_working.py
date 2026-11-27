@@ -492,3 +492,121 @@ def test_approvals_page_draws_ready_and_coming_up(
     fake.log.clear()
     twp.render_approvals(s, lambda: None)
     assert any("Nothing waiting" in x for x in fake.log)
+
+
+# ── Starting one from Claude (connector) and the AI Prompt job ────────────
+
+@pytest.mark.parametrize("said, key", [
+    ("Construction", "construction"), ("staffing", "recruitment"),
+    ("Staffing and Recruiting", "recruitment"), ("recruiting firms", "recruitment"),
+    ("home health", "home_care"), ("Home Healthcare", "home_care"),
+    ("3PL", "logistics"), ("freight brokers", "logistics"),
+    ("Engineering Working Sequence", "engineering"), ("MEP firms", "engineering"),
+    ("bakeries", ""), ("", ""),
+])
+def test_resolve_key(said, key):
+    assert tw.resolve_key(said) == key
+
+
+def test_summary_lists_every_step_and_what_ai_writes():
+    sm = tw.summary(tw.sequence("logistics"))
+    assert sm["draft"] is True and len(sm["steps"]) == 10
+    assert sm["steps"][0]["type"] == "linkedin"
+    emails = [x for x in sm["steps"] if x["type"] == "email"]
+    assert [x["ai_writes"] for x in emails] == (
+        ["one personal sentence"] * 3 + ["nothing: fixed email"] * 2)
+
+
+@pytest.fixture
+def wapi(isolated_appdata, with_user, monkeypatch, tmp_path):
+    import flowdrip_app as fa
+    from fastapi import FastAPI
+    from starlette.testclient import TestClient
+    captured, workers = _stub_queue_env(monkeypatch)
+    monkeypatch.setattr(fa, "_api_keys_path", lambda: tmp_path / "keys.json")
+    monkeypatch.setattr(fa, "_is_thrivemodal", lambda cfg=None: True)
+    monkeypatch.setattr(fa, "_switch_to_user_paths", lambda *a, **k: None)
+    monkeypatch.setattr(fa, "is_on_dnc", lambda e: e == "blocked@x.com")
+    app = FastAPI()
+    app.get("/api/v1/tm/working")(fa.api_tm_working)
+    app.post("/api/v1/tm/working")(fa.api_tm_working_start)
+    client = TestClient(app)
+    key = fa._mint_api_key("tester@example.com")
+    return {"c": client, "h": {"X-API-Key": key}, "queue": captured,
+            "workers": workers}
+
+
+def test_connector_lists_the_sequences(wapi):
+    r = wapi["c"].get("/api/v1/tm/working", headers=wapi["h"])
+    assert r.status_code == 200
+    data = r.json()
+    assert [q["key"] for q in data["sequences"]] == ALL_KEYS
+    assert data["waiting_for_approval"] == 0
+    assert wapi["c"].get("/api/v1/tm/working").status_code == 401
+
+
+def test_connector_start_creates_launches_and_holds_everything(wapi):
+    people = [
+        {"email": "dana@summit.com", "firstName": "Dana", "lastName": "Ruiz",
+         "company": "Summit Builders, Inc.", "title": "President"},
+        {"Email": "lee@summit.com", "FirstName": "Lee", "company": "Summit Builders"},
+        {"email": "dana@summit.com", "first_name": "Dana"},       # duplicate
+        {"email": "not-an-email", "first_name": "X"},
+    ]
+    r = wapi["c"].post("/api/v1/tm/working", headers=wapi["h"],
+                       json={"industry": "contractors", "contacts": people})
+    assert r.status_code == 200, r.text
+    d = r.json()
+    assert d["industry"] == "Construction" and d["contacts"] == 2
+    assert d["companies"] == 1 and d["invalid_email"] == 1
+    assert d["emails_waiting_for_approval"] == 10
+    assert wapi["queue"]["items"] is None                 # nothing to send
+    assert len(tw.waiting()) == 10
+    assert wapi["workers"] == ["tester@example.com"]
+    import flowdrip_app as fa
+    camp = [c for c in fa.load_campaigns() if c.get("name") == d["campaign"]][0]
+    assert camp["status"] == "active" and camp["tm_working"]["key"] == "construction"
+
+
+def test_connector_start_refuses_bad_input(wapi):
+    post = lambda b: wapi["c"].post("/api/v1/tm/working", headers=wapi["h"], json=b)
+    assert "industry must be one of" in post({"industry": "bakeries",
+                                              "contacts": [{"email": "a@b.com"}]}).json()["error"]
+    assert post({"industry": "construction"}).status_code == 400
+    assert post({"industry": "construction", "list": "Nope"}).status_code == 404
+    assert post({"industry": "construction",
+                 "contacts": [{"email": "bad"}]}).status_code == 400
+    assert post({"industry": "construction", "contacts": [{"email": "a@b.com"}],
+                 "start_date": "soon"}).status_code == 400
+
+
+def test_mcp_tool_and_client_method_exist():
+    import ast
+    from pathlib import Path
+    root = Path(__file__).resolve().parent.parent
+    src = (root / "mcp_server/dripdrop_mcp.py").read_text(encoding="utf-8")
+    names = [n.name for n in ast.walk(ast.parse(src))
+             if isinstance(n, ast.AsyncFunctionDef)]
+    assert "tm_working_sequence" in names
+    assert "never write or rewrite" in src
+    client = (root / "mcp_server/dripdrop_client.py").read_text(encoding="utf-8")
+    assert "async def tm_working_sequence" in client
+    assert '_tm_post("working"' in client and '_tm_get("working")' in client
+
+
+def test_ai_prompt_job_starts_it_through_the_connector():
+    import ai_prompts
+    import tm_prompts as t
+    assert t.WORKING_LABELS == [q["label"] for q in tw.load_sequences()]
+    st = t.STARTER_BY_ID["working_seq"]
+    assert st["routine"] == "tm_working"
+    assert any("working_seq" in ids for _g, ids in t.TM.tile_groups)
+    req = ai_prompts._req_from_starter(st, t.TM)
+    req["vals"]["industry"] = "Home Healthcare"
+    p = t.build_prompt(req)
+    assert "tm_working_sequence action='list'" in p
+    assert "industry 'Home Healthcare'" in p
+    assert "never write, reword or improve" in p
+    assert "stop and ask me for the list" in p
+    req["vals"]["contacts_from"] = "my saved list named TM - Home Care"
+    assert "TM - Home Care" in t.build_prompt(req)
