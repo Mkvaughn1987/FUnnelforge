@@ -1383,6 +1383,8 @@ def _derive_tm(r, vals, d):
     if (str(vals.get("sequence") or "") == CUSTOM_SEQUENCE
             and "sequence" in r["field_by_key"]):
         d["template_clause"] = _custom_clause(vals)
+    if r.get("key") == "tm_working":
+        d["contacts_step"] = _ws_contacts_step(r, vals, d)
     if "vertical" not in r["field_by_key"]:
         return
     v = vertical_for(d.get("vertical"))
@@ -1525,6 +1527,100 @@ def _working_labels():
 
 
 WORKING_LABELS = _working_labels()
+
+# One AI Prompt tile per Working Sequence, under its own ThriveModal
+# Sequences heading (Mike 2026-11-27). Each opens with its industry picked.
+_WORKING_ICONS = {"construction": "construction", "engineering": "architecture",
+                  "recruitment": "groups", "logistics": "local_shipping",
+                  "home_care": "medical_services"}
+
+
+def _working_starters():
+    try:
+        import tm_working
+        seqs = tm_working.load_sequences()
+    except Exception:
+        return []
+    return [{
+        "id": "ws_" + q["key"],
+        "icon": _WORKING_ICONS.get(q["key"], "playlist_add_check"),
+        "label": q.get("sequence") or q["label"],
+        "sub": ("Draft: read it under Start a Campaign first. "
+                if q.get("draft") else "Your Nooks scripts, word for word. ")
+               + "Bring the list; every email waits for your OK.",
+        "summary": (f"Start my {q.get('sequence') or q['label']} on a contact "
+                    "list I give you."),
+        "routine": "tm_working",
+        "vals": {"industry": q["label"]},
+    } for q in seqs]
+
+
+WORKING_STARTERS = _working_starters()
+
+# Where a Working Sequence's people come from (Mike 2026-11-27: "add their
+# own contacts, pull from ix or find on zoominfo w claude").
+WS_OWN = "My own list (I'll attach it in Claude)"
+WS_IX = "A saved list in inboxslide"
+WS_ZI = "Find them on ZoomInfo"
+WS_SOURCES = [WS_OWN, WS_IX, WS_ZI]
+
+# Who to reach when Claude finds the people, by Working Sequence.
+WORKING_BUYERS = {
+    "construction": "Owner, President, CEO, COO, VP of Operations, Chief "
+                    "Estimator, Director of Preconstruction, Controller",
+    "engineering": "Principal, President, CEO, COO, Director of Operations, "
+                   "Engineering Manager, CAD Manager",
+    "recruitment": "Owner, President, CEO, Managing Director, VP or "
+                   "Director of Recruiting",
+    "logistics": "Owner, President, CEO, COO, VP or Director of Operations, "
+                 "Controller",
+    "home_care": "Owner, Administrator, Executive Director, Director of "
+                 "Operations, Office Manager",
+}
+
+
+def _ws_source(r, vals):
+    v = str(vals.get("contacts_source") or "").strip()
+    return v if v in WS_SOURCES else WS_OWN
+
+
+_WS_KEEP = ("Keep email, first name, last name, company and title for each "
+            "person. Tell me how many people at how many companies, list "
+            "anyone without a valid email, and leave out anyone on my "
+            "do-not-contact list (tm_dnc).")
+
+
+def _ws_contacts_step(r, vals, d):
+    """Step 2 of Run a Working Sequence, for where the people come from."""
+    import tm_working
+    src = _ws_source(r, vals)
+    seq = tm_working.sequence(tm_working.resolve_key(d.get("industry"))) or {}
+    if src == WS_IX:
+        name = str(vals.get("list_name") or "").strip()
+        return ((f"Use my saved inboxslide list '{name}': call tm_contacts "
+                 f"with list_name '{name}' to read it. " if name else
+                 "Call tm_contacts to see my saved lists, show them to me "
+                 "and ask which one to use. ") + _WS_KEEP
+                + " Then start it with list_name.")
+    if src == WS_ZI:
+        who = (str(vals.get("who_to_reach") or "").strip()
+               or WORKING_BUYERS.get(seq.get("key"),
+                                     "the owner or the head of operations"))
+        return (
+            "Find the people with my ZoomInfo connector. First find "
+            f"{d.get('companies') or 10} companies that fit this sequence's "
+            f"audience ({seq.get('audience') or d.get('industry')}), in "
+            f"{d.get('location') or 'the United States'}, "
+            f"{d.get('company_size') or '20 to 500 employees'}. Skip any company "
+            "already in one of my campaigns (campaigns_list), my clients "
+            "(tm_clients) and anything on tm_dnc. At each company find up to "
+            f"{d.get('contacts_each') or 2} people from these titles, best "
+            f"fit first: {who}. Only people with a work email ZoomInfo shows "
+            "as valid; never guess an email. Show me the list as a table "
+            "(company, person, title, email). " + _WS_KEEP)
+    return ("Use the contact list I attach to this chat. If no file is "
+            "attached, stop and ask me for it: never guess the list or find "
+            "people yourself. Read every row. " + _WS_KEEP)
 
 SEQUENCES = [
     "Standard Outreach",
@@ -2544,36 +2640,45 @@ ROUTINES = [
                  "on To Approve until you OK it.",
         "example": "Run the Construction Working Sequence on the "
                    "contractors in the CSV I'm attaching",
-        "tools": ["tm_working_sequence", "tm_contacts", "tm_dnc"],
+        "tools": ["tm_working_sequence", "tm_contacts", "tm_dnc",
+                  "tm_clients", "campaigns_list"],
         "fields": [
             F("industry", "Which industry", "details", "select",
               default=WORKING_LABELS[0], options=WORKING_LABELS,
               hint="Construction, Engineering and Staffing and Recruiting "
                    "are your Nooks scripts. Logistics and Home Healthcare "
                    "are drafts: read them under Start a Campaign first."),
-            F("contacts_from", "Your contact list", "details", "textarea",
-              ask=True,
-              placeholder="e.g. I'll attach the CSV, or my saved list "
-                          "TM - Construction",
-              hint="Attach the file in Claude when you paste the prompt, or "
-                   "name a saved list. Leave it blank and Claude asks you "
-                   "for it.",
-              chips=["I'll attach the CSV in Claude",
-                     "Use my saved list named: "]),
+            F("contacts_source", "Where the contacts come from", "details",
+              "select", default=WS_OWN, options=WS_SOURCES, refresh=True,
+              hint="Your own file, a list already in inboxslide, or have "
+                   "Claude find them in ZoomInfo."),
+            F("list_name", "Which saved list", "details", "pick",
+              source="contact_lists", pick_first=True,
+              show_if=lambda r, v: _ws_source(r, v) == WS_IX,
+              hint="Your saved contact lists in inboxslide."),
+            F("location", "Where", "details", "text",
+              placeholder="United States",
+              show_if=lambda r, v: _ws_source(r, v) == WS_ZI,
+              hint="A state, a metro or the whole US."),
+            F("company_size", "Company size", "details", "text",
+              placeholder="20 to 500 employees",
+              show_if=lambda r, v: _ws_source(r, v) == WS_ZI),
+            F("companies", "How many companies", "size", "number",
+              default="10", show_if=lambda r, v: _ws_source(r, v) == WS_ZI,
+              hint="Each one gets its own researched line, so start small."),
+            F("contacts_each", "People per company", "size", "number",
+              default="2", show_if=lambda r, v: _ws_source(r, v) == WS_ZI),
+            F("who_to_reach", "Who to reach", "details", "textarea",
+              show_if=lambda r, v: _ws_source(r, v) == WS_ZI,
+              placeholder="Recommended titles for the industry",
+              hint="Leave it blank for the titles that fit the industry."),
         ],
         "steps": [
             "Call tm_working_sequence action='list' and show me the "
             "{industry} Working Sequence as a short table: day, step and "
             "subject. These scripts are final: never write, reword or "
             "improve any of the copy, and do not draft emails.",
-            "Get my contacts: {contacts_from}. If I have not attached a "
-            "file or named a saved list, stop and ask me for the list: it "
-            "is the one thing you must never guess or find yourself. From "
-            "an attached file, read "
-            "every row and keep email, first name, last name, company and "
-            "title. From a saved list, use its name. Tell me how many "
-            "people at how many companies, and list anyone without a valid "
-            "email. Leave out anyone on my do-not-contact list (tm_dnc).",
+            "{contacts_step}",
             "Call tm_working_sequence action='start' with industry "
             "'{industry}' and those contacts (or list_name for a saved "
             "list). Over 500 people: split them into starts of up to 500 "
@@ -2709,17 +2814,7 @@ STARTERS = [
         "routine": "tm_one_company",
         "vals": {},
     },
-    {
-        "id": "working_seq",
-        "icon": "playlist_add_check",
-        "label": "Run a Working Sequence",
-        "sub": "Your own scripts for one industry. Bring the list; every "
-               "email waits for your OK.",
-        "summary": "Start my Working Sequence for an industry on a contact "
-                   "list I give you.",
-        "routine": "tm_working",
-        "vals": {},
-    },
+] + WORKING_STARTERS + [
     {
         "id": "other",
         "icon": "edit_note",
@@ -3060,8 +3155,9 @@ TM = Catalogue(
     tile_groups=[
         ("Find new business", ["signal", "lookalike", "displace",
                                "pressure", "season"]),
-        ("Use what you have", ["audience", "account", "one_company",
-                               "working_seq"]),
+        ("Use what you have", ["audience", "account", "one_company"]),
+        # Mike 2026-11-27: the Working Sequences get their own section.
+        ("ThriveModal Sequences", [st["id"] for st in WORKING_STARTERS]),
         ("Off script", ["other"]),
     ],
     tile_short={

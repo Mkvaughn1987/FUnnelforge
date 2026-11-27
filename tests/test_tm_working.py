@@ -594,19 +594,52 @@ def test_mcp_tool_and_client_method_exist():
     assert '_tm_post("working"' in client and '_tm_get("working")' in client
 
 
+def _flat(text):
+    return " ".join(text.split())
+
+
 def test_ai_prompt_job_starts_it_through_the_connector():
     import ai_prompts
     import tm_prompts as t
     assert t.WORKING_LABELS == [q["label"] for q in tw.load_sequences()]
-    st = t.STARTER_BY_ID["working_seq"]
-    assert st["routine"] == "tm_working"
-    assert any("working_seq" in ids for _g, ids in t.TM.tile_groups)
+    # Its own section, one tile per industry, each with its industry set.
+    groups = dict(t.TM.tile_groups)
+    ids = groups["ThriveModal Sequences"]
+    assert ids == ["ws_" + k for k in ALL_KEYS]
+    assert [h for h, _ in t.TM.tile_groups][-2:] == ["ThriveModal Sequences",
+                                                     "Off script"]
+    for k, q in zip(ids, tw.load_sequences()):
+        st = t.STARTER_BY_ID[k]
+        assert st["routine"] == "tm_working"
+        assert st["label"] == q["sequence"]
+        req = ai_prompts._req_from_starter(st, t.TM)
+        assert req["vals"]["industry"] == q["label"]
+        assert "industry" in req["filled"]
+    st = t.STARTER_BY_ID["ws_home_care"]
+    assert st["sub"].startswith("Draft")
     req = ai_prompts._req_from_starter(st, t.TM)
-    req["vals"]["industry"] = "Home Healthcare"
-    p = t.build_prompt(req)
+    p = _flat(t.build_prompt(req))
     assert "tm_working_sequence action='list'" in p
     assert "industry 'Home Healthcare'" in p
     assert "never write, reword or improve" in p
-    assert "stop and ask me for the list" in p
-    req["vals"]["contacts_from"] = "my saved list named TM - Home Care"
-    assert "TM - Home Care" in t.build_prompt(req)
+    assert "stop and ask me for it" in p
+
+    # Saved list in inboxslide: Claude reads that list and starts with it.
+    req["vals"].update(contacts_source=t.WS_IX, list_name="TM - Home Care")
+    p = _flat(t.build_prompt(req))
+    assert "list_name 'TM - Home Care'" in p and "stop and ask me for it" not in p
+    assert "Where:" not in p
+    # No list named: Claude shows the saved lists and asks.
+    req["vals"]["list_name"] = ""
+    assert "ask which one to use" in _flat(t.build_prompt(req))
+
+    # ZoomInfo: Claude finds them, with the industry's titles by default.
+    req["vals"].update(contacts_source=t.WS_ZI, location="Ohio")
+    p = _flat(t.build_prompt(req))
+    assert "ZoomInfo connector" in p and "in Ohio" in p
+    assert t.WORKING_BUYERS["home_care"] in p
+    assert "never guess an email" in p
+    assert "campaigns_list" in p and "tm_clients" in p
+    req["vals"]["who_to_reach"] = "Owner only"
+    assert "best fit first: Owner only" in _flat(t.build_prompt(req))
+    assert set(t.WORKING_BUYERS) == set(ALL_KEYS)

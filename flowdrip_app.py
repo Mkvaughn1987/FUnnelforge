@@ -11324,6 +11324,7 @@ def _tm_pick_options():
     return {
         "audiences": lambda: [a["name"] for a in load_saved_audiences()],
         "companies": _tm_company_names,
+        "contact_lists": list_saved_contact_lists,
     }
 
 
