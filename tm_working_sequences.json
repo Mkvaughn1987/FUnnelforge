@@ -1,0 +1,576 @@
+{
+  "exported": "2026-11-27",
+  "source": "Nooks (construction, recruitment, engineering); logistics and home_care drafted 2026-11-27 for Mike to approve",
+  "sequences": [
+    {
+      "key": "construction",
+      "label": "Construction",
+      "draft": false,
+      "sequence": "Construction Working Sequence",
+      "source": "Nooks, exported 2026-11-27",
+      "sender": "Mike Vaughn, ThriveModal",
+      "audience": "Leaders at US construction firms: general contractors, specialty subcontractors, civil contractors",
+      "send_mode": "All emails are manual: drafted, then reviewed before sending",
+      "placeholders": {
+        "ai_prompts": "[prospect first name], [prospect company name], [PERSONALIZED LINE] are filled by the model",
+        "fixed_templates": "{{first_name}}, {{company_name}} are merge fields"
+      },
+      "steps": [
+        {
+          "step": 1,
+          "type": "linkedin_connection_request",
+          "day": 0,
+          "delay_minutes": 0,
+          "name": "LinkedIn connection request",
+          "mode": "manual",
+          "invite_note": "",
+          "on_accept": {
+            "delay_minutes": 1440,
+            "type": "linkedin_message",
+            "text": "Thanks for connecting. I spent 14 years in staffing, much of it recruiting for construction firms, before joining ThriveModal, where I help contractors add dedicated estimators and project coordinators in the Philippines. Who handles takeoffs and submittals on your team right now?"
+          },
+          "on_not_accepted": {
+            "wait_minutes": 4320,
+            "type": "inmail",
+            "subject": "From a construction recruiter",
+            "body": "I spent 14 years in staffing, much of it recruiting for construction firms, before joining ThriveModal, where I help contractors add dedicated estimators and project coordinators based in the Philippines.\n\nYou interview and pick the person, they work only for your firm, and it's month to month with no placement fee.\n\nWho handles takeoffs and submittals on your team right now?\n\nMike"
+          }
+        },
+        {
+          "step": 2,
+          "type": "email",
+          "day": 0,
+          "delay_minutes": 0,
+          "name": "Email 1 - intro",
+          "mode": "ai_prompt",
+          "subject": "Why I left my 14-year recruiting desk",
+          "prompt": "You are drafting a first-touch cold email from Mike Vaughn at ThriveModal to a leader at a US construction firm (general contractor, specialty subcontractor or civil contractor). The email body is a fixed script. Reproduce it word for word. You write only ONE sentence yourself (the personalized line) and fill in the prospect's first name and company name.\n\nSUBJECT LINE (use exactly, including capitalization): Why I left my 14-year recruiting desk\n\nEMAIL BODY (reproduce exactly, keeping each paragraph separate):\n\nHi [prospect first name],\n\nAfter 14 years in staffing, much of it recruiting for construction firms, I just made a move into offshore staff augmentation from the Philippines.\n\nWhy? Estimators and project engineers were some of the hardest seats I ever had to fill. And the people already in those seats were usually buried in takeoffs, submittals and paperwork.\n\nMy last recruiting team added 10+ full-time staff in the Philippines at a fraction of US cost, and they consistently hit their KPIs. I joined ThriveModal to bring that model to the contractors I spent my career recruiting for.\n\n[PERSONALIZED LINE]\n\nWhat's different here: you interview and pick the person, they work only for you, and it's month to month with no placement fee.\n\nDo you have a few minutes this week? I'll walk you through how it works and what it could save [prospect company name], up to 60 to 70% depending on the role.\n\nMike\n\nHOW TO WRITE THE PERSONALIZED LINE\n- Research the prospect's firm: what kind of contractor it is (general contractor, specialty subcontractor and its trade, or civil) and the type of projects it builds.\n- Write one sentence, 30 words or fewer, that names what the firm builds and ties it to the back-office load on its estimators and project managers. Example: \"With the commercial and multifamily work Summit builds, I'd guess takeoffs and submittals eat a lot of your team's week.\"\n- If the firm has an open posting for an estimator, project engineer, project coordinator, assistant project manager or project accountant, reference that posting instead.\n- If you cannot confirm what the firm builds, write: \"I'd guess takeoffs and submittals eat a lot of your team's week.\"\n- Never invent a posting, a project, a trade or any other fact.\n\nRULES\n- Do not add, remove or reword any other sentence in the script.\n- Use the company's everyday name, without Inc, LLC or similar.\n- Plain text. No em dashes. No bold, bullets or links.\n- End with the name Mike on its own line. Add nothing after it.\n- Do not add dollar figures, customer names, retention rates, placement counts or guarantees."
+        },
+        {
+          "step": 3,
+          "type": "call",
+          "day": 1,
+          "delay_minutes": 1440,
+          "name": "Call 1"
+        },
+        {
+          "step": 4,
+          "type": "call",
+          "day": 2,
+          "delay_minutes": 1440,
+          "name": "Call 2"
+        },
+        {
+          "step": 5,
+          "type": "email",
+          "day": 3,
+          "delay_minutes": 1440,
+          "name": "Email 2 - following up",
+          "mode": "ai_prompt",
+          "subject": "Following up",
+          "prompt": "You are drafting the second email in a cold sequence from Mike Vaughn at ThriveModal to a leader at a US construction firm (general contractor, specialty subcontractor or civil contractor). The email body is a fixed script. Reproduce it word for word. You write only ONE sentence yourself (the personalized line) and fill in the prospect's first name.\n\nSUBJECT LINE (use exactly, including capitalization): Following up\n\nEMAIL BODY (reproduce exactly, keeping each paragraph separate):\n\nHi [prospect first name],\n\nQuick follow-up on my note.\n\n[PERSONALIZED LINE]\n\nHere's how it works. You tell us the seat: estimator, project coordinator or project accountant. We send three or more vetted candidates with video pre-screens. You interview and pick. They work in your software, on your hours, for you only.\n\nWe employ them and handle payroll, HR and compliance. No placement fee, month to month, and a free replacement if it doesn't work out.\n\nWant me to price one seat both ways, US versus the Philippines, so you can see the gap?\n\nMike\n\nHOW TO WRITE THE PERSONALIZED LINE\nResearch the prospect and their firm, then use the FIRST option below that you can support with a real fact. One sentence, 30 words or fewer, written by someone who has recruited for contractors.\n\nOPTION 1, OPEN POSTING: If the firm has an open posting for an estimator, project engineer, project coordinator, assistant project manager, project accountant or similar office role, reference it. Example: \"I saw you have an estimator seat open, which tells me there are more bids on the board than hands to price them.\"\n\nOPTION 2, THE WORK THEY BUILD: If there is no such posting, pick one specific project type or trade the firm is known for and tie it to the estimating or document work it creates. If it is only typical for their kind of firm and not confirmed, phrase it as \"work like [project type]\" and do not claim they have that project. Example: \"A ground-up multifamily bid means a lot of takeoff before anyone can price it, and somebody on your team is doing that after hours.\"\n\nOPTION 3, THE LEADER'S BACKGROUND: If you cannot support option 2, and the prospect came up through estimating, project management or the field, speak to them as someone who has done the job. Example: \"You came up through estimating, so you know what bid week looks like when the estimator is also doing the takeoff.\"\n\nOPTION 4, THE FIRM'S MIX: If none of the above, use how the firm works (self-perform versus subcontracted, design-build, public bid versus negotiated, single trade versus multi-trade) and tie it to the capacity of its office team. Example: \"Chasing hard-bid public work means pricing a lot of jobs you won't win, usually with the same two estimators.\"\n\nIf you cannot support any option with a real fact, leave the personalized line out entirely.\n\nRULES\n- Never invent a posting, a project, a bid, a client or any other fact.\n- Do not reuse the previous email's line about what the firm builds.\n- Do not add, remove or reword any other sentence in the script.\n- Plain text. No em dashes. No bold, bullets or links.\n- End with the name Mike on its own line. Add nothing after it.\n- Do not add dollar figures, customer names, retention rates, placement counts or guarantees."
+        },
+        {
+          "step": 6,
+          "type": "call",
+          "day": 3,
+          "delay_minutes": 0,
+          "name": "Call 3"
+        },
+        {
+          "step": 7,
+          "type": "email",
+          "day": 5,
+          "delay_minutes": 2880,
+          "name": "Email 3 - what the seat covers",
+          "mode": "ai_prompt",
+          "subject": "What comes off your team's plate",
+          "prompt": "You are drafting the third email in a cold sequence from Mike Vaughn at ThriveModal to a leader at a US construction firm (general contractor, specialty subcontractor or civil contractor). The email body is a fixed script. Reproduce it word for word. You write only ONE sentence yourself (the personalized line) and fill in the prospect's first name.\n\nSUBJECT LINE (use exactly, including capitalization): What comes off your team's plate\n\nEMAIL BODY (reproduce exactly, keeping each paragraph and each list line separate):\n\nHi [prospect first name],\n\nIn my years recruiting for contractors, I rarely met an estimator or project manager who wasn't also doing work a coordinator could handle.\n\n[PERSONALIZED LINE]\n\nHere's what a dedicated seat takes off your team:\n\nQuantity takeoffs and bid prep in Bluebeam\nSubmittal, RFI and change order logs\nShop drawings and as-builts\nJob cost entry, AP and pay apps\n\nYour estimators and project managers stay on bids, clients and the job site. That's the work that wins and builds jobs.\n\nWhich of those is eating the most time on your team right now?\n\nMike\n\nHOW TO WRITE THE PERSONALIZED LINE\n- Research what kind of contractor it is: general contractor, specialty subcontractor or civil contractor.\n- Write one sentence, 25 words or fewer, saying which kind of work on the list above likely weighs most on a firm like theirs. General contractors: submittal and RFI logs, change orders and pay apps. Specialty subcontractors: takeoffs, bid volume and shop drawings. Civil contractors: takeoffs and bid volume.\n- Phrase it as Mike's guess (\"I'd guess...\"), never as a fact about their team.\n- Do not repeat a line used in the earlier emails about what the firm builds or about one specific project type.\n- If you cannot confirm what kind of contractor it is, leave the personalized line out entirely.\n- Never invent a fact.\n\nRULES\n- Do not add, remove or reword any other sentence in the script.\n- The four list items go on four separate lines with no bullet characters, dashes or numbers.\n- Plain text. No em dashes. No bold or links.\n- End with the name Mike on its own line. Add nothing after it.\n- Do not add dollar figures, customer names, retention rates, placement counts or guarantees."
+        },
+        {
+          "step": 8,
+          "type": "call",
+          "day": 5,
+          "delay_minutes": 0,
+          "name": "Call 4"
+        },
+        {
+          "step": 9,
+          "type": "email",
+          "day": 8,
+          "delay_minutes": 4320,
+          "name": "Email 4 - the quality objection",
+          "mode": "fixed_template",
+          "subject": "The question I'd ask too",
+          "body": "Hi {{first_name}},\n\nIf I were in your seat, my first question would be: can someone in the Philippines really do a takeoff or keep up with my project team?\n\nFair question. It was mine too.\n\nShort answer: yes. You don't have to take my word for it. You watch a video pre-screen of every candidate before you interview, so you hear their English and their experience for yourself. You can hand a finalist a sample from a past job before you decide. You pick the person, and if they aren't right once they start, we replace them at no cost.\n\nWe recruit for the software you already run, like Bluebeam. English is an official language in the Philippines. Kids start learning it in first grade, and most of high school and college is taught in it. We also require a bachelor's degree for most placements.\n\nMy suggestion: start with one seat behind the scenes, takeoffs or document control, and judge it from there.\n\nOpen to seeing what a few candidates look like?\n\nMike"
+        },
+        {
+          "step": 10,
+          "type": "email",
+          "day": 11,
+          "delay_minutes": 4320,
+          "name": "Email 5 - last question",
+          "mode": "fixed_template",
+          "subject": "Closing the loop",
+          "body": "Hi {{first_name}},\n\nBefore I stop reaching out, one last question.\n\nIs this a timing thing, or is offshore support just not something you'd consider for {{company_name}}?\n\nEither answer helps. I won't keep following up if it's not a fit.\n\nMike"
+        }
+      ]
+    },
+    {
+      "key": "engineering",
+      "label": "Engineering",
+      "draft": false,
+      "sequence": "Engineering Working Sequence",
+      "source": "Nooks, exported 2026-11-27",
+      "sender": "Mike Vaughn, ThriveModal",
+      "audience": "Leaders at US engineering and design firms: civil, structural, MEP, geotechnical, multi-discipline",
+      "send_mode": "All emails are manual: drafted, then reviewed before sending",
+      "placeholders": {
+        "ai_prompts": "[prospect first name], [prospect company name], [PERSONALIZED LINE] are filled by the model",
+        "fixed_templates": "{{first_name}}, {{company_name}} are merge fields"
+      },
+      "steps": [
+        {
+          "step": 1,
+          "type": "linkedin_connection_request",
+          "day": 0,
+          "delay_minutes": 0,
+          "name": "LinkedIn connection request",
+          "mode": "manual",
+          "invite_note": "",
+          "on_accept": {
+            "delay_minutes": 1440,
+            "type": "linkedin_message",
+            "text": "Thanks for connecting. I spent 14 years in staffing, much of it recruiting for engineering and construction firms, before joining ThriveModal, where I help engineering firms add dedicated CAD drafters and project coordinators in the Philippines. Who picks up the redlines on your team right now?"
+          },
+          "on_not_accepted": {
+            "wait_minutes": 4320,
+            "type": "inmail",
+            "subject": "From an engineering recruiter",
+            "body": "I spent 14 years in staffing, much of it recruiting for engineering and construction firms, before joining ThriveModal, where I help engineering firms add dedicated CAD drafters and project coordinators based in the Philippines.\n\nYou interview and pick the person, they work only for your firm, and it's month to month with no placement fee.\n\nWho picks up the redlines on your team right now?\n\nMike"
+          }
+        },
+        {
+          "step": 2,
+          "type": "email",
+          "day": 0,
+          "delay_minutes": 0,
+          "name": "Email 1 - intro",
+          "mode": "ai_prompt",
+          "subject": "Why I left my 14-year recruiting desk",
+          "prompt": "You are drafting a first-touch cold email from Mike Vaughn at ThriveModal to a leader at a US engineering or design firm (civil, structural, mechanical, electrical, plumbing, geotechnical or multi-discipline architecture and engineering). The email body is a fixed script. Reproduce it word for word. You write only ONE sentence yourself (the personalized line) and fill in the prospect's first name and company name.\n\nSUBJECT LINE (use exactly, including capitalization): Why I left my 14-year recruiting desk\n\nEMAIL BODY (reproduce exactly, keeping each paragraph separate):\n\nHi [prospect first name],\n\nAfter 14 years in staffing, much of it recruiting for engineering and construction firms, I just made a move into offshore staff augmentation from the Philippines.\n\nWhy? Engineers and drafters were some of the hardest seats I ever had to fill. And the engineers already in those seats were usually buried in drafting, redlines and paperwork.\n\nMy last recruiting team added 10+ full-time staff in the Philippines at a fraction of US cost, and they consistently hit their KPIs. I joined ThriveModal to bring that model to the firms I spent my career recruiting for.\n\n[PERSONALIZED LINE]\n\nWhat's different here: you interview and pick the person, they work only for you, and it's month to month with no placement fee.\n\nDo you have a few minutes this week? I'll walk you through how it works and what it could save [prospect company name], up to 60 to 70% depending on the role.\n\nMike\n\nHOW TO WRITE THE PERSONALIZED LINE\n- Research the prospect's firm: its discipline (civil, structural, MEP, geotechnical, multi-discipline) and the type of projects it designs.\n- Write one sentence, 30 words or fewer, that names what the firm designs and ties it to the production load on its engineers. Example: \"With the site and land development work Ridgeline designs, I'd guess drafting and redlines eat a lot of your engineers' week.\"\n- If the firm has an open posting for a CAD drafter, CAD technician, designer, project coordinator or project accountant, reference that posting instead.\n- If you cannot confirm what the firm designs, write: \"I'd guess drafting and redlines eat a lot of your engineers' week.\"\n- Never invent a posting, a project, a discipline or any other fact.\n\nRULES\n- Do not add, remove or reword any other sentence in the script.\n- Use the company's everyday name, without Inc, LLC or similar.\n- Plain text. No em dashes. No bold, bullets or links.\n- End with the name Mike on its own line. Add nothing after it.\n- Do not add dollar figures, customer names, retention rates, placement counts or guarantees."
+        },
+        {
+          "step": 3,
+          "type": "call",
+          "day": 1,
+          "delay_minutes": 1440,
+          "name": "Call 1"
+        },
+        {
+          "step": 4,
+          "type": "call",
+          "day": 2,
+          "delay_minutes": 1440,
+          "name": "Call 2"
+        },
+        {
+          "step": 5,
+          "type": "email",
+          "day": 3,
+          "delay_minutes": 1440,
+          "name": "Email 2 - following up",
+          "mode": "ai_prompt",
+          "subject": "Following up",
+          "prompt": "You are drafting the second email in a cold sequence from Mike Vaughn at ThriveModal to a leader at a US engineering or design firm (civil, structural, mechanical, electrical, plumbing, geotechnical or multi-discipline architecture and engineering). The email body is a fixed script. Reproduce it word for word. You write only ONE sentence yourself (the personalized line) and fill in the prospect's first name.\n\nSUBJECT LINE (use exactly, including capitalization): Following up\n\nEMAIL BODY (reproduce exactly, keeping each paragraph separate):\n\nHi [prospect first name],\n\nQuick follow-up on my note.\n\n[PERSONALIZED LINE]\n\nHere's how it works. You tell us the seat: CAD drafter, project coordinator or project accountant. We send three or more vetted candidates with video pre-screens. You interview and pick. They work in your software, to your standards, on your hours, for you only.\n\nWe employ them and handle payroll, HR and compliance. No placement fee, month to month, and a free replacement if it doesn't work out.\n\nWant me to price one seat both ways, US versus the Philippines, so you can see the gap?\n\nMike\n\nHOW TO WRITE THE PERSONALIZED LINE\nResearch the prospect and their firm, then use the FIRST option below that you can support with a real fact. One sentence, 30 words or fewer, written by someone who has recruited for engineering firms.\n\nOPTION 1, OPEN POSTING: If the firm has an open posting for a CAD drafter, CAD technician, designer, project coordinator, project accountant or similar production or office role, reference it. Example: \"I saw you have a CAD technician seat open, which tells me there is more design work than production hands.\"\n\nOPTION 2, THE WORK THEY DESIGN: If there is no such posting, pick one specific discipline, project type or service the firm is known for and tie it to the drafting or document work it creates. If it is only typical for their kind of firm and not confirmed, phrase it as \"work like [project type]\" and do not claim they have that project. Example: \"A site plan goes through a lot of redline rounds before it's permitted, and somebody on your team is picking those up.\"\n\nOPTION 3, THE LEADER'S BACKGROUND: If you cannot support option 2, and the prospect is a licensed engineer or came up through design or production, speak to them as someone who has done the job. Example: \"You came up through design, so you know how much of an engineer's week goes to picking up redlines.\"\n\nOPTION 4, THE FIRM'S MIX: If none of the above, use how the firm works (single discipline versus multi-discipline, public versus private clients, design-build partnerships) and tie it to the capacity of its production team. Example: \"Running civil and structural under one roof means two sets of deadlines, usually landing on the same few drafters.\"\n\nIf you cannot support any option with a real fact, leave the personalized line out entirely.\n\nRULES\n- Never invent a posting, a project, a client or any other fact.\n- Do not reuse the previous email's line about what the firm designs.\n- Do not add, remove or reword any other sentence in the script.\n- Plain text. No em dashes. No bold, bullets or links.\n- End with the name Mike on its own line. Add nothing after it.\n- Do not add dollar figures, customer names, retention rates, placement counts or guarantees."
+        },
+        {
+          "step": 6,
+          "type": "call",
+          "day": 3,
+          "delay_minutes": 0,
+          "name": "Call 3"
+        },
+        {
+          "step": 7,
+          "type": "email",
+          "day": 5,
+          "delay_minutes": 2880,
+          "name": "Email 3 - what the seat covers",
+          "mode": "ai_prompt",
+          "subject": "What comes off your engineers' plate",
+          "prompt": "You are drafting the third email in a cold sequence from Mike Vaughn at ThriveModal to a leader at a US engineering or design firm (civil, structural, mechanical, electrical, plumbing, geotechnical or multi-discipline architecture and engineering). The email body is a fixed script. Reproduce it word for word. You write only ONE sentence yourself (the personalized line) and fill in the prospect's first name.\n\nSUBJECT LINE (use exactly, including capitalization): What comes off your engineers' plate\n\nEMAIL BODY (reproduce exactly, keeping each paragraph and each list line separate):\n\nHi [prospect first name],\n\nIn my years recruiting for engineering firms, I rarely met an engineer who wasn't also doing work a drafter or coordinator could handle.\n\n[PERSONALIZED LINE]\n\nHere's what a dedicated seat takes off your team:\n\nCAD drafting and plan set production\nRedlines and markup pickup\nSubmittal and RFI logs\nProject setup, timesheets and billing support\n\nYour engineers stay on design, clients and the work that needs their stamp. That's the work that bills.\n\nWhich of those is eating the most time on your team right now?\n\nMike\n\nHOW TO WRITE THE PERSONALIZED LINE\n- Research the firm's discipline: civil, structural, MEP, geotechnical or multi-discipline.\n- Write one sentence, 25 words or fewer, saying which kind of work on the list above likely weighs most on a firm like theirs. Civil and site firms: plan set production and redline rounds. Structural and MEP firms: drawing updates, markups, and submittal and RFI logs. Multi-discipline firms: project setup and billing support.\n- Phrase it as Mike's guess (\"I'd guess...\"), never as a fact about their team.\n- Do not repeat a line used in the earlier emails about what the firm designs or about one specific project type.\n- If you cannot confirm the firm's discipline, leave the personalized line out entirely.\n- Never invent a fact.\n\nRULES\n- Do not add, remove or reword any other sentence in the script.\n- The four list items go on four separate lines with no bullet characters, dashes or numbers.\n- Plain text. No em dashes. No bold or links.\n- End with the name Mike on its own line. Add nothing after it.\n- Do not add dollar figures, customer names, retention rates, placement counts or guarantees."
+        },
+        {
+          "step": 8,
+          "type": "call",
+          "day": 5,
+          "delay_minutes": 0,
+          "name": "Call 4"
+        },
+        {
+          "step": 9,
+          "type": "email",
+          "day": 8,
+          "delay_minutes": 4320,
+          "name": "Email 4 - the quality objection",
+          "mode": "fixed_template",
+          "subject": "The question I'd ask too",
+          "body": "Hi {{first_name}},\n\nIf I were in your seat, my first question would be: can someone in the Philippines really work on my drawings to my standards?\n\nFair question. It was mine too.\n\nShort answer: yes. You don't have to take my word for it. You watch a video pre-screen of every candidate before you interview, so you hear their English and their experience for yourself. You can hand a finalist a sample from a past project before you decide. You pick the person, and if they aren't right once they start, we replace them at no cost.\n\nWe recruit for the software you already run, like AutoCAD and Bluebeam. English is an official language in the Philippines. Kids start learning it in first grade, and most of high school and college is taught in it. We also require a bachelor's degree for most placements.\n\nMy suggestion: start with one seat behind the scenes, drafting and redlines, and judge it from there.\n\nOpen to seeing what a few candidates look like?\n\nMike"
+        },
+        {
+          "step": 10,
+          "type": "email",
+          "day": 11,
+          "delay_minutes": 4320,
+          "name": "Email 5 - last question",
+          "mode": "fixed_template",
+          "subject": "Closing the loop",
+          "body": "Hi {{first_name}},\n\nBefore I stop reaching out, one last question.\n\nIs this a timing thing, or is offshore support just not something you'd consider for {{company_name}}?\n\nEither answer helps. I won't keep following up if it's not a fit.\n\nMike"
+        }
+      ]
+    },
+    {
+      "key": "recruitment",
+      "label": "Staffing and Recruiting",
+      "draft": false,
+      "sequence": "Recruitment Working Sequence",
+      "source": "Nooks, exported 2026-11-27",
+      "sender": "Mike Vaughn, ThriveModal",
+      "audience": "Leaders at US staffing and recruiting firms",
+      "send_mode": "All emails are manual: drafted, then reviewed before sending",
+      "placeholders": {
+        "ai_prompts": "[prospect first name], [prospect company name], [PERSONALIZED LINE] are filled by the model",
+        "fixed_templates": "{{first_name}}, {{company_name}} are merge fields"
+      },
+      "steps": [
+        {
+          "step": 1,
+          "type": "linkedin_connection_request",
+          "day": 0,
+          "delay_minutes": 0,
+          "name": "LinkedIn connection request",
+          "mode": "manual",
+          "invite_note": "Hi {{first_name}} - I spent 14 years in recruitment and successfully integrated a Filipino sourcing & recruiting team. It was so successful, I just moved over to staffing offshore to help other staffing companies. Would love to see if I can help out {{company_name}}.",
+          "on_accept": {
+            "delay_minutes": 1440,
+            "type": "linkedin_message",
+            "text": "Thanks for connecting. I spent 14 years in staffing before joining ThriveModal, where I help recruiting firms add dedicated sourcers and coordinators in the Philippines. Who is doing the sourcing on your desk right now?"
+          },
+          "on_not_accepted": {
+            "wait_minutes": 4320,
+            "type": "inmail",
+            "subject": "One recruiter to another",
+            "body": "I spent 14 years in staffing before joining ThriveModal, where I help recruiting firms add dedicated sourcers and coordinators based in the Philippines.\n\nYou interview and pick the person, they work only for your firm, and it's month to month with no placement fee.\n\nWho is doing the sourcing on your desk right now?\n\nMike"
+          }
+        },
+        {
+          "step": 2,
+          "type": "email",
+          "day": 0,
+          "delay_minutes": 0,
+          "name": "Email 1 - intro",
+          "mode": "ai_prompt",
+          "subject": "Why I left my 14-year recruiting desk",
+          "prompt": "You are drafting a first-touch cold email from Mike Vaughn at ThriveModal to a leader at a US staffing or recruiting firm. The email body is a fixed script. Reproduce it word for word. You write only ONE sentence yourself (the personalized line) and fill in the prospect's first name and company name.\n\nSUBJECT LINE (use exactly, including capitalization): Why I left my 14-year recruiting desk\n\nEMAIL BODY (reproduce exactly, keeping each paragraph separate):\n\nHi [prospect first name],\n\nAfter a successful 14 years in staffing, I just made a move into offshore staff augmentation from the Philippines.\n\nWhy? My last team brought on 10+ recruiters in the Philippines at a fraction of the cost of a US sourcer or recruiter, and they consistently hit their KPIs. I recommended the same model to a few other agencies and it worked for them too.\n\nI knew I'd found something and wanted to bring it to my peers, so I joined ThriveModal to build out their recruiting practice.\n\n[PERSONALIZED LINE]\n\nWhat's different here: you interview and pick the person, they work only for you, and it's month to month with no placement fee.\n\nDo you have a few minutes this week? I'll walk you through how it works and what it could save [prospect company name], up to 60 to 70% depending on the role.\n\nMike\n\nHOW TO WRITE THE PERSONALIZED LINE\n- Research the prospect's firm: the industries and roles it places.\n- Write one sentence, 30 words or fewer, that names what the firm places and ties it to the sourcing load on their recruiters. Example: \"With the range Wheelhouse covers, from accounting and finance to real estate, I'd guess sourcing eats a lot of your recruiters' day.\"\n- If the firm has an open posting for a sourcer, recruiting coordinator or junior recruiter, reference that posting instead.\n- If you cannot confirm the firm's niche, write: \"I'd guess sourcing eats a lot of your recruiters' day.\"\n- Never invent a posting, a niche or any other fact.\n\nRULES\n- Do not add, remove or reword any other sentence in the script.\n- Use the company's everyday name, without Inc, LLC or similar.\n- Plain text. No em dashes. No bold, bullets or links.\n- End with the name Mike on its own line. Add nothing after it.\n- Do not add dollar figures, customer names, retention rates, placement counts or guarantees."
+        },
+        {
+          "step": 3,
+          "type": "call",
+          "day": 1,
+          "delay_minutes": 1440,
+          "name": "Call 1"
+        },
+        {
+          "step": 4,
+          "type": "call",
+          "day": 2,
+          "delay_minutes": 1440,
+          "name": "Call 2"
+        },
+        {
+          "step": 5,
+          "type": "email",
+          "day": 3,
+          "delay_minutes": 1440,
+          "name": "Email 2 - following up",
+          "mode": "ai_prompt",
+          "subject": "Following up",
+          "prompt": "You are drafting the second email in a cold sequence from Mike Vaughn at ThriveModal to a leader at a US staffing or recruiting firm. The email body is a fixed script. Reproduce it word for word. You write only ONE sentence yourself (the personalized line) and fill in the prospect's first name.\n\nSUBJECT LINE (use exactly, including capitalization): Following up\n\nEMAIL BODY (reproduce exactly, keeping each paragraph separate):\n\nHi [prospect first name],\n\nQuick follow-up on my note.\n\n[PERSONALIZED LINE]\n\nHere's how it works. You tell us the seat: sourcer, recruiting coordinator or full recruiter. We send three or more vetted candidates with video pre-screens. You interview and pick. They work in your ATS, on your hours, for you only.\n\nWe employ them and handle payroll, HR and compliance. No placement fee, month to month, and a free replacement if it doesn't work out.\n\nWant me to price one seat both ways, US versus the Philippines, so you can see the gap?\n\nMike\n\nHOW TO WRITE THE PERSONALIZED LINE\nResearch the prospect and their firm, then use the FIRST option below that you can support with a real fact. One sentence, 30 words or fewer, written recruiter to recruiter.\n\nOPTION 1, OPEN INTERNAL POSTING: If the firm itself has an open posting for a sourcer, recruiter, recruiting coordinator or similar internal role, reference it. Example: \"I saw you have a sourcer seat open, which tells me the desk has more searches than hands.\"\n\nOPTION 2, A ROLE THEY RECRUIT FOR: If there is no internal posting, pick one specific role the firm recruits for its clients: one it is working now, one it has placed before, or one that is standard for the industries it serves. Tie it to the sourcing time that search takes. If the role is only typical for their industry and not confirmed, phrase it as \"a role like [role]\" and do not claim they have that search open. Example: \"A staff accountant search takes a long list to get to three people worth submitting, and somebody on your team is building that list.\"\n\nOPTION 3, THE LEADER'S BACKGROUND: If you cannot support option 2, and the prospect has founded, sold or run a recruiting firm or desk, speak to them as someone who has done the job. Example: \"You've built and sold a search firm before, so you know what a desk looks like when the recruiters are also the sourcers.\"\n\nOPTION 4, THE FIRM'S DESK MIX: If none of the above, use how the firm splits its work (contract, temp, direct hire, executive search) and tie it to recruiter capacity. Example: \"Running contract and direct hire side by side means two pipelines to keep full, usually with the same recruiters.\"\n\nIf you cannot support any option with a real fact, leave the personalized line out entirely.\n\nRULES\n- Never invent a posting, a search, a placement or any other fact.\n- Do not reuse the previous email's line about the industries the firm places.\n- Do not add, remove or reword any other sentence in the script.\n- Plain text. No em dashes. No bold, bullets or links.\n- End with the name Mike on its own line. Add nothing after it.\n- Do not add dollar figures, customer names, retention rates, placement counts or guarantees."
+        },
+        {
+          "step": 6,
+          "type": "call",
+          "day": 3,
+          "delay_minutes": 0,
+          "name": "Call 3"
+        },
+        {
+          "step": 7,
+          "type": "email",
+          "day": 5,
+          "delay_minutes": 2880,
+          "name": "Email 3 - what the seat covers",
+          "mode": "ai_prompt",
+          "subject": "What a sourcer takes off your desk",
+          "prompt": "You are drafting the third email in a cold sequence from Mike Vaughn at ThriveModal to a leader at a US staffing or recruiting firm. The email body is a fixed script. Reproduce it word for word. You write only ONE sentence yourself (the personalized line) and fill in the prospect's first name.\n\nSUBJECT LINE (use exactly, including capitalization): What a sourcer takes off your desk\n\nEMAIL BODY (reproduce exactly, keeping each paragraph and each list line separate):\n\nHi [prospect first name],\n\nWhen I ran a desk, the hours that never made me money were the ones I spent building lists.\n\n[PERSONALIZED LINE]\n\nHere's what a dedicated sourcer or coordinator takes off your recruiters:\n\nBuilding and cleaning candidate lists\nFirst-pass screens and resume review\nInterview scheduling and follow-up\nKeeping the ATS current\n\nYour recruiters stay on the phone with clients and candidates. That's the work that bills.\n\nWhich of those is eating the most time on your team right now?\n\nMike\n\nHOW TO WRITE THE PERSONALIZED LINE\n- Research how the firm splits its work: contract, temp, direct hire or executive search, and the industries it serves.\n- Write one sentence, 25 words or fewer, recruiter to recruiter, saying which kind of work on the list above likely weighs most on a firm like theirs. Contract and temp heavy firms: scheduling, onboarding and keeping the ATS current. Direct hire and search firms: list building and first screens.\n- Phrase it as Mike's guess (\"I'd guess...\"), never as a fact about their team.\n- Do not repeat a line used in the earlier emails about the industries the firm places or about one specific role.\n- If you cannot confirm how the firm splits its work, leave the personalized line out entirely.\n- Never invent a fact.\n\nRULES\n- Do not add, remove or reword any other sentence in the script.\n- The four list items go on four separate lines with no bullet characters, dashes or numbers.\n- Plain text. No em dashes. No bold or links.\n- End with the name Mike on its own line. Add nothing after it.\n- Do not add dollar figures, customer names, retention rates, placement counts or guarantees."
+        },
+        {
+          "step": 8,
+          "type": "call",
+          "day": 5,
+          "delay_minutes": 0,
+          "name": "Call 4"
+        },
+        {
+          "step": 9,
+          "type": "email",
+          "day": 8,
+          "delay_minutes": 4320,
+          "name": "Email 4 - the quality objection",
+          "mode": "fixed_template",
+          "subject": "The question I'd ask too",
+          "body": "Hi {{first_name}},\n\nIf I were in your seat, my first question would be: can someone offshore really talk to my candidates?\n\nFair question. It was mine too.\n\nShort answer: yes. You don't have to take my word for it. You watch a video pre-screen of every candidate before you interview, so you hear their English for yourself. You pick the person, and if they aren't right once they start, we replace them at no cost.\n\nEnglish is an official language in the Philippines. Kids start learning it in first grade, and most of high school and college is taught in it. We also require a bachelor's degree for most placements.\n\nMy suggestion: start with one seat behind the scenes, sourcing and list building, and judge it from there.\n\nOpen to seeing what a few candidates look like?\n\nMike"
+        },
+        {
+          "step": 10,
+          "type": "email",
+          "day": 11,
+          "delay_minutes": 4320,
+          "name": "Email 5 - last question",
+          "mode": "fixed_template",
+          "subject": "Closing the loop",
+          "body": "Hi {{first_name}},\n\nBefore I stop reaching out, one last question.\n\nIs this a timing thing, or is an offshore sourcer just not something you'd consider for {{company_name}}?\n\nEither answer helps. I won't keep following up if it's not a fit.\n\nMike"
+        }
+      ]
+    },
+    {
+      "key": "logistics",
+      "label": "Logistics",
+      "draft": true,
+      "sequence": "Logistics Working Sequence",
+      "source": "Drafted by Claude 2026-11-27 from the Construction sequence's shape, for Mike to approve",
+      "sender": "Mike Vaughn, ThriveModal",
+      "audience": "Leaders at US logistics companies: freight brokers, 3PLs, asset carriers, warehousing and distribution",
+      "send_mode": "All emails are manual: drafted, then reviewed before sending",
+      "placeholders": {
+        "ai_prompts": "[prospect first name], [prospect company name], [PERSONALIZED LINE] are filled by the model",
+        "fixed_templates": "{{first_name}}, {{company_name}} are merge fields"
+      },
+      "steps": [
+        {
+          "step": 1,
+          "type": "linkedin_connection_request",
+          "day": 0,
+          "delay_minutes": 0,
+          "name": "LinkedIn connection request",
+          "mode": "manual",
+          "invite_note": "",
+          "on_accept": {
+            "delay_minutes": 1440,
+            "type": "linkedin_message",
+            "text": "Thanks for connecting. I spent 14 years in staffing before joining ThriveModal, where I help logistics companies add dedicated track and trace, dispatch and freight billing staff in the Philippines. Who handles track and trace and carrier paperwork on your team right now?"
+          },
+          "on_not_accepted": {
+            "wait_minutes": 4320,
+            "type": "inmail",
+            "subject": "From a staffing recruiter",
+            "body": "I spent 14 years in staffing before joining ThriveModal, where I help logistics companies add dedicated track and trace, dispatch and freight billing staff based in the Philippines.\n\nYou interview and pick the person, they work only for your company, and it's month to month with no placement fee.\n\nWho handles track and trace and carrier paperwork on your team right now?\n\nMike"
+          }
+        },
+        {
+          "step": 2,
+          "type": "email",
+          "day": 0,
+          "delay_minutes": 0,
+          "name": "Email 1 - intro",
+          "mode": "ai_prompt",
+          "subject": "Why I left my 14-year recruiting desk",
+          "prompt": "You are drafting a first-touch cold email from Mike Vaughn at ThriveModal to a leader at a US logistics company (freight broker, 3PL, asset carrier, or warehousing and distribution). The email body is a fixed script. Reproduce it word for word. You write only ONE sentence yourself (the personalized line) and fill in the prospect's first name and company name.\n\nSUBJECT LINE (use exactly, including capitalization): Why I left my 14-year recruiting desk\n\nEMAIL BODY (reproduce exactly, keeping each paragraph separate):\n\nHi [prospect first name],\n\nAfter 14 years in staffing, I just made a move into offshore staff augmentation from the Philippines.\n\nWhy? My last recruiting team added 10+ full-time staff in the Philippines at a fraction of US cost, and they consistently hit their KPIs. And when I talk to logistics teams, the same work keeps coming up: track and trace, carrier paperwork, billing and data entry, piling up on the people who should be moving freight.\n\nI joined ThriveModal to bring that model to logistics companies.\n\n[PERSONALIZED LINE]\n\nWhat's different here: you interview and pick the person, they work only for you, and it's month to month with no placement fee.\n\nDo you have a few minutes this week? I'll walk you through how it works and what it could save [prospect company name], up to 60 to 70% depending on the role.\n\nMike\n\nHOW TO WRITE THE PERSONALIZED LINE\n- Research the prospect's company: what kind of logistics company it is (freight broker, 3PL, asset carrier, warehousing and distribution) and the modes or freight it handles.\n- Write one sentence, 30 words or fewer, that names what the company moves and ties it to the back-office load on its dispatchers and account managers. Example: \"With the truckload and LTL brokerage Northline runs, I'd guess track and trace and carrier setup eat a lot of your team's day.\"\n- If the company has an open posting for a dispatcher, track and trace specialist, carrier sales support, freight billing specialist, accounts receivable specialist, load planner or customer service representative, reference that posting instead.\n- If you cannot confirm what the company moves, write: \"I'd guess track and trace and carrier paperwork eat a lot of your team's day.\"\n- Never invent a posting, a lane, a customer or any other fact.\n\nRULES\n- Do not add, remove or reword any other sentence in the script.\n- Use the company's everyday name, without Inc, LLC or similar.\n- Plain text. No em dashes. No bold, bullets or links.\n- End with the name Mike on its own line. Add nothing after it.\n- Do not add dollar figures, customer names, retention rates, placement counts or guarantees."
+        },
+        {
+          "step": 3,
+          "type": "call",
+          "day": 1,
+          "delay_minutes": 1440,
+          "name": "Call 1"
+        },
+        {
+          "step": 4,
+          "type": "call",
+          "day": 2,
+          "delay_minutes": 1440,
+          "name": "Call 2"
+        },
+        {
+          "step": 5,
+          "type": "email",
+          "day": 3,
+          "delay_minutes": 1440,
+          "name": "Email 2 - following up",
+          "mode": "ai_prompt",
+          "subject": "Following up",
+          "prompt": "You are drafting the second email in a cold sequence from Mike Vaughn at ThriveModal to a leader at a US logistics company (freight broker, 3PL, asset carrier, or warehousing and distribution). The email body is a fixed script. Reproduce it word for word. You write only ONE sentence yourself (the personalized line) and fill in the prospect's first name.\n\nSUBJECT LINE (use exactly, including capitalization): Following up\n\nEMAIL BODY (reproduce exactly, keeping each paragraph separate):\n\nHi [prospect first name],\n\nQuick follow-up on my note.\n\n[PERSONALIZED LINE]\n\nHere's how it works. You tell us the seat: track and trace specialist, dispatcher or freight billing specialist. We send three or more vetted candidates with video pre-screens. You interview and pick. They work in your TMS, on your hours, for you only.\n\nWe employ them and handle payroll, HR and compliance. No placement fee, month to month, and a free replacement if it doesn't work out.\n\nWant me to price one seat both ways, US versus the Philippines, so you can see the gap?\n\nMike\n\nHOW TO WRITE THE PERSONALIZED LINE\nResearch the prospect and their company, then use the FIRST option below that you can support with a real fact. One sentence, 30 words or fewer, written by someone who has recruited for logistics teams.\n\nOPTION 1, OPEN POSTING: If the company has an open posting for a dispatcher, track and trace specialist, carrier sales support, freight billing specialist, accounts receivable specialist, load planner, customer service representative or similar office role, reference it. Example: \"I saw you have a track and trace seat open, which tells me there are more loads on the board than hands to cover them.\"\n\nOPTION 2, THE FREIGHT THEY MOVE: If there is no such posting, pick one specific mode, freight type or service the company is known for and tie it to the tracking, paperwork or billing work it creates. If it is only typical for their kind of company and not confirmed, phrase it as \"freight like [freight type]\" and do not claim they move it. Example: \"Temperature-controlled loads mean a lot of check calls before anything delivers, and somebody on your team is making them.\"\n\nOPTION 3, THE LEADER'S BACKGROUND: If you cannot support option 2, and the prospect came up through dispatch, brokerage, operations or driving, speak to them as someone who has done the job. Example: \"You came up through dispatch, so you know what a day looks like when the dispatcher is also chasing PODs.\"\n\nOPTION 4, THE COMPANY'S MIX: If none of the above, use how the company works (asset versus non-asset, brokerage versus warehousing, contract versus spot freight, one mode versus several) and tie it to the capacity of its office team. Example: \"Running asset and brokerage side by side means two sets of paperwork, usually landing on the same few people.\"\n\nIf you cannot support any option with a real fact, leave the personalized line out entirely.\n\nRULES\n- Never invent a posting, a lane, a load, a customer or any other fact.\n- Do not reuse the previous email's line about what the company moves.\n- Do not add, remove or reword any other sentence in the script.\n- Plain text. No em dashes. No bold, bullets or links.\n- End with the name Mike on its own line. Add nothing after it.\n- Do not add dollar figures, customer names, retention rates, placement counts or guarantees."
+        },
+        {
+          "step": 6,
+          "type": "call",
+          "day": 3,
+          "delay_minutes": 0,
+          "name": "Call 3"
+        },
+        {
+          "step": 7,
+          "type": "email",
+          "day": 5,
+          "delay_minutes": 2880,
+          "name": "Email 3 - what the seat covers",
+          "mode": "ai_prompt",
+          "subject": "What comes off your team's plate",
+          "prompt": "You are drafting the third email in a cold sequence from Mike Vaughn at ThriveModal to a leader at a US logistics company (freight broker, 3PL, asset carrier, or warehousing and distribution). The email body is a fixed script. Reproduce it word for word. You write only ONE sentence yourself (the personalized line) and fill in the prospect's first name.\n\nSUBJECT LINE (use exactly, including capitalization): What comes off your team's plate\n\nEMAIL BODY (reproduce exactly, keeping each paragraph and each list line separate):\n\nHi [prospect first name],\n\nMost logistics teams I talk to have their best people doing work a coordinator could handle.\n\n[PERSONALIZED LINE]\n\nHere's what a dedicated seat takes off your team:\n\nTrack and trace and check calls\nCarrier setup and onboarding packets\nPODs, rate confirmations and freight billing\nLoad entry and TMS updates\n\nYour dispatchers and account managers stay on carriers, customers and the freight. That's the work that moves loads.\n\nWhich of those is eating the most time on your team right now?\n\nMike\n\nHOW TO WRITE THE PERSONALIZED LINE\n- Research what kind of logistics company it is: freight broker, 3PL, asset carrier, or warehousing and distribution.\n- Write one sentence, 25 words or fewer, saying which kind of work on the list above likely weighs most on a company like theirs. Freight brokers: track and trace and carrier setup. Asset carriers: PODs, billing and load entry. 3PLs and warehouses: load entry, TMS updates and customer check calls.\n- Phrase it as Mike's guess (\"I'd guess...\"), never as a fact about their team.\n- Do not repeat a line used in the earlier emails about what the company moves or about one specific freight type.\n- If you cannot confirm what kind of logistics company it is, leave the personalized line out entirely.\n- Never invent a fact.\n\nRULES\n- Do not add, remove or reword any other sentence in the script.\n- The four list items go on four separate lines with no bullet characters, dashes or numbers.\n- Plain text. No em dashes. No bold or links.\n- End with the name Mike on its own line. Add nothing after it.\n- Do not add dollar figures, customer names, retention rates, placement counts or guarantees."
+        },
+        {
+          "step": 8,
+          "type": "call",
+          "day": 5,
+          "delay_minutes": 0,
+          "name": "Call 4"
+        },
+        {
+          "step": 9,
+          "type": "email",
+          "day": 8,
+          "delay_minutes": 4320,
+          "name": "Email 4 - the quality objection",
+          "mode": "fixed_template",
+          "subject": "The question I'd ask too",
+          "body": "Hi {{first_name}},\n\nIf I were in your seat, my first question would be: can someone in the Philippines really keep up with my loads and my customers?\n\nFair question. It was mine too.\n\nShort answer: yes. You don't have to take my word for it. You watch a video pre-screen of every candidate before you interview, so you hear their English and their experience for yourself. You pick the person, and if they aren't right once they start, we replace them at no cost.\n\nWe recruit for the software you already run, like your TMS and load boards. English is an official language in the Philippines. Kids start learning it in first grade, and most of high school and college is taught in it. We also require a bachelor's degree for most placements.\n\nMy suggestion: start with one seat behind the scenes, track and trace or freight billing, and judge it from there.\n\nOpen to seeing what a few candidates look like?\n\nMike"
+        },
+        {
+          "step": 10,
+          "type": "email",
+          "day": 11,
+          "delay_minutes": 4320,
+          "name": "Email 5 - last question",
+          "mode": "fixed_template",
+          "subject": "Closing the loop",
+          "body": "Hi {{first_name}},\n\nBefore I stop reaching out, one last question.\n\nIs this a timing thing, or is offshore support just not something you'd consider for {{company_name}}?\n\nEither answer helps. I won't keep following up if it's not a fit.\n\nMike"
+        }
+      ]
+    },
+    {
+      "key": "home_care",
+      "label": "Home Healthcare",
+      "draft": true,
+      "sequence": "Home Healthcare Working Sequence",
+      "source": "Drafted by Claude 2026-11-27 from the Construction sequence's shape, for Mike to approve",
+      "sender": "Mike Vaughn, ThriveModal",
+      "audience": "Owners and administrators at US home care, home health and hospice agencies",
+      "send_mode": "All emails are manual: drafted, then reviewed before sending",
+      "placeholders": {
+        "ai_prompts": "[prospect first name], [prospect company name], [PERSONALIZED LINE] are filled by the model",
+        "fixed_templates": "{{first_name}}, {{company_name}} are merge fields"
+      },
+      "steps": [
+        {
+          "step": 1,
+          "type": "linkedin_connection_request",
+          "day": 0,
+          "delay_minutes": 0,
+          "name": "LinkedIn connection request",
+          "mode": "manual",
+          "invite_note": "",
+          "on_accept": {
+            "delay_minutes": 1440,
+            "type": "linkedin_message",
+            "text": "Thanks for connecting. I spent 14 years in staffing before joining ThriveModal, where I help home care agencies add dedicated schedulers, intake and billing staff in the Philippines. Who handles scheduling and authorizations in your office right now?"
+          },
+          "on_not_accepted": {
+            "wait_minutes": 4320,
+            "type": "inmail",
+            "subject": "From a staffing recruiter",
+            "body": "I spent 14 years in staffing before joining ThriveModal, where I help home care agencies add dedicated schedulers, intake and billing staff based in the Philippines.\n\nYou interview and pick the person, they work only for your agency, and it's month to month with no placement fee.\n\nWho handles scheduling and authorizations in your office right now?\n\nMike"
+          }
+        },
+        {
+          "step": 2,
+          "type": "email",
+          "day": 0,
+          "delay_minutes": 0,
+          "name": "Email 1 - intro",
+          "mode": "ai_prompt",
+          "subject": "Why I left my 14-year recruiting desk",
+          "prompt": "You are drafting a first-touch cold email from Mike Vaughn at ThriveModal to a leader at a US home care, home health or hospice agency. The email body is a fixed script. Reproduce it word for word. You write only ONE sentence yourself (the personalized line) and fill in the prospect's first name and company name.\n\nSUBJECT LINE (use exactly, including capitalization): Why I left my 14-year recruiting desk\n\nEMAIL BODY (reproduce exactly, keeping each paragraph separate):\n\nHi [prospect first name],\n\nAfter 14 years in staffing, I just made a move into offshore staff augmentation from the Philippines.\n\nWhy? My last recruiting team added 10+ full-time staff in the Philippines at a fraction of US cost, and they consistently hit their KPIs. And when I talk to home care agencies, the same work keeps coming up: scheduling, intake, authorizations and billing, piling up on a small office team.\n\nI joined ThriveModal to bring that model to home care agencies.\n\n[PERSONALIZED LINE]\n\nWhat's different here: you interview and pick the person, they work only for you, and it's month to month with no placement fee.\n\nDo you have a few minutes this week? I'll walk you through how it works and what it could save [prospect company name], up to 60 to 70% depending on the role.\n\nMike\n\nHOW TO WRITE THE PERSONALIZED LINE\n- Research the prospect's agency: what kind of agency it is (non-medical home care, skilled home health, hospice or private duty), the clients it serves and how they pay (private pay, Medicaid waiver, Medicare, VA).\n- Write one sentence, 30 words or fewer, that names what the agency does and ties it to the load on its office team. Example: \"With the private pay and Medicaid waiver clients Brightway serves, I'd guess scheduling and authorizations eat a lot of your office team's week.\"\n- If the agency has an open posting for a scheduler, staffing coordinator, intake coordinator, billing specialist or authorization specialist, reference that posting instead.\n- If you cannot confirm what the agency does, write: \"I'd guess scheduling and authorizations eat a lot of your office team's week.\"\n- Never invent a posting, a service, a payer or any other fact.\n\nRULES\n- Do not add, remove or reword any other sentence in the script.\n- Use the company's everyday name, without Inc, LLC or similar.\n- Plain text. No em dashes. No bold, bullets or links.\n- End with the name Mike on its own line. Add nothing after it.\n- Do not add dollar figures, customer names, retention rates, placement counts or guarantees."
+        },
+        {
+          "step": 3,
+          "type": "call",
+          "day": 1,
+          "delay_minutes": 1440,
+          "name": "Call 1"
+        },
+        {
+          "step": 4,
+          "type": "call",
+          "day": 2,
+          "delay_minutes": 1440,
+          "name": "Call 2"
+        },
+        {
+          "step": 5,
+          "type": "email",
+          "day": 3,
+          "delay_minutes": 1440,
+          "name": "Email 2 - following up",
+          "mode": "ai_prompt",
+          "subject": "Following up",
+          "prompt": "You are drafting the second email in a cold sequence from Mike Vaughn at ThriveModal to a leader at a US home care, home health or hospice agency. The email body is a fixed script. Reproduce it word for word. You write only ONE sentence yourself (the personalized line) and fill in the prospect's first name.\n\nSUBJECT LINE (use exactly, including capitalization): Following up\n\nEMAIL BODY (reproduce exactly, keeping each paragraph separate):\n\nHi [prospect first name],\n\nQuick follow-up on my note.\n\n[PERSONALIZED LINE]\n\nHere's how it works. You tell us the seat: scheduler, intake coordinator or billing specialist. We send three or more vetted candidates with video pre-screens. You interview and pick. They work in your software, on your hours, for you only.\n\nWe employ them and handle payroll, HR and compliance. No placement fee, month to month, and a free replacement if it doesn't work out.\n\nWant me to price one seat both ways, US versus the Philippines, so you can see the gap?\n\nMike\n\nHOW TO WRITE THE PERSONALIZED LINE\nResearch the prospect and their agency, then use the FIRST option below that you can support with a real fact. One sentence, 30 words or fewer, written by someone who has recruited for home care agencies.\n\nOPTION 1, OPEN POSTING: If the agency has an open posting for a scheduler, staffing coordinator, intake coordinator, billing specialist, authorization specialist or similar office role, reference it. Example: \"I saw you have a scheduling coordinator seat open, which tells me there are more shifts to cover than hands to cover them.\"\n\nOPTION 2, THE CARE THEY PROVIDE: If there is no such posting, pick one specific service, client group or payer the agency is known for and tie it to the scheduling, intake or billing work it creates. If it is only typical for their kind of agency and not confirmed, phrase it as \"clients like [client group]\" and do not claim they serve them. Example: \"Medicaid waiver clients mean a lot of authorizations to chase before a visit can be billed, and somebody in your office is chasing them.\"\n\nOPTION 3, THE LEADER'S BACKGROUND: If you cannot support option 2, and the prospect is a nurse or came up through scheduling, intake or caregiving, speak to them as someone who has done the job. Example: \"You came up as a nurse, so you know how much of an agency's week goes to paperwork instead of patients.\"\n\nOPTION 4, THE AGENCY'S MIX: If none of the above, use how the agency works (private pay versus Medicaid, one location versus several, home care and home health under one roof) and tie it to the capacity of its office team. Example: \"Running private pay and Medicaid side by side means two sets of billing rules, usually landing on the same one or two people.\"\n\nIf you cannot support any option with a real fact, leave the personalized line out entirely.\n\nRULES\n- Never invent a posting, a service, a payer, a client or any other fact.\n- Do not reuse the previous email's line about what the agency does.\n- Do not add, remove or reword any other sentence in the script.\n- Plain text. No em dashes. No bold, bullets or links.\n- End with the name Mike on its own line. Add nothing after it.\n- Do not add dollar figures, customer names, retention rates, placement counts or guarantees."
+        },
+        {
+          "step": 6,
+          "type": "call",
+          "day": 3,
+          "delay_minutes": 0,
+          "name": "Call 3"
+        },
+        {
+          "step": 7,
+          "type": "email",
+          "day": 5,
+          "delay_minutes": 2880,
+          "name": "Email 3 - what the seat covers",
+          "mode": "ai_prompt",
+          "subject": "What comes off your office team's plate",
+          "prompt": "You are drafting the third email in a cold sequence from Mike Vaughn at ThriveModal to a leader at a US home care, home health or hospice agency. The email body is a fixed script. Reproduce it word for word. You write only ONE sentence yourself (the personalized line) and fill in the prospect's first name.\n\nSUBJECT LINE (use exactly, including capitalization): What comes off your office team's plate\n\nEMAIL BODY (reproduce exactly, keeping each paragraph and each list line separate):\n\nHi [prospect first name],\n\nMost agency owners I talk to have a scheduler or office manager doing three jobs at once.\n\n[PERSONALIZED LINE]\n\nHere's what a dedicated seat takes off your team:\n\nScheduling, call-offs and shift coverage\nIntake calls and referral follow-up\nAuthorizations and eligibility checks\nBilling, claims and EVV clean-up\n\nYour office team stays on clients, families and caregivers. That's the work that keeps clients.\n\nWhich of those is eating the most time on your team right now?\n\nMike\n\nHOW TO WRITE THE PERSONALIZED LINE\n- Research what kind of agency it is: non-medical home care, skilled home health, hospice or private duty.\n- Write one sentence, 25 words or fewer, saying which kind of work on the list above likely weighs most on an agency like theirs. Non-medical home care: scheduling, call-offs and shift coverage. Home health and hospice: intake, referrals and authorizations. Medicaid-heavy agencies: authorizations, EVV and billing.\n- Phrase it as Mike's guess (\"I'd guess...\"), never as a fact about their team.\n- Do not repeat a line used in the earlier emails about what the agency does or about one specific client group.\n- If you cannot confirm what kind of agency it is, leave the personalized line out entirely.\n- Never invent a fact.\n\nRULES\n- Do not add, remove or reword any other sentence in the script.\n- The four list items go on four separate lines with no bullet characters, dashes or numbers.\n- Plain text. No em dashes. No bold or links.\n- End with the name Mike on its own line. Add nothing after it.\n- Do not add dollar figures, customer names, retention rates, placement counts or guarantees."
+        },
+        {
+          "step": 8,
+          "type": "call",
+          "day": 5,
+          "delay_minutes": 0,
+          "name": "Call 4"
+        },
+        {
+          "step": 9,
+          "type": "email",
+          "day": 8,
+          "delay_minutes": 4320,
+          "name": "Email 4 - the quality objection",
+          "mode": "fixed_template",
+          "subject": "The question I'd ask too",
+          "body": "Hi {{first_name}},\n\nIf I were in your seat, my first question would be: can someone in the Philippines really handle my schedule and my clients' information?\n\nFair question. It was mine too.\n\nShort answer: yes. You don't have to take my word for it. You watch a video pre-screen of every candidate before you interview, so you hear their English and their experience for yourself. You pick the person, and if they aren't right once they start, we replace them at no cost.\n\nThey work inside your systems with only the access you give them, and I'll walk you through how we handle confidentiality and HIPAA before you decide. We recruit for the software you already run, like WellSky, AxisCare or HHAeXchange. English is an official language in the Philippines. Kids start learning it in first grade, and most of high school and college is taught in it. We also require a bachelor's degree for most placements.\n\nMy suggestion: start with one seat behind the scenes, billing or authorizations, and judge it from there.\n\nOpen to seeing what a few candidates look like?\n\nMike"
+        },
+        {
+          "step": 10,
+          "type": "email",
+          "day": 11,
+          "delay_minutes": 4320,
+          "name": "Email 5 - last question",
+          "mode": "fixed_template",
+          "subject": "Closing the loop",
+          "body": "Hi {{first_name}},\n\nBefore I stop reaching out, one last question.\n\nIs this a timing thing, or is offshore support just not something you'd consider for {{company_name}}?\n\nEither answer helps. I won't keep following up if it's not a fit.\n\nMike"
+        }
+      ]
+    }
+  ]
+}

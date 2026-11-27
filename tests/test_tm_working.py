@@ -1,0 +1,494 @@
+"""Working Sequences (tm_working, Mike 2026-11-27): fixed scripts, one AI
+sentence per AI-prompt email, nothing sends without an approval."""
+import json
+import types
+
+import pytest
+
+import tm_working as tw
+
+ORDER = ["linkedin_connection_request", "email", "call", "call", "email",
+         "call", "email", "call", "email", "email"]
+WAITS = [0, 0, 1, 1, 1, 0, 2, 0, 3, 3]
+ALL_KEYS = ["construction", "engineering", "recruitment", "logistics",
+            "home_care"]
+
+
+def _all_copy(seq):
+    out = []
+    for st in seq["steps"]:
+        out += [st.get("subject") or "", st.get("body") or "",
+                st.get("prompt") or "", st.get("invite_note") or ""]
+        for k in ("on_accept", "on_not_accepted"):
+            d = st.get(k) or {}
+            out += [d.get("text") or "", d.get("subject") or "",
+                    d.get("body") or ""]
+    return "\n".join(out)
+
+
+# ── The sequences as stored ───────────────────────────────────────────────
+
+def test_five_sequences_with_mikes_three_final_and_two_drafts():
+    seqs = tw.load_sequences()
+    assert [s["key"] for s in seqs] == ALL_KEYS
+    assert {s["key"]: s["draft"] for s in seqs} == {
+        "construction": False, "engineering": False, "recruitment": False,
+        "logistics": True, "home_care": True}
+
+
+@pytest.mark.parametrize("key", ALL_KEYS)
+def test_ten_steps_in_order_with_mikes_waits(key):
+    seq = tw.sequence(key)
+    assert [st["type"] for st in seq["steps"]] == ORDER
+    assert [st["step"] for st in seq["steps"]] == list(range(1, 11))
+    steps = tw.build_steps(seq)
+    assert [st["delay_days"] for st in steps] == WAITS
+    assert [st["step_type"] for st in steps] == [
+        "linkedin", "email_manual", "call", "call", "email_manual", "call",
+        "email_manual", "call", "email_manual", "email_manual"]
+    modes = [st.get("tw_mode") for st in steps if st["channel"] == "email"]
+    assert modes == ["ai_prompt"] * 3 + ["fixed_template"] * 2
+    # Calls are bare dial tasks.
+    assert all(st["body"] == "" and st["script_notes"] == ""
+               for st in steps if st["step_type"] == "call")
+
+
+@pytest.mark.parametrize("key", ALL_KEYS)
+def test_every_prompt_holds_its_subject_script_cap_and_ends_on_mike(key):
+    seq = tw.sequence(key)
+    for st in tw.ai_steps(seq):
+        p = st["prompt"]
+        assert tw.prompt_subject(p) == st["subject"]
+        script = tw.prompt_script(p)
+        assert script.count("[PERSONALIZED LINE]") == 1
+        assert script.startswith("Hi [prospect first name],")
+        assert script.endswith("\n\nMike")
+        assert tw.word_cap(p) in (25, 30)
+    for st in tw.email_steps(seq):
+        if st["mode"] == "fixed_template":
+            assert st["body"].startswith("Hi {{first_name}},")
+            assert st["body"].endswith("\n\nMike")
+    # Email 1 always has a fallback line; 2 and 3 say to leave it out.
+    e1, e2, e3 = tw.ai_steps(seq)
+    assert tw.fallback_line(e1["prompt"])
+    assert tw.fallback_line(e2["prompt"]) == ""
+    assert tw.fallback_line(e3["prompt"]) == ""
+
+
+@pytest.mark.parametrize("key", ALL_KEYS)
+def test_no_em_dashes_or_dollar_figures_in_any_copy(key):
+    text = _all_copy(tw.sequence(key))
+    assert "—" not in text and "–" not in text
+    scripts = "\n".join(tw.email_text(st) for st in tw.email_steps(tw.sequence(key)))
+    assert "$" not in scripts
+
+
+def test_no_content_bleeds_between_sequences():
+    words = {"construction": ("sourcer", "redline", "TMS", "caregiver", "HIPAA"),
+             "engineering": ("sourcer", "takeoff", "TMS", "HIPAA"),
+             "recruitment": ("takeoff", "redline", "Bluebeam", "TMS", "HIPAA"),
+             "logistics": ("sourcer", "takeoff", "redline", "HIPAA"),
+             "home_care": ("sourcer", "takeoff", "redline", "TMS")}
+    for key, banned in words.items():
+        scripts = "\n".join(tw.email_text(st)
+                            for st in tw.email_steps(tw.sequence(key)))
+        for w in banned:
+            assert w.lower() not in scripts.lower(), (key, w)
+
+
+def test_mikes_copy_is_exactly_what_he_sent():
+    """Spot checks against the brief Mike pasted (2026-11-27)."""
+    con = tw.sequence("construction")
+    assert tw.email_steps(con)[3]["body"].split("\n\n")[1] == (
+        "If I were in your seat, my first question would be: can someone in "
+        "the Philippines really do a takeoff or keep up with my project team?")
+    rec = tw.sequence("recruitment")
+    assert rec["steps"][0]["invite_note"] == (
+        "Hi {{first_name}} - I spent 14 years in recruitment and successfully "
+        "integrated a Filipino sourcing & recruiting team. It was so "
+        "successful, I just moved over to staffing offshore to help other "
+        "staffing companies. Would love to see if I can help out "
+        "{{company_name}}.")
+    # The brief's "237 characters before merging" counts the text without
+    # the two merge tokens.
+    note = rec["steps"][0]["invite_note"]
+    assert len(note.replace("{{first_name}}", "").replace("{{company_name}}", "")) == 237
+    eng = tw.sequence("engineering")
+    assert tw.ai_steps(eng)[2]["subject"] == "What comes off your engineers' plate"
+    assert con["steps"][0]["invite_note"] == "" == eng["steps"][0]["invite_note"]
+
+
+# ── Company names and LinkedIn ────────────────────────────────────────────
+
+@pytest.mark.parametrize("raw, want", [
+    ("Summit Builders, Inc.", "Summit Builders"),
+    ("Summit Builders Inc", "Summit Builders"),
+    ("Ridgeline Engineering LLC", "Ridgeline Engineering"),
+    ("Turner Construction Company", "Turner Construction"),
+    ("Acme Corp.", "Acme"),
+    ("Wheelhouse Group, L.L.C.", "Wheelhouse Group"),
+    ("Smith & Co", "Smith & Co"),
+    ("Northline Logistics", "Northline Logistics"),
+    ("  ", ""),
+])
+def test_clean_company(raw, want):
+    assert tw.clean_company(raw) == want
+
+
+def test_recruitment_invite_note_drops_the_company_sentence_past_300():
+    li = tw.sequence("recruitment")["steps"][0]
+    short = tw.invite_note(li, "Dana", "Wheelhouse Group, LLC")
+    assert short.startswith("Hi Dana - I spent 14 years")
+    assert short.endswith("help out Wheelhouse Group.")
+    assert len(short) <= 300
+    long = tw.invite_note(li, "Dana", "The Very Long Named Staffing Solutions "
+                          "and Executive Search Partners of North America")
+    assert len(long) <= 300
+    assert "Would love" not in long
+    assert long.endswith("help other staffing companies.")
+    # Construction has no note: the task says so.
+    con = tw.sequence("construction")["steps"][0]
+    text = tw.linkedin_text(con, "Dana", "Summit")
+    assert text.startswith("Connection request: send it with no note.")
+    assert "1 day later" in text and "after 3 days" in text
+    assert "Subject: From a construction recruiter" in text
+
+
+# ── The personalized line ─────────────────────────────────────────────────
+
+FB = "I'd guess takeoffs and submittals eat a lot of your team's week."
+
+
+@pytest.mark.parametrize("line, want", [
+    ("With the hospital work Summit builds, I'd guess takeoffs eat your week.",
+     ("With the hospital work Summit builds, I'd guess takeoffs eat your week.", tw.LINE_AI)),
+    ("No final stop", ("No final stop.", tw.LINE_AI)),
+    ("Summit builds hospitals — lots of takeoffs.", (FB, tw.LINE_FALLBACK)),
+    ("They saved $40k last year.", (FB, tw.LINE_FALLBACK)),
+    ("One sentence. Then another.", (FB, tw.LINE_FALLBACK)),
+    (" ".join(["word"] * 31), (FB, tw.LINE_FALLBACK)),
+    ("See https://summit.com for more", (FB, tw.LINE_FALLBACK)),
+    ("", (FB, tw.LINE_FALLBACK)),
+])
+def test_check_line_keeps_the_rules_or_falls_back(line, want):
+    assert tw.check_line(line, 30, FB) == want
+
+
+def test_check_line_without_a_fallback_leaves_it_out():
+    assert tw.check_line("Two. Sentences.", 25, "") == ("", tw.LINE_OMITTED)
+    assert tw.check_line("Same line.", 25, "", earlier=["same line."]) == (
+        "", tw.LINE_OMITTED)
+    assert tw.check_line(" ".join(["w"] * 26), 25, "") == ("", tw.LINE_OMITTED)
+
+
+def test_parse_and_finish_lines_from_messy_model_output():
+    seq = tw.sequence("construction")
+    raw = ('Here you go:\n{"p1": {"1": "With the hospital work Summit builds, '
+           'I\'d guess takeoffs eat a lot of your week.", "2": "", '
+           '"3": "I\'d guess pay apps weigh most — for a GC."}}')
+    rows = tw.finish_lines(seq, tw.parse_lines(raw, 2, 3))
+    assert rows[0][1][1] == tw.LINE_AI
+    assert rows[0][2] == ("", tw.LINE_OMITTED)
+    assert rows[0][3] == ("", tw.LINE_OMITTED)     # dash: thrown out
+    # p2 missing entirely: email 1 falls back, 2 and 3 left out.
+    assert rows[1][1] == (FB, tw.LINE_FALLBACK)
+    assert rows[1][2][0] == rows[1][3][0] == ""
+    assert tw.parse_lines("not json", 1, 3) == [{1: "", 2: "", 3: ""}]
+
+
+def test_write_lines_sends_mikes_prompts_verbatim_with_web_search(monkeypatch):
+    import flowdrip_app as fa
+    seq = tw.sequence("recruitment")
+    seen = {}
+
+    class _Msgs:
+        def create(self, **kw):
+            seen.update(kw)
+            text = json.dumps({"p1": {
+                "1": "With the range Wheelhouse covers, I'd guess sourcing eats a lot of your recruiters' day.",
+                "2": "Running contract and direct hire side by side means two pipelines to keep full.",
+                "3": "I'd guess list building weighs most on a direct hire desk like yours."}})
+            return types.SimpleNamespace(
+                content=[types.SimpleNamespace(type="text", text=text)],
+                usage=None)
+    client = types.SimpleNamespace(messages=_Msgs())
+    monkeypatch.setattr(fa, "_log_ai_usage", lambda *a, **k: None)
+    got = tw.write_lines(seq, "Wheelhouse", [{"name": "Dana Ruiz",
+                                             "title": "Founder"}], "", client)
+    prompt = seen["messages"][0]["content"]
+    for st in tw.ai_steps(seq):
+        assert st["prompt"] in prompt
+    assert "p1: Dana Ruiz, Founder" in prompt
+    assert seen["model"] == tw.RESEARCH_MODEL
+    assert seen["tools"][0]["name"] == "web_search"
+    assert [got[0][b][1] for b in (1, 2, 3)] == [tw.LINE_AI] * 3
+
+
+# ── Holding, rendering and approving ──────────────────────────────────────
+
+def _stub_queue_env(monkeypatch):
+    import flowdrip_app as fa
+    captured = {"items": None}
+
+    class _StubFFC:
+        def add_to_queue(self, items, queue_path=None):
+            captured["items"] = (captured["items"] or []) + list(items)
+    monkeypatch.setattr(fa, "_FUNNELFORGE_OK", True)
+    monkeypatch.setattr(fa, "_ffc", _StubFFC())
+    monkeypatch.setattr(fa, "load_dnc", lambda: [])
+    monkeypatch.setattr(fa, "load_responded", lambda: [])
+    monkeypatch.setattr(fa, "load_client_blocklist", lambda: [])
+    monkeypatch.setattr(fa, "_load_company_profile", lambda: {})
+    monkeypatch.setattr(fa, "_load_signature_text", lambda: "Mike Vaughn<br>ThriveModal")
+    monkeypatch.setattr(fa, "validate_contact_emails", lambda c: (c, []))
+    workers = []
+    monkeypatch.setattr(tw, "start_line_worker", lambda o: workers.append(o))
+    return captured, workers
+
+
+def _camp(key="construction"):
+    from datetime import date
+    camp = tw.new_campaign("tester@example.com", key, "WS Test", date.today())
+    camp["contacts"] = [{"email": "dana@summit.com", "first_name": "Dana",
+                         "last_name": "Ruiz", "company": "Summit Builders, Inc.",
+                         "title": "President"}]
+    return camp
+
+
+def test_launch_holds_every_email_for_approval_not_the_send_queue(
+        isolated_appdata, with_user, monkeypatch):
+    import flowdrip_app as fa
+    captured, workers = _stub_queue_env(monkeypatch)
+    n = fa.queue_campaign_emails(_camp())
+    assert n == 5
+    assert captured["items"] is None             # nothing reached the queue
+    rows = tw.load_review()
+    assert [r["status"] for r in rows] == [tw.AWAITING] * 5
+    assert [r["tw_line"] for r in rows] == [tw.LINE_PENDING] * 3 + [tw.LINE_NONE] * 2
+    assert workers == ["tester@example.com"]
+    # Relaunching does not double them up.
+    assert fa.queue_campaign_emails(_camp()) == 0
+    assert len(tw.load_review()) == 5
+
+
+def _expected(step, first, company, line=None):
+    text = tw.email_text(step)
+    for a, b in (("[prospect first name]", first), ("{{first_name}}", first),
+                 ("[prospect company name]", company),
+                 ("{{company_name}}", company)):
+        text = text.replace(a, b)
+    if line is not None:
+        text = text.replace("[PERSONALIZED LINE]", line) if line else \
+            text.replace("[PERSONALIZED LINE]\n\n", "")
+    return text
+
+
+def test_rendered_emails_are_the_script_word_for_word_plus_one_line(
+        isolated_appdata, with_user, monkeypatch):
+    import flowdrip_app as fa
+    _stub_queue_env(monkeypatch)
+    fa.queue_campaign_emails(_camp())
+    seq = tw.sequence("construction")
+    line1 = ("With the healthcare work Summit builds, I'd guess takeoffs and "
+             "submittals eat a lot of your team's week.")
+    lines = {"dana@summit.com": {1: (line1, tw.LINE_AI),
+                                 2: ("", tw.LINE_OMITTED),
+                                 3: ("I'd guess submittal logs and pay apps weigh most on a GC like yours.", tw.LINE_AI)}}
+    ids = {r["id"] for r in tw.load_review()}
+    tw._mutate(lambda rows: tw._apply(rows, ids, lines, []))
+    rows = sorted(tw.load_review(), key=lambda r: r["tw_email_no"])
+    emails = tw.email_steps(seq)
+    want_lines = [line1, "", lines["dana@summit.com"][3][0], None, None]
+    for r, st, ln in zip(rows, emails, want_lines):
+        body = tw.html_to_text(r["body"])
+        assert body == _expected(st, "Dana", "Summit Builders", ln)
+        assert r["subject"] == st["subject"]
+        assert body.endswith("\n\nMike")          # no signature after it
+        assert "—" not in body and "$" not in body
+    assert "what it could save Summit Builders, up to" in tw.html_to_text(rows[0]["body"])
+    assert "consider for Summit Builders?" in tw.html_to_text(rows[4]["body"])
+
+
+def test_approval_moves_one_email_into_the_queue_and_only_when_ready(
+        isolated_appdata, with_user, monkeypatch):
+    import flowdrip_app as fa
+    captured, _w = _stub_queue_env(monkeypatch)
+    fa.queue_campaign_emails(_camp())
+    rows = sorted(tw.load_review(), key=lambda r: r["tw_email_no"])
+    e1, e4 = rows[0]["id"], rows[3]["id"]
+    # Email 1's line is not written yet: it cannot be approved.
+    res = tw.approve([e1])
+    assert res["approved"] == 0 and "still being written" in res["skipped"][0]
+    assert captured["items"] is None
+    # Email 4 is fixed: approvable straight away.
+    res = tw.approve([e4])
+    assert res["approved"] == 1
+    item = captured["items"][0]
+    assert item["status"] == "pending" and item["id"] == e4
+    assert not any(k.startswith("tw_") for k in item)
+    assert {r["id"]: r["status"] for r in tw.load_review()}[e4] == tw.APPROVED
+    assert tw.approve([e4])["approved"] == 0          # never twice
+    assert len(tw.waiting()) == 4
+
+
+def test_replied_people_drop_off_and_cannot_be_approved(
+        isolated_appdata, with_user, monkeypatch):
+    import flowdrip_app as fa
+    captured, _w = _stub_queue_env(monkeypatch)
+    fa.queue_campaign_emails(_camp())
+    monkeypatch.setattr(fa, "load_responded", lambda: [{"email": "dana@summit.com"}])
+    assert tw.waiting() == []
+    e4 = [r for r in tw.load_review() if r["tw_email_no"] == 4][0]["id"]
+    assert tw.approve([e4])["approved"] == 0
+    assert captured["items"] is None
+
+
+def test_skip_and_edit(isolated_appdata, with_user, monkeypatch):
+    import flowdrip_app as fa
+    _stub_queue_env(monkeypatch)
+    fa.queue_campaign_emails(_camp())
+    rows = sorted(tw.load_review(), key=lambda r: r["tw_email_no"])
+    assert tw.skip([rows[4]["id"]]) == 1
+    assert tw.edit(rows[3]["id"], "New subject", "Hi Dana,\n\nShort.\n\nMike")
+    got = {r["id"]: r for r in tw.load_review()}
+    assert got[rows[4]["id"]]["status"] == tw.SKIPPED
+    assert got[rows[3]["id"]]["subject"] == "New subject"
+    assert got[rows[3]["id"]]["body"] == "Hi Dana,<br><br>Short.<br><br>Mike"
+
+
+def test_line_worker_fills_lines_and_falls_back_when_research_fails(
+        isolated_appdata, with_user, monkeypatch):
+    import flowdrip_app as fa
+    _stub_queue_env(monkeypatch)
+    fa.queue_campaign_emails(_camp())
+
+    def boom(*a, **k):
+        raise RuntimeError("no network")
+    monkeypatch.setattr(tw, "write_lines", boom)
+    groups = tw._company_groups(tw.load_review())
+    assert len(groups) == 1
+    (key, _co), rows = next(iter(groups.items()))
+    lines = tw.write_group(key, rows)
+    ids = {r["id"] for r in rows}
+    tw._mutate(lambda all_rows: tw._apply(all_rows, ids, lines, []))
+    got = sorted(tw.load_review(), key=lambda r: r["tw_email_no"])
+    assert [r["tw_line"] for r in got[:3]] == [tw.LINE_FALLBACK, tw.LINE_OMITTED,
+                                               tw.LINE_OMITTED]
+    assert FB in tw.html_to_text(got[0]["body"])
+    assert tw.LINE_TOKEN not in "".join(r["body"] for r in got)
+    assert tw.approve([r["id"] for r in got])["approved"] == 5
+
+
+def test_linkedin_task_shows_this_persons_note(monkeypatch):
+    import inspect
+    import flowdrip_app as fa
+    src = inspect.getsource(fa)
+    assert 'step.get("tw_linkedin")' in src
+    assert "_tw.linkedin_text(step[\"tw_linkedin\"]" in src
+
+
+def test_wired_into_the_app():
+    import flowdrip_app as fa
+    assert fa._TM_NAV_PAGES["approvals"] == "tm_approvals"
+    rows = dict((sec, r) for sec, r in fa.SIDEBAR_NAV)["CAMPAIGNS"]
+    assert ("approvals", "To Approve", None) in rows
+    assert fa.SIDEBAR_PAGE_ROW["tm_approvals"] == "approvals"
+    assert "approvals" in fa._SIDEBAR_ICONS
+    assert any(o["key"] == "working" for o in fa.START_CAMPAIGN_OPTIONS)
+
+
+# ── The pages draw (a stand-in ui records every label) ───────────────────
+
+class _El:
+    def __init__(self, log, text=""):
+        self.log, self.value = log, text
+        if text:
+            log.append(str(text))
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *a):
+        return False
+
+    def classes(self, *a, **k):
+        return self
+
+    def style(self, *a, **k):
+        return self
+
+    def props(self, *a, **k):
+        return self
+
+    def on(self, *a, **k):
+        return self
+
+
+class _UI:
+    def __init__(self):
+        self.log = []
+
+    def element(self, *a, **k):
+        return _El(self.log)
+
+    def label(self, text="", *a, **k):
+        return _El(self.log, text)
+
+    def input(self, label="", value="", **k):
+        return _El(self.log, value)
+
+    def textarea(self, label="", value="", **k):
+        return _El(self.log, value)
+
+    def notify(self, msg, **k):
+        self.log.append(f"NOTIFY {msg}")
+
+
+def test_picker_page_draws_every_sequence_and_its_steps(monkeypatch):
+    import tm_working_page as twp
+    import tm_custom_campaign_page as tmc
+    fake = _UI()
+    monkeypatch.setattr(twp, "ui", fake)
+    monkeypatch.setattr(tmc, "ui", fake)
+    for key in ALL_KEYS:
+        s = types.SimpleNamespace(_tws={"key": key, "open": 2,
+                                        "building": False, "err": ""})
+        fake.log.clear()
+        twp.render_page(s, lambda: None)
+        text = "\n".join(fake.log)
+        seq = tw.sequence(key)
+        assert seq["sequence"] in text
+        assert all(st["subject"] in text for st in tw.email_steps(seq))
+        # Email 1 is open: its script shows, the AI slot is explained.
+        assert "AI writes one sentence here" in text
+        assert ("Draft: Claude wrote this one" in text) == seq["draft"]
+
+
+def test_approvals_page_draws_ready_and_coming_up(
+        isolated_appdata, with_user, monkeypatch):
+    import flowdrip_app as fa
+    import tm_working_page as twp
+    _stub_queue_env(monkeypatch)
+    fa.queue_campaign_emails(_camp())
+    fake = _UI()
+    monkeypatch.setattr(twp, "ui", fake)
+    monkeypatch.setattr(twp.asyncio, "ensure_future", lambda c: c.close())
+    monkeypatch.setattr(tw, "resume_if_stalled", lambda o: None)
+    s = types.SimpleNamespace(_user_email="tester@example.com", _tw_edit=None)
+    twp.render_approvals(s, lambda: None)
+    text = "\n".join(fake.log)
+    assert "Ready now (1)" in text and "Coming up (4)" in text
+    assert "Writing personal lines for 3 emails" in text
+    assert "Writing the personal line..." in text
+    assert "The question I'd ask too" in text
+    # Editing one shows its text in the boxes.
+    rid = [r for r in tw.load_review() if r["tw_email_no"] == 5][0]["id"]
+    s._tw_edit = {"id": rid}
+    fake.log.clear()
+    twp.render_approvals(s, lambda: None)
+    assert any("consider for Summit Builders?" in x for x in fake.log)
+    # Nothing waiting: the empty state says where they come from.
+    tw.skip([r["id"] for r in tw.load_review()])
+    fake.log.clear()
+    twp.render_approvals(s, lambda: None)
+    assert any("Nothing waiting" in x for x in fake.log)

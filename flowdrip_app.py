@@ -13523,15 +13523,26 @@ def build_drip_tasks(target_date=None):
                     phones.append(dict(number=_mob, label="Mobile"))
                 if _off and _off != _mob:
                     phones.append(dict(number=_off, label="Office"))
+                _note = step.get("script_notes", step.get("name", ""))
+                if step.get("tw_linkedin"):
+                    # Working Sequence: the note and both follow-ups with
+                    # this person's name and company in (tm_working).
+                    try:
+                        import tm_working as _tw
+                        _note = _tw.linkedin_text(step["tw_linkedin"],
+                                                  c.get("first_name", ""),
+                                                  c.get("company", ""))
+                    except Exception:
+                        pass
                 tasks.append(dict(
                     id=task_id,
                     channel="call" if ch == ST.CALL else ("li" if ch == ST.LINKEDIN else "task"),
                     name=f"{c.get('first_name', '')} {c.get('last_name', '')}".strip(),
                     role=c.get("title", ""), company=c.get("company", ""),
-                    note=step.get("script_notes", step.get("name", "")),
+                    note=_note,
                     touch=f"Touch {step.get('touch_number', 1)} of {len(steps)}",
                     sequence=cname, phones=phones,
-                    script=step.get("script_notes", ""),
+                    script=_note if step.get("tw_linkedin") else step.get("script_notes", ""),
                     overdue=(sd < today and target_date == today), email=em,
                     linkedin=c.get("linkedin", ""),
                     camp_path=camp_path,
@@ -15718,7 +15729,8 @@ def _tm_analytics_sources():
 _TM_NAV_PAGES = {"analytics": "tm_analytics",
                  "ai_prompt": "tm_prompts", "saved_prompts": "tm_saved_prompts",
                  "signals": "tm_signals", "targets": "tm_targets",
-                 "testimonials": "tm_testimonials"}
+                 "testimonials": "tm_testimonials",
+                 "approvals": "tm_approvals"}
 
 
 def _tm_nav_page_key(row_key, page_key):
@@ -18178,8 +18190,10 @@ def queue_campaign_emails(camp: dict, start_step: int = 0) -> int:
                 body = body.replace("\n", "<br>")
                 is_html = True
 
-            # Append signature  -  always treated as HTML at this point
-            if signature:
+            # Append signature  -  always treated as HTML at this point.
+            # A Working Sequence ends on Mike's own "Mike" line with nothing
+            # after it (his brief, 2026-11-27), so it carries no signature.
+            if signature and not camp.get("tm_working"):
                 sig_html = signature.replace("\n", "<br>")
                 full_body = body + "<br><br>" + sig_html.lstrip("<br>")
             else:
@@ -18231,6 +18245,13 @@ def queue_campaign_emails(camp: dict, start_step: int = 0) -> int:
 
     if not queue_items:
         return 0
+
+    # Working Sequences never go straight to the send queue: every email
+    # waits on To Approve until the user approves it (tm_working, Mike
+    # 2026-11-27). Returns how many are waiting.
+    if camp.get("tm_working"):
+        import tm_working as _tw
+        return _tw.hold_for_review(camp, queue_items)
 
     # Try funnelforge_core first (use pre-checked module ref  -  no repeated import exceptions)
     if _FUNNELFORGE_OK and _ffc is not None:
@@ -22020,6 +22041,7 @@ SIDEBAR_NAV = [
     # view-design.md).
     ("CAMPAIGNS", [
         ("campaigns",  "Campaigns",          "seq_mgr"),
+        ("approvals",  "To Approve",         None),   # ThriveModal only: _tm_nav_page_key
         ("newsletters", "Newsletters",       "newsletters"),
     ]),
     ("CONTENT", [
@@ -22081,6 +22103,7 @@ SIDEBAR_PAGE_ROW = {
     "newsletters": "newsletters", "pdf_gen": "assets", "tm_prompts": "ai_prompt",
     "tm_saved_prompts": "saved_prompts", "tm_signals": "signals",
     "tm_targets": "targets", "tm_testimonials": "testimonials",
+    "tm_approvals": "approvals",
     "ai_settings": "settings", "company_profile": "settings", "team_settings": "settings",
     "signature": "settings", "e_signature": "settings", "timezone": "settings", "dnc": "settings",
     "tm_analytics": "analytics",
@@ -22104,6 +22127,7 @@ SIDEBAR_TITLES = {
     "start_seq": "New Campaign", "ai_campaign": "New Campaign", "seq_builder": "New Campaign",
     "tm_custom_campaign": "Build a Custom Campaign",
     "tm_signal_campaign": "Build a Campaign for One Company",
+    "tm_working": "Use a Working Sequence", "tm_approvals": "To Approve",
     "camp_gen": "New Campaign", "preview": "Preview", "launch": "Launch",
     "create_camp": "New Campaign", "emails_build": "New Campaign", "sequence": "Sequence",
     "prev_launch": "Preview & Launch",
@@ -23638,6 +23662,7 @@ _SIDEBAR_ICONS = {
     "myday":      '<circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/>'
                   '<path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/>'
                   '<path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/>',
+    "approvals":  '<path d="m9 11 3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>',
     "replies":    '<polyline points="22 12 16 12 14 15 10 15 8 12 2 12"/>'
                   '<path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/>',
     "companies":  '<path d="M6 22V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v18Z"/><path d="M6 12H4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2"/>'
@@ -23936,7 +23961,26 @@ START_CAMPAIGN_OPTIONS = [
                    "Save it and reuse it for any company"],
         "cta": "Build a custom campaign",
     },
+    # Mike's fixed-script sequences, one per industry (tm_working,
+    # 2026-11-27). ThriveModal only: _start_campaign_options drops it
+    # elsewhere.
+    {
+        "key": "working",
+        "icon": "approvals",
+        "title": "Use a Working Sequence",
+        "desc": "Mike's own scripts for one industry, word for word.",
+        "points": ["Construction, Engineering, Staffing, Logistics or Home Healthcare",
+                   "AI adds one researched sentence to emails 1 to 3",
+                   "Every email waits on To Approve until you OK it"],
+        "cta": "Use a working sequence",
+    },
 ]
+
+
+def _start_campaign_options() -> list:
+    """The Start a Campaign cards this workspace offers."""
+    return [o for o in START_CAMPAIGN_OPTIONS
+            if o["key"] != "working" or _is_thrivemodal()]
 
 
 def _open_custom_campaign(s, rf, setup: dict = None):
@@ -23956,22 +24000,27 @@ def _start_campaign_dialog(s, rf, setup: dict):
     Build a Custom Campaign opens its walkthrough, setup gate included."""
     with ui.dialog() as dlg, ui.card().style(
             f"background:{C['card']};border:1px solid {_tint(C['teal'],'40')};"
-            f"width:680px;max-width:94vw;padding:26px 28px;"):
+            f"width:{900 if len(_start_campaign_options()) > 2 else 680}px;"
+            f"max-width:94vw;padding:26px 28px;"):
         ui.label(START_CAMPAIGN_TITLE).style(
             f"font-size:19px;font-weight:800;color:{C['text_l']};"
             f"font-family:'Nunito',sans-serif;")
-        ui.label("Two ways to start. Which fits today?").style(
+        ui.label(("Three" if len(_start_campaign_options()) > 2 else "Two")
+                 + " ways to start. Which fits today?").style(
             f"font-size:13px;color:{C['muted']};line-height:1.6;margin-bottom:16px;display:block;")
 
         def _pick(k):
             dlg.close()
             if k == "ai":
                 _sidebar_nav(s, rf, _ai_prompts_key(), setup, fresh=True)
+            elif k == "working":
+                import tm_working_page as _twp
+                _twp.open_page(s, rf)
             else:
                 _open_custom_campaign(s, rf, setup)
 
         with ui.element("div").classes("fd-side-start-grid"):
-            for opt in START_CAMPAIGN_OPTIONS:
+            for opt in _start_campaign_options():
                 card = ui.element("div").classes("fd-side-start-card").props(
                     f'role="button" tabindex="0" data-tour="start-{opt["key"]}"')
                 card.on("keydown.enter", lambda k=opt["key"]: _pick(k))
@@ -24178,6 +24227,14 @@ def _sidebar_v2(s: AppState, rf):
                     if ik == "myday" and _due:
                         badge = _due if _due < 100 else "99+"
                         badge_cls = "hot" if _overdue else ""
+                    if ik == "approvals":
+                        try:
+                            import tm_working as _tw
+                            _n_ok = _tw.ready_count()
+                        except Exception:
+                            _n_ok = 0
+                        if _n_ok:
+                            badge = _n_ok if _n_ok < 100 else "99+"
                     tour = {"overview": "nav-dashboard", "contacts": "nav-contacts"}.get(ik, "")
                     # With Start a Campaign on top, a campaign wizard page lights
                     # Campaigns > Build a Campaign (where it started) instead.
@@ -24327,7 +24384,7 @@ def _how_it_works_chart_html() -> str:
 
 def _how_it_works_html() -> str:
     """The five steps of the How it Works dialog, as one HTML block."""
-    ai, own = (o["title"] for o in START_CAMPAIGN_OPTIONS)
+    ai, own = (o["title"] for o in START_CAMPAIGN_OPTIONS[:2])
     lanes = {cls: on for cls, _n, _w, _s, on in HOW_IT_WORKS_LANES}
     n_em, n_call, n_li = len(lanes["em"]), len(lanes["call"]), len(lanes["li"])
     weeks = max(1, round((HOW_IT_WORKS_DAYS[-1] - 1) / 5))
@@ -24348,7 +24405,11 @@ def _how_it_works_html() -> str:
         ("You start a campaign",
          f'<p class="fd-ph-how-p">Click <b>{esc(START_CAMPAIGN_TITLE)}</b> in the '
          f'sidebar. <b>{esc(ai)}</b> finds the companies and the people for '
-         f'you. <b>{esc(own)}</b> uses your own contacts.</p>'),
+         f'you. <b>{esc(own)}</b> uses your own contacts.'
+         + "".join(f' <b>{esc(o["title"])}</b> sends your saved scripts word '
+                   f'for word and holds every email for your OK.'
+                   for o in _start_campaign_options()[2:])
+         + '</p>'),
         (f"{BRAND} writes every step",
          '<p class="fd-ph-how-p">Each email, call script and LinkedIn note is '
          'written for the company it goes to. You can read and change any of '
@@ -73755,6 +73816,19 @@ def render_page(s: AppState, rf):
                 except Exception as _tsc_ex:
                     print(f"[SignalCampaign] page failed: {_tsc_ex}", flush=True)
                     ui.label(f"Build a Campaign for One Company is unavailable: {_tsc_ex}").style(
+                        f"font-size:14px;color:{C['warn']};padding:20px 0;")
+            elif page in ("tm_working", "tm_approvals") and _is_thrivemodal():
+                # Working Sequences (Mike's fixed scripts) and the page
+                # their emails wait on for approval. Lazy companion.
+                try:
+                    import tm_working_page as _twp
+                    if page == "tm_working":
+                        _twp.render_page(s, rf)
+                    else:
+                        _twp.render_approvals(s, rf)
+                except Exception as _twp_ex:
+                    print(f"[WorkingSequence] page failed: {_twp_ex}", flush=True)
+                    ui.label(f"This page is unavailable: {_twp_ex}").style(
                         f"font-size:14px;color:{C['warn']};padding:20px 0;")
             elif page == "tm_custom_campaign" and _is_thrivemodal():
                 # Build a Custom Campaign: the user's own steps, one per

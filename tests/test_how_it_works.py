@@ -69,7 +69,7 @@ def test_walkthrough_covers_every_part_mike_asked_for():
         assert word in text, word
     # The two ways in carry whatever the Start a Campaign cards are called.
     assert fa.START_CAMPAIGN_TITLE in text
-    for o in fa.START_CAMPAIGN_OPTIONS:
+    for o in fa._start_campaign_options():
         assert o["title"] in text
     assert "7 emails, 2 calls and 1 LinkedIn note over about 4 weeks" in text
     # Plain copy: no dashes standing in for punctuation, no ChatGPT.
