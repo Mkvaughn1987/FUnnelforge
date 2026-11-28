@@ -47,7 +47,9 @@ def test_ten_steps_in_order_with_mikes_waits(key):
         "linkedin", "email_manual", "call", "call", "email_manual", "call",
         "email_manual", "call", "email_manual", "email_manual"]
     modes = [st.get("tw_mode") for st in steps if st["channel"] == "email"]
-    assert modes == ["ai_prompt"] * 3 + ["fixed_template"] * 2
+    # Email 1 went fixed (Mike 2026-11-28): AI writes only in 2 and 3.
+    assert modes == (["fixed_template"] + ["ai_prompt"] * 2
+                     + ["fixed_template"] * 2)
     # Calls are bare dial tasks.
     assert all(st["body"] == "" and st["script_notes"] == ""
                for st in steps if st["step_type"] == "call")
@@ -68,9 +70,9 @@ def test_every_prompt_holds_its_subject_script_cap_and_ends_on_mike(key):
         if st["mode"] == "fixed_template":
             assert st["body"].startswith("Hi {{first_name}},")
             assert st["body"].endswith("\n\nMike")
-    # Email 1 always has a fallback line; 2 and 3 say to leave it out.
-    e1, e2, e3 = tw.ai_steps(seq)
-    assert tw.fallback_line(e1["prompt"])
+    # Emails 2 and 3 say to leave the line out rather than guess.
+    e2, e3 = tw.ai_steps(seq)
+    assert tw.ai_email_nos(seq) == [2, 3]
     assert tw.fallback_line(e2["prompt"]) == ""
     assert tw.fallback_line(e3["prompt"]) == ""
 
@@ -114,7 +116,7 @@ def test_mikes_copy_is_exactly_what_he_sent():
     note = rec["steps"][0]["invite_note"]
     assert len(note.replace("{{first_name}}", "").replace("{{company_name}}", "")) == 237
     eng = tw.sequence("engineering")
-    assert tw.ai_steps(eng)[2]["subject"] == "What comes off your engineers' plate"
+    assert tw.ai_steps(eng)[1]["subject"] == "What comes off your engineers' plate"
     assert con["steps"][0]["invite_note"] == "" == eng["steps"][0]["invite_note"]
 
 
@@ -183,17 +185,17 @@ def test_check_line_without_a_fallback_leaves_it_out():
 
 def test_parse_and_finish_lines_from_messy_model_output():
     seq = tw.sequence("construction")
+    # Brief 1 is Email 2, brief 2 is Email 3: lines come back by email number.
     raw = ('Here you go:\n{"p1": {"1": "With the hospital work Summit builds, '
-           'I\'d guess takeoffs eat a lot of your week.", "2": "", '
-           '"3": "I\'d guess pay apps weigh most — for a GC."}}')
-    rows = tw.finish_lines(seq, tw.parse_lines(raw, 2, 3))
-    assert rows[0][1][1] == tw.LINE_AI
-    assert rows[0][2] == ("", tw.LINE_OMITTED)
+           'I\'d guess takeoffs eat a lot of your week.", '
+           '"2": "I\'d guess pay apps weigh most — for a GC."}}')
+    rows = tw.finish_lines(seq, tw.parse_lines(raw, 2, 2))
+    assert set(rows[0]) == {2, 3}
+    assert rows[0][2][1] == tw.LINE_AI
     assert rows[0][3] == ("", tw.LINE_OMITTED)     # dash: thrown out
-    # p2 missing entirely: email 1 falls back, 2 and 3 left out.
-    assert rows[1][1] == (FB, tw.LINE_FALLBACK)
-    assert rows[1][2][0] == rows[1][3][0] == ""
-    assert tw.parse_lines("not json", 1, 3) == [{1: "", 2: "", 3: ""}]
+    # p2 missing entirely: both left out (no fallback on 2 or 3).
+    assert rows[1][2] == rows[1][3] == ("", tw.LINE_OMITTED)
+    assert tw.parse_lines("not json", 1, 2) == [{1: "", 2: ""}]
 
 
 def test_write_lines_sends_mikes_prompts_verbatim_with_web_search(monkeypatch):
@@ -205,9 +207,8 @@ def test_write_lines_sends_mikes_prompts_verbatim_with_web_search(monkeypatch):
         def create(self, **kw):
             seen.update(kw)
             text = json.dumps({"p1": {
-                "1": "With the range Wheelhouse covers, I'd guess sourcing eats a lot of your recruiters' day.",
-                "2": "Running contract and direct hire side by side means two pipelines to keep full.",
-                "3": "I'd guess list building weighs most on a direct hire desk like yours."}})
+                "1": "Running contract and direct hire side by side means two pipelines to keep full.",
+                "2": "I'd guess list building weighs most on a direct hire desk like yours."}})
             return types.SimpleNamespace(
                 content=[types.SimpleNamespace(type="text", text=text)],
                 usage=None)
@@ -221,7 +222,7 @@ def test_write_lines_sends_mikes_prompts_verbatim_with_web_search(monkeypatch):
     assert "p1: Dana Ruiz, Founder" in prompt
     assert seen["model"] == tw.RESEARCH_MODEL
     assert seen["tools"][0]["name"] == "web_search"
-    assert [got[0][b][1] for b in (1, 2, 3)] == [tw.LINE_AI] * 3
+    assert [got[0][no][1] for no in (2, 3)] == [tw.LINE_AI] * 2
 
 
 # ── Holding, rendering and approving ──────────────────────────────────────
@@ -264,7 +265,8 @@ def test_launch_holds_every_email_for_approval_not_the_send_queue(
     assert captured["items"] is None             # nothing reached the queue
     rows = tw.load_review()
     assert [r["status"] for r in rows] == [tw.AWAITING] * 5
-    assert [r["tw_line"] for r in rows] == [tw.LINE_PENDING] * 3 + [tw.LINE_NONE] * 2
+    assert [r["tw_line"] for r in rows] == (
+        [tw.LINE_NONE] + [tw.LINE_PENDING] * 2 + [tw.LINE_NONE] * 2)
     assert workers == ["tester@example.com"]
     # Relaunching does not double them up.
     assert fa.queue_campaign_emails(_camp()) == 0
@@ -289,16 +291,14 @@ def test_rendered_emails_are_the_script_word_for_word_plus_one_line(
     _stub_queue_env(monkeypatch)
     fa.queue_campaign_emails(_camp())
     seq = tw.sequence("construction")
-    line1 = ("With the healthcare work Summit builds, I'd guess takeoffs and "
-             "submittals eat a lot of your team's week.")
-    lines = {"dana@summit.com": {1: (line1, tw.LINE_AI),
-                                 2: ("", tw.LINE_OMITTED),
-                                 3: ("I'd guess submittal logs and pay apps weigh most on a GC like yours.", tw.LINE_AI)}}
+    line3 = "I'd guess submittal logs and pay apps weigh most on a GC like yours."
+    lines = {"dana@summit.com": {2: ("", tw.LINE_OMITTED),
+                                 3: (line3, tw.LINE_AI)}}
     ids = {r["id"] for r in tw.load_review()}
     tw._mutate(lambda rows: tw._apply(rows, ids, lines, []))
     rows = sorted(tw.load_review(), key=lambda r: r["tw_email_no"])
     emails = tw.email_steps(seq)
-    want_lines = [line1, "", lines["dana@summit.com"][3][0], None, None]
+    want_lines = [None, "", line3, None, None]
     for r, st, ln in zip(rows, emails, want_lines):
         body = tw.html_to_text(r["body"])
         assert body == _expected(st, "Dana", "Summit Builders", ln)
@@ -306,15 +306,21 @@ def test_rendered_emails_are_the_script_word_for_word_plus_one_line(
         assert body.endswith("\n\nMike")          # no signature after it
         assert "—" not in body and "$" not in body
     assert "headhunt 3 candidates" in tw.html_to_text(rows[0]["body"])
+    assert tw.LINE_TOKEN not in rows[0]["body"]
     assert "consider for Summit Builders?" in tw.html_to_text(rows[4]["body"])
 
 
-def test_every_first_email_is_short():
-    # Mike 2026-11-28: Email 1 cut in half (Version 2: our model + close).
+def test_every_first_email_is_fixed_and_short():
+    # Mike 2026-11-28: Email 1 is our model + close, no personal line, a
+    # professional opening on the industry's roles.
     for k in tw.keys():
-        text = tw.email_text(tw.email_steps(tw.sequence(k))[0])
-        assert len(text.split()) <= 95, k
-        assert "headhunt 3 candidates" in text and "[PERSONALIZED LINE]" in text
+        st = tw.email_steps(tw.sequence(k))[0]
+        text = tw.email_text(st)
+        assert st["mode"] == "fixed_template" and "prompt" not in st
+        assert len(text.split()) <= 105, k
+        assert "headhunt 3 candidates" in text
+        assert "[PERSONALIZED LINE]" not in text and "{PersonalLine}" not in text
+        assert "same quality of work at 70% less" in text
         assert text.endswith(
             "Let me know if I can show you a few candidates.\n\nMike")
 
@@ -325,8 +331,8 @@ def test_approval_moves_one_email_into_the_queue_and_only_when_ready(
     captured, _w = _stub_queue_env(monkeypatch)
     fa.queue_campaign_emails(_camp())
     rows = sorted(tw.load_review(), key=lambda r: r["tw_email_no"])
-    e1, e4 = rows[0]["id"], rows[3]["id"]
-    # Email 1's line is not written yet: it cannot be approved.
+    e1, e4 = rows[1]["id"], rows[3]["id"]
+    # Email 2's line is not written yet: it cannot be approved.
     res = tw.approve([e1])
     assert res["approved"] == 0 and "still being written" in res["skipped"][0]
     assert captured["items"] is None
@@ -372,8 +378,7 @@ def _written(monkeypatch):
     captured, _w = _stub_queue_env(monkeypatch)
     fa.queue_campaign_emails(_camp())
     line1 = "With the hospital work Summit builds, takeoffs must pile up."
-    lines = {"dana@summit.com": {1: (line1, tw.LINE_AI),
-                                 2: ("", tw.LINE_OMITTED),
+    lines = {"dana@summit.com": {2: (line1, tw.LINE_AI),
                                  3: ("", tw.LINE_OMITTED)}}
     ids = {r["id"] for r in tw.load_review()}
     tw._mutate(lambda rows: tw._apply(rows, ids, lines, []))
@@ -384,32 +389,32 @@ def _written(monkeypatch):
 def test_step_template_puts_tokens_back_and_refills_to_the_same_email(
         isolated_appdata, with_user, monkeypatch):
     _c, rows, line1 = _written(monkeypatch)
-    subj, body = tw.step_template([rows[0]])
+    subj, body = tw.step_template([rows[1]])
     assert tw.LINE_TOKEN in body and line1 not in body
     assert body.startswith("Hi {FirstName},") and "Dana" not in body
-    assert "Summit" not in body                     # only in the line
     s5, b5 = tw.step_template([rows[4]])
     assert "{CompanyShort}" in b5 and "Summit Builders" not in b5
-    before = rows[0]["body"]
-    res = tw.edit_step(rows[0]["campaign"], 1, subj, body)
-    assert res == {"changed": 1, "kept": 0}
-    assert {r["id"]: r for r in tw.load_review()}[rows[0]["id"]]["body"] == before
+    for r, (sj, bd) in ((rows[1], (subj, body)), (rows[4], (s5, b5))):
+        before = r["body"]
+        res = tw.edit_step(r["campaign"], r["tw_email_no"], sj, bd)
+        assert res == {"changed": 1, "kept": 0}
+        assert {x["id"]: x for x in tw.load_review()}[r["id"]]["body"] == before
 
 
 def test_edit_step_rewrites_for_everyone_keeping_each_persons_details(
         isolated_appdata, with_user, monkeypatch):
     _c, rows, line1 = _written(monkeypatch)
     camp = rows[0]["campaign"]
-    tw.edit_step(camp, 1, "Quick one, {FirstName}",
+    tw.edit_step(camp, 2, "Quick one, {FirstName}",
                  "Hi {FirstName},\n\nNew opener for {CompanyShort}.\n\n"
                  "{PersonalLine}\n\nMike")
-    r1 = {r["id"]: r for r in tw.load_review()}[rows[0]["id"]]
+    r1 = {r["id"]: r for r in tw.load_review()}[rows[1]["id"]]
     assert r1["subject"] == "Quick one, Dana"
     assert tw.html_to_text(r1["body"]) == (
         f"Hi Dana,\n\nNew opener for Summit Builders.\n\n{line1}\n\nMike")
     # Omitted line: its paragraph goes, not a blank gap.
-    tw.edit_step(camp, 2, "S", "Hi {FirstName},\n\n{PersonalLine}\n\nMike")
-    r2 = {r["id"]: r for r in tw.load_review()}[rows[1]["id"]]
+    tw.edit_step(camp, 3, "S", "Hi {FirstName},\n\n{PersonalLine}\n\nMike")
+    r2 = {r["id"]: r for r in tw.load_review()}[rows[2]["id"]]
     assert tw.html_to_text(r2["body"]) == "Hi Dana,\n\nMike"
     # A hand edit is kept.
     tw.edit(rows[3]["id"], "Mine", "Hi Dana,\n\nMine.\n\nMike")
@@ -422,8 +427,8 @@ def test_edit_step_leaves_the_token_for_a_line_still_being_written(
     import flowdrip_app as fa
     _stub_queue_env(monkeypatch)
     fa.queue_campaign_emails(_camp())
-    r = [x for x in tw.load_review() if x["tw_email_no"] == 1][0]
-    tw.edit_step(r["campaign"], 1, "S", "Hi {FirstName},\n\n{PersonalLine}\n\nMike")
+    r = [x for x in tw.load_review() if x["tw_email_no"] == 2][0]
+    tw.edit_step(r["campaign"], 2, "S", "Hi {FirstName},\n\n{PersonalLine}\n\nMike")
     got = {x["id"]: x for x in tw.load_review()}[r["id"]]
     assert tw.LINE_TOKEN in got["body"] and got["tw_line"] == tw.LINE_PENDING
 
@@ -499,9 +504,8 @@ def test_line_worker_fills_lines_and_falls_back_when_research_fails(
     ids = {r["id"] for r in rows}
     tw._mutate(lambda all_rows: tw._apply(all_rows, ids, lines, []))
     got = sorted(tw.load_review(), key=lambda r: r["tw_email_no"])
-    assert [r["tw_line"] for r in got[:3]] == [tw.LINE_FALLBACK, tw.LINE_OMITTED,
+    assert [r["tw_line"] for r in got[:3]] == [tw.LINE_NONE, tw.LINE_OMITTED,
                                                tw.LINE_OMITTED]
-    assert FB in tw.html_to_text(got[0]["body"])
     assert tw.LINE_TOKEN not in "".join(r["body"] for r in got)
     assert tw.approve([r["id"] for r in got])["approved"] == 5
 
@@ -588,7 +592,7 @@ def test_picker_page_draws_every_sequence_and_its_steps(monkeypatch):
     monkeypatch.setattr(twp, "ui", fake)
     monkeypatch.setattr(tmc, "ui", fake)
     for key in ALL_KEYS:
-        s = types.SimpleNamespace(_tws={"key": key, "open": 2,
+        s = types.SimpleNamespace(_tws={"key": key, "open": 5,
                                         "building": False, "err": ""})
         fake.log.clear()
         twp.render_page(s, lambda: None)
@@ -596,7 +600,7 @@ def test_picker_page_draws_every_sequence_and_its_steps(monkeypatch):
         seq = tw.sequence(key)
         assert seq["sequence"] in text
         assert all(st["subject"] in text for st in tw.email_steps(seq))
-        # Email 1 is open: its script shows, the AI slot is explained.
+        # Email 2 is open: its script shows, the AI slot is explained.
         assert "AI writes one sentence here" in text
         assert ("Draft: Claude wrote this one" in text) == seq["draft"]
 
@@ -616,9 +620,9 @@ def test_approvals_page_has_one_approve_button_over_every_email(
     text = "\n".join(fake.log)
     # One approval for everything; no per-email or per-group Approve.
     assert sum(1 for x in fake.log if x.startswith("Approve")) == 1
-    assert "Approve all 2" in text      # 3 lines still being written
+    assert "Approve all 3" in text      # 2 lines still being written
     assert "5 emails to 1 person" in text
-    assert "Writing personal lines for 3 emails" in text
+    assert "Writing personal lines for 2 emails" in text
     # Each email of the sequence shows once, how it reads.
     assert "The question I'd ask too" in text
     assert text.count("See each person's email (1)") == 5
@@ -682,7 +686,8 @@ def test_summary_lists_every_step_and_what_ai_writes():
     assert sm["steps"][0]["type"] == "linkedin"
     emails = [x for x in sm["steps"] if x["type"] == "email"]
     assert [x["ai_writes"] for x in emails] == (
-        ["one personal sentence"] * 3 + ["nothing: fixed email"] * 2)
+        ["nothing: fixed email"] + ["one personal sentence"] * 2
+        + ["nothing: fixed email"] * 2)
 
 
 @pytest.fixture

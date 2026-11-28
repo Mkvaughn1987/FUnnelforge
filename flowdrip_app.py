@@ -10019,7 +10019,7 @@ async def api_tm_working(request: Request):
         "sequences": [_tw.summary(q) for q in _tw.load_sequences()],
         "waiting_for_approval": len(_tw.waiting()),
         "how_it_works": ("The copy is fixed. inboxslide writes one researched "
-                         "sentence into emails 1 to 3 for each company; every "
+                         "sentence into emails 2 and 3 for each company; every "
                          "email then waits on the To Approve page and nothing "
                          "sends until the user approves it."),
     })
@@ -24095,7 +24095,7 @@ START_CAMPAIGN_OPTIONS = [
         "title": "Use a Working Sequence",
         "desc": "Mike's own scripts for one industry, word for word.",
         "points": ["Construction, Engineering, Staffing, Logistics or Home Healthcare",
-                   "AI adds one researched sentence to emails 1 to 3",
+                   "AI adds one researched sentence to emails 2 and 3",
                    "Every email waits on To Approve until you OK it"],
         "cta": "Use a working sequence",
     },

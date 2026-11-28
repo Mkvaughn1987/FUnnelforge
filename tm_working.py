@@ -98,8 +98,15 @@ def email_steps(seq) -> list:
 
 
 def ai_steps(seq) -> list:
-    """The AI-prompt emails in order: Email 1, 2 and 3."""
+    """The AI-prompt emails in order (Emails 2 and 3 since Email 1 went
+    fixed, 2026-11-28)."""
     return [st for st in email_steps(seq) if st.get("mode") == "ai_prompt"]
+
+
+def ai_email_nos(seq) -> list:
+    """Each AI-prompt email's number in the sequence (brief 1 -> its email)."""
+    return [i for i, st in enumerate(email_steps(seq), 1)
+            if st.get("mode") == "ai_prompt"]
 
 
 # ── 2. Reading a prompt ───────────────────────────────────────────────────
@@ -432,9 +439,9 @@ def lines_prompt(seq, company: str, people: list, known: str = "") -> str:
         f"PEOPLE AT {company}:\n{who}\n\n{briefs}\n\n"
         "Answer with JSON only, nothing before or after it, one entry per "
         f'person: {{"p1": {{{keys_eg}}}, ...}}\n'
-        "Use an empty string where a brief says to leave the line out. For "
-        "brief 1, never leave it empty: use the fallback line it gives when "
-        "you cannot confirm the facts.")
+        "Use an empty string where a brief says to leave the line out. When "
+        "a brief gives a fallback line, never leave it empty: use that "
+        "fallback when you cannot confirm the facts.")
 
 
 def parse_lines(raw: str, n_people: int, n_briefs: int) -> list:
@@ -457,26 +464,26 @@ def parse_lines(raw: str, n_people: int, n_briefs: int) -> list:
 
 def finish_lines(seq, raw_rows: list) -> list:
     """Each person's checked lines as [{email no: (line, state)}]."""
-    steps = ai_steps(seq)
+    steps = list(zip(ai_email_nos(seq), ai_steps(seq)))
     done = []
     for raw in raw_rows:
         got, earlier = {}, []
-        for b, st in enumerate(steps, 1):
+        for b, (no, st) in enumerate(steps, 1):
             p = st.get("prompt") or ""
             line, state = check_line(raw.get(b, ""), word_cap(p),
                                      fallback_line(p), earlier)
             if line:
                 earlier.append(line)
-            got[b] = (line, state)
+            got[no] = (line, state)
         done.append(got)
     return done
 
 
 def fallback_lines(seq) -> dict:
     """{email no: (line, state)} when the research could not run at all."""
-    return {b: ((fallback_line(st.get("prompt") or ""), LINE_FALLBACK)
-                if fallback_line(st.get("prompt") or "") else ("", LINE_OMITTED))
-            for b, st in enumerate(ai_steps(seq), 1)}
+    return {no: ((fallback_line(st.get("prompt") or ""), LINE_FALLBACK)
+                 if fallback_line(st.get("prompt") or "") else ("", LINE_OMITTED))
+            for no, st in zip(ai_email_nos(seq), ai_steps(seq))}
 
 
 def write_lines(seq, company: str, people: list, known: str = "",
