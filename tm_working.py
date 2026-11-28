@@ -98,8 +98,8 @@ def email_steps(seq) -> list:
 
 
 def ai_steps(seq) -> list:
-    """The AI-prompt emails in order (Emails 2 and 3 since Email 1 went
-    fixed, 2026-11-28)."""
+    """The AI-prompt emails in order (only Email 2 since Emails 1 and 3
+    went fixed, 2026-11-28)."""
     return [st for st in email_steps(seq) if st.get("mode") == "ai_prompt"]
 
 

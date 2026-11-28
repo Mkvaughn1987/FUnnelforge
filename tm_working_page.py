@@ -151,7 +151,7 @@ def render_page(s, rf):
         rf()
     _header(tw.TITLE,
             "Mike's sequences for one industry, word for word. AI writes only "
-            "the one personal sentence in emails 2 and 3, from research on each "
+            "the one personal sentence in email 2, from research on each "
             "company. Every email waits on To Approve until you OK it.",
             "← Back to Build a Campaign", _back)
 
@@ -181,8 +181,8 @@ def render_page(s, rf):
             n_c = sum(1 for x in seq["steps"] if x.get("type") == "call")
             last = max((x.get("day") or 0) for x in seq["steps"])
             ui.label(f"{n_e} emails, {n_c} calls and a LinkedIn connect over "
-                     f"{last} business days. Emails 2 and 3 carry one "
-                     f"researched sentence each; 1, 4 and 5 go exactly as "
+                     f"{last} business days. Email 2 carries one "
+                     f"researched sentence; 1, 3, 4 and 5 go exactly as "
                      f"written.").style(
                 f"font-size:12px;color:{C['text']};margin-top:8px;line-height:1.5;")
             if seq.get("draft"):
