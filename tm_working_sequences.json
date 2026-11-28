@@ -271,7 +271,7 @@
           "delay_minutes": 0,
           "name": "Email 1 - intro",
           "mode": "fixed_template",
-          "subject": "Why I left my 14-year recruiting desk",
+          "subject": "I just left my 14 year recruitment desk",
           "body": "Hi {{first_name}},\n\nAfter 14 years in staffing, I've watched good recruiters and sourcers become some of the hardest and most expensive hires an agency makes. Today we place experienced, highly capable recruiters from the Philippines on agency desks, delivering the same quality of work at 70% less.\n\nWe learn the job and headhunt 3 candidates for you to interview. They work your hours, hit your KPIs, month to month, cancel anytime. Over 75% of our customers have come back for another hire.\n\nWhat's stopping you? Let me know if I can show you a few candidates.\n\nMike"
         },
         {
