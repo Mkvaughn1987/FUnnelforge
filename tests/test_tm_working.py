@@ -65,15 +65,23 @@ def test_every_prompt_holds_its_subject_script_cap_and_ends_on_mike(key):
         assert script.count("[PERSONALIZED LINE]") == 1
         assert script.startswith("Hi [prospect first name],")
         assert script.endswith("\n\nMike")
-        assert tw.word_cap(p) in (25, 30)
+        assert tw.word_cap(p) in (25, 30, 35)
     for st in tw.email_steps(seq):
         if st["mode"] == "fixed_template":
             assert st["body"].startswith("Hi {{first_name}},")
             assert st["body"].endswith("\n\nMike")
-    # Emails 2 and 3 say to leave the line out rather than guess.
+    # Email 2 always opens on Mike's hesitation sentence (a fallback
+    # ending when research is thin); Email 3 leaves its line out instead.
     e2, e3 = tw.ai_steps(seq)
     assert tw.ai_email_nos(seq) == [2, 3]
-    assert tw.fallback_line(e2["prompt"]) == ""
+    assert tw.line_start(e2["prompt"]) == HESITANT
+    assert tw.fallback_line(e2["prompt"]).startswith(HESITANT + " ")
+    assert tw.word_cap(e2["prompt"]) == 35
+    script = tw.prompt_script(e2["prompt"])
+    assert script.startswith("Hi [prospect first name],\n\n[PERSONALIZED LINE]"
+                             "\n\nThis is different, and here's how it works.")
+    assert "Quick follow-up" not in script
+    assert tw.line_start(e3["prompt"]) == ""
     assert tw.fallback_line(e3["prompt"]) == ""
 
 
@@ -158,6 +166,19 @@ def test_recruitment_invite_note_drops_the_company_sentence_past_300():
 
 # ── The personalized line ─────────────────────────────────────────────────
 
+HESITANT = "Most leaders are hesitant about offshore, especially when it comes to"
+
+
+def test_email_two_line_must_finish_mikes_sentence():
+    fb = HESITANT + " estimating and the project work behind every bid."
+    good = HESITANT + " the takeoffs behind a ground-up multifamily bid."
+    assert tw.check_line(good, 35, fb, start=HESITANT) == (good, tw.LINE_AI)
+    # A free-standing sentence, or the bare opener, falls back.
+    assert tw.check_line("I saw your estimator posting.", 35, fb,
+                         start=HESITANT) == (fb, tw.LINE_FALLBACK)
+    assert tw.check_line(HESITANT + ".", 35, fb, start=HESITANT) == (
+        fb, tw.LINE_FALLBACK)
+
 FB = "I'd guess takeoffs and submittals eat a lot of your team's week."
 
 
@@ -191,10 +212,16 @@ def test_parse_and_finish_lines_from_messy_model_output():
            '"2": "I\'d guess pay apps weigh most — for a GC."}}')
     rows = tw.finish_lines(seq, tw.parse_lines(raw, 2, 2))
     assert set(rows[0]) == {2, 3}
-    assert rows[0][2][1] == tw.LINE_AI
+    # Email 2's line didn't finish Mike's sentence: the fallback goes in.
+    fb2 = tw.fallback_line(tw.ai_steps(seq)[0]["prompt"])
+    assert rows[0][2] == (fb2, tw.LINE_FALLBACK)
     assert rows[0][3] == ("", tw.LINE_OMITTED)     # dash: thrown out
-    # p2 missing entirely: both left out (no fallback on 2 or 3).
-    assert rows[1][2] == rows[1][3] == ("", tw.LINE_OMITTED)
+    # p2 missing entirely: 2 falls back, 3 left out.
+    assert rows[1][2] == (fb2, tw.LINE_FALLBACK)
+    assert rows[1][3] == ("", tw.LINE_OMITTED)
+    good = {"p1": {"1": HESITANT + " the takeoffs behind a hospital bid."}}
+    rows = tw.finish_lines(seq, tw.parse_lines(json.dumps(good), 1, 2))
+    assert rows[0][2][1] == tw.LINE_AI
     assert tw.parse_lines("not json", 1, 2) == [{1: "", 2: ""}]
 
 
@@ -207,7 +234,7 @@ def test_write_lines_sends_mikes_prompts_verbatim_with_web_search(monkeypatch):
         def create(self, **kw):
             seen.update(kw)
             text = json.dumps({"p1": {
-                "1": "Running contract and direct hire side by side means two pipelines to keep full.",
+                "1": HESITANT + " sourcing for a contract and direct hire desk.",
                 "2": "I'd guess list building weighs most on a direct hire desk like yours."}})
             return types.SimpleNamespace(
                 content=[types.SimpleNamespace(type="text", text=text)],
@@ -504,8 +531,9 @@ def test_line_worker_fills_lines_and_falls_back_when_research_fails(
     ids = {r["id"] for r in rows}
     tw._mutate(lambda all_rows: tw._apply(all_rows, ids, lines, []))
     got = sorted(tw.load_review(), key=lambda r: r["tw_email_no"])
-    assert [r["tw_line"] for r in got[:3]] == [tw.LINE_NONE, tw.LINE_OMITTED,
+    assert [r["tw_line"] for r in got[:3]] == [tw.LINE_NONE, tw.LINE_FALLBACK,
                                                tw.LINE_OMITTED]
+    assert tw.html_to_text(got[1]["body"]).startswith("Hi Dana,\n\n" + HESITANT)
     assert tw.LINE_TOKEN not in "".join(r["body"] for r in got)
     assert tw.approve([r["id"] for r in got])["approved"] == 5
 

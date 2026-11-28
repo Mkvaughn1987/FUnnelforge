@@ -118,6 +118,7 @@ _BODY_RE = re.compile(
     re.S)
 _CAP_RE = re.compile(r"(\d+) words or fewer")
 _FALLBACK_RE = re.compile(r'write: "([^"]+)"')
+_START_RE = re.compile(r'Begin the line with exactly: "([^"]+)"')
 
 
 def prompt_subject(prompt: str) -> str:
@@ -140,6 +141,14 @@ def fallback_line(prompt: str) -> str:
     """The line the prompt says to use when nothing can be confirmed, or ""
     where the prompt says to leave the line out instead."""
     m = _FALLBACK_RE.search(prompt or "")
+    return m.group(1).strip() if m else ""
+
+
+def line_start(prompt: str) -> str:
+    """Words the line must open with (Email 2 finishes Mike's sentence
+    "Most leaders are hesitant about offshore, especially when it comes
+    to ..."), or "" when the line is free-standing."""
+    m = _START_RE.search(prompt or "")
     return m.group(1).strip() if m else ""
 
 
@@ -370,7 +379,8 @@ _BANNED = ("—", "–", "$", "%", "[", "]", "{", "}", "*", "http",
            "www.", "\n")
 
 
-def check_line(line, cap: int, fallback: str = "", earlier=()) -> tuple:
+def check_line(line, cap: int, fallback: str = "", earlier=(),
+               start: str = "") -> tuple:
     """(line to use, state). The AI's sentence when it keeps the rules: one
     sentence, at most `cap` words, no dashes, figures, brackets or links,
     and not a repeat of an earlier email's line. Otherwise the prompt's
@@ -382,6 +392,8 @@ def check_line(line, cap: int, fallback: str = "", earlier=()) -> tuple:
           and " -- " not in s
           and len(s.split()) <= cap
           and len(_SENTENCE_RE.split(s)) == 1
+          and (not start or (s.lower().startswith(start.lower())
+                             and len(s) > len(start) + 3))
           and s.lower() not in {(e or "").strip().lower() for e in earlier})
     if not ok:
         return (fallback, LINE_FALLBACK) if fallback else ("", LINE_OMITTED)
@@ -471,7 +483,8 @@ def finish_lines(seq, raw_rows: list) -> list:
         for b, (no, st) in enumerate(steps, 1):
             p = st.get("prompt") or ""
             line, state = check_line(raw.get(b, ""), word_cap(p),
-                                     fallback_line(p), earlier)
+                                     fallback_line(p), earlier,
+                                     start=line_start(p))
             if line:
                 earlier.append(line)
             got[no] = (line, state)
