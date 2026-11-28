@@ -941,3 +941,34 @@ def test_open_edit_box_saves_itself_before_any_rebuild():
     subj.value = "S2"
     subj.handlers["blur"]()             # the box keeps saving after a flush
     assert saved == [("S", "B typed"), ("S2", "B typed")]
+
+
+def test_step_edit_is_saved_for_the_next_run_of_the_sequence(
+        isolated_appdata, with_user, monkeypatch):
+    import flowdrip_app as fa
+    _c, rows, _line = _written(monkeypatch)
+    tw.edit_step(rows[0]["campaign"], 1, "Let's solve your backlog",
+                 "Hi {FirstName},\n\nMy own opener.\n\nMike")
+    tw.edit_step(rows[0]["campaign"], 2, "Following up",
+                 "Hi {FirstName},\n\n{PersonalLine}\n\nMine.\n\nMike")
+    seq = tw.sequence("construction")
+    em = tw.email_steps(seq)
+    assert em[0]["subject"] == "Let's solve your backlog"
+    assert tw.email_text(em[0]) == "Hi {FirstName},\n\nMy own opener.\n\nMike"
+    assert em[1]["mode"] == "ai_prompt" and em[1]["prompt"]  # line rules kept
+    # The shared script itself is untouched, other sequences too.
+    raw = [s for s in tw.load_sequences() if s["key"] == "construction"][0]
+    assert "tw_saved_body" not in tw.email_steps(raw)[0]
+    assert "tw_saved_body" not in tw.email_steps(tw.sequence("engineering"))[0]
+    # A new run starts from the saved text, the AI line still goes in.
+    from datetime import date
+    camp = tw.new_campaign("tester@example.com", "construction", "WS Two",
+                           date.today())
+    camp["contacts"] = [{"email": "lee@acme.com", "first_name": "Lee",
+                         "company": "Acme Builders LLC"}]
+    fa.queue_campaign_emails(camp)
+    new = sorted([r for r in tw.load_review() if r["campaign"] == "WS Two"],
+                 key=lambda r: r["tw_email_no"])
+    assert new[0]["subject"] == "Let's solve your backlog"
+    assert tw.html_to_text(new[0]["body"]).startswith("Hi Lee,\n\nMy own opener.")
+    assert new[1]["tw_line"] == tw.LINE_PENDING

@@ -97,6 +97,10 @@ def _step_row(st: dict, seq: dict, w: dict, rf):
     tag = {"ai_prompt": "Script + one AI sentence",
            "fixed_template": "Fixed email, no AI"}.get(st.get("mode") or "",
                                                       "")
+    if st.get("tw_saved_body"):
+        tag = "Your saved version" + (", one AI sentence"
+                                      if tw.LINE_TOKEN in st["tw_saved_body"]
+                                      else "")
     if kind == "linkedin_connection_request":
         tag = "Note + two follow-ups to copy"
     elif kind == "call":
@@ -613,8 +617,9 @@ def _step_edit_form(s, rf, camp, no, srows):
         ui.label(f"{hand} {'person' if hand == 1 else 'people'} whose email "
                  "you edited by hand keep that edit.").style(
             f"font-size:11px;color:{C['muted']};margin-top:4px;")
-    ui.label("Your changes save automatically, and the campaign under "
-             "Campaigns gets the same text.").style(
+    ui.label("Your changes save automatically. The campaign under "
+             "Campaigns gets the same text, and so does every future run of "
+             "this sequence.").style(
         f"font-size:11px;color:{C['muted']};margin-top:4px;")
     _autosave(s, subj, body,
               lambda a, b: tw.edit_step(camp, no, a, b))

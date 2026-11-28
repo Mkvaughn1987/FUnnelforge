@@ -83,10 +83,74 @@ def load_sequences() -> list:
 
 
 def sequence(key) -> dict:
+    """One Working Sequence, with any email the user saved for future runs
+    (an "Edit this email for everyone" on To Approve) in place of the
+    script's own."""
     for seq in load_sequences():
         if seq.get("key") == key:
-            return seq
+            return apply_saved(seq)
     return {}
+
+
+# Emails the user rewrote for everyone on To Approve, kept per user for the
+# next run of the same sequence: {key: {"<email no>": {subject, body,
+# saved_at}}}. Body is campaign text with {FirstName}, {CompanyShort} and
+# {PersonalLine} tokens. Kept out of the repo so a deploy never resets it.
+SAVED_FILE = "tm_working_saved.json"
+
+
+def _saved_path():
+    return _ff()._resolve_user_root() / SAVED_FILE
+
+
+def saved_emails() -> dict:
+    try:
+        p = _saved_path()
+        d = json.loads(p.read_text(encoding="utf-8")) if p.exists() else {}
+    except Exception:
+        d = {}
+    return d if isinstance(d, dict) else {}
+
+
+def save_for_future(key: str, email_no: int, subject: str,
+                    body_text: str) -> bool:
+    if not key or not email_no:
+        return False
+    with _LOCK:
+        d = saved_emails()
+        d.setdefault(key, {})[str(int(email_no))] = {
+            "subject": (subject or "").strip(),
+            "body": (body_text or "").strip(),
+            "saved_at": datetime.now().isoformat()}
+        p = _saved_path()
+        p.parent.mkdir(parents=True, exist_ok=True)
+        tmp = p.with_suffix(".tmp")
+        tmp.write_text(json.dumps(d, indent=2), encoding="utf-8")
+        tmp.replace(p)
+    return True
+
+
+def apply_saved(seq: dict) -> dict:
+    """A copy of `seq` with the user's saved emails in. An AI email keeps
+    its prompt (the line rules); the saved body is the script around it."""
+    try:
+        mine = saved_emails().get(seq.get("key") or "") or {}
+    except Exception:
+        mine = {}
+    if not mine:
+        return seq
+    out = json.loads(json.dumps(seq))
+    n = 0
+    for st in out.get("steps") or []:
+        if st.get("type") != "email":
+            continue
+        n += 1
+        sv = mine.get(str(n))
+        if isinstance(sv, dict) and (sv.get("body") or "").strip():
+            st["subject"] = sv.get("subject") or st.get("subject") or ""
+            st["tw_saved_body"] = sv["body"]
+            st["tw_saved_at"] = sv.get("saved_at") or ""
+    return out
 
 
 def keys() -> list:
@@ -154,7 +218,9 @@ def line_start(prompt: str) -> str:
 
 def email_text(step) -> str:
     """The email's text with Mike's placeholders: the script inside an AI
-    prompt, or a fixed email's body."""
+    prompt, or a fixed email's body. The user's saved version wins."""
+    if (step.get("tw_saved_body") or "").strip():
+        return step["tw_saved_body"]
     if step.get("mode") == "ai_prompt":
         return prompt_script(step.get("prompt") or "")
     return step.get("body") or ""
@@ -1072,11 +1138,13 @@ def edit_step(campaign: str, email_no: int, subject: str, body_text: str) -> dic
     when it's done. Someone whose email you edited by hand keeps your edit.
     Returns {"changed": n, "kept": n}."""
     res = {"changed": 0, "kept": 0}
+    keys_seen = set()
 
     def go(rows):
         for r in rows:
             if not _in_step(r, campaign, email_no):
                 continue
+            keys_seen.add(r.get("tw_key") or "")
             if r.get("edited_at"):
                 res["kept"] += 1
                 continue
@@ -1089,6 +1157,8 @@ def edit_step(campaign: str, email_no: int, subject: str, body_text: str) -> dic
             res["changed"] += 1
     _mutate(go)
     sync_campaign_step(campaign, email_no, subject, body_text)
+    for k in keys_seen - {""}:
+        save_for_future(k, email_no, subject, body_text)
     return res
 
 
