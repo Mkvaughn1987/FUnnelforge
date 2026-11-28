@@ -305,8 +305,16 @@ def test_rendered_emails_are_the_script_word_for_word_plus_one_line(
         assert r["subject"] == st["subject"]
         assert body.endswith("\n\nMike")          # no signature after it
         assert "—" not in body and "$" not in body
-    assert "what it could save Summit Builders, up to" in tw.html_to_text(rows[0]["body"])
+    assert "what it could save Summit Builders?" in tw.html_to_text(rows[0]["body"])
     assert "consider for Summit Builders?" in tw.html_to_text(rows[4]["body"])
+
+
+def test_every_first_email_is_short():
+    # Mike 2026-11-28: Email 1 cut in half (Option C), under 80 words.
+    for k in tw.keys():
+        text = tw.email_text(tw.email_steps(tw.sequence(k))[0])
+        assert len(text.split()) <= 80, k
+        assert "at up to 70% less" in text and "[PERSONALIZED LINE]" in text
 
 
 def test_approval_moves_one_email_into_the_queue_and_only_when_ready(
