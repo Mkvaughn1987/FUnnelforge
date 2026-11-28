@@ -258,22 +258,55 @@ def _when(row) -> str:
         return row.get("send_dt") or ""
 
 
+def _range(rows) -> str:
+    """'Mon Nov 30' or 'Mon Nov 30 to Wed Dec 2' for a step's send days."""
+    days = sorted({(r.get("send_dt") or "")[:10] for r in rows} - {""})
+    out = []
+    for d in (days[:1] + days[-1:]) if len(days) > 1 else days:
+        try:
+            out.append(datetime.fromisoformat(d).strftime("%a %b %d")
+                       .replace(" 0", " "))
+        except Exception:
+            out.append(d)
+    return " to ".join(out)
+
+
+def _line_counts(rows) -> str:
+    """'131 personal lines written, 13 left out' for an AI-prompt step."""
+    n = {}
+    for r in rows:
+        n[r.get("tw_line") or ""] = n.get(r.get("tw_line") or "", 0) + 1
+    parts = []
+    for key, word in ((tw.LINE_AI, "personal lines written"),
+                      ("edited", "edited by you"),
+                      (tw.LINE_FALLBACK, "fallback lines"),
+                      (tw.LINE_OMITTED, "left out (nothing research backed up)"),
+                      (tw.LINE_PENDING, "still being written")):
+        if n.get(key):
+            parts.append(f"{n[key]} {word}")
+    return ", ".join(parts)
+
+
 def render_approvals(s, rf):
+    """One Approve button for everything waiting. Under it, each campaign's
+    emails one step at a time: the email as it reads, and a list of each
+    person's version (their personal line) to edit or skip."""
     ff = _ff()
     C = ff.C
     owner = getattr(s, "_user_email", "") or ""
     tw.resume_if_stalled(owner)
     ed = getattr(s, "_tw_edit", None) or {}
+    opened = getattr(s, "_tw_open", None)
+    if not isinstance(opened, set):
+        opened = set()
+        s._tw_open = opened
     rows = tw.waiting()
-    today = date.today()
-    ready = [r for r in rows if tw.is_ready(r, today)]
-    later = [r for r in rows if not tw.is_ready(r, today)]
     writing = sum(1 for r in rows if r.get("tw_line") == tw.LINE_PENDING)
 
     _header(tw.APPROVE_TITLE,
-            "Working Sequence emails wait here until you approve them. An "
-            "approved email goes out at its scheduled time, or in the next "
-            "minute if that time has passed.")
+            "Working Sequence emails wait here until you approve them. One "
+            "approval sends each email at its scheduled time; anyone who "
+            "replies is stopped.")
 
     with ui.element("div").style("max-width:920px;"):
         if not rows:
@@ -283,11 +316,6 @@ def render_approvals(s, rf):
                          "emails show up here.")
             return
         if writing:
-            ui.label(f"Writing personal lines for {writing} email"
-                     f"{'s' if writing != 1 else ''}. This page updates by "
-                     f"itself.").style(
-                f"font-size:12px;color:{C['muted']};margin-bottom:10px;")
-
             async def _poll(n=writing):
                 for _ in range(120):
                     await asyncio.sleep(5)
@@ -301,104 +329,182 @@ def render_approvals(s, rf):
         def _approve(ids):
             res = tw.approve(ids)
             if res["approved"]:
-                ui.notify(f"Approved {res['approved']}. "
-                          f"{'It goes' if res['approved'] == 1 else 'They go'}"
-                          " out at the scheduled time.", type="positive")
+                ui.notify(f"Approved {res['approved']}. Each goes out at its "
+                          "scheduled time.", type="positive")
             if res["skipped"]:
                 ui.notify("Not approved: " + "; ".join(res["skipped"][:4]),
                           type="warning", timeout=10000)
             rf()
 
-        for label, group, bulk in (("Ready now", ready, True),
-                                   ("Coming up", later, False)):
-            if not group:
-                continue
-            with ui.element("div").style(
-                    "display:flex;align-items:center;justify-content:space-between;"
-                    "margin:14px 0 8px;"):
-                ui.label(f"{label} ({len(group)})").style(
-                    f"font-size:14px;font-weight:800;color:{C['text_l']};")
-                ok_ids = [r["id"] for r in group
-                          if r.get("tw_line") != tw.LINE_PENDING]
-                if bulk and ok_ids:
-                    with ui.element("button").classes("fd-pb").style(
-                            "padding:6px 14px;font-size:12px;").on(
-                            "click", lambda ids=ok_ids: _approve(ids)):
-                        ui.label(f"Approve all {len(ok_ids)}")
-            for r in group:
-                _approval_card(s, rf, r, ed, _approve)
+        camps = []
+        for r in rows:
+            if r.get("campaign") not in camps:
+                camps.append(r.get("campaign"))
+        people = {(r.get("to") or "").lower() for r in rows}
+        ok_ids = [r["id"] for r in rows if r.get("tw_line") != tw.LINE_PENDING]
+
+        # The one approval.
+        with ui.element("div").style(
+                f"border:1px solid {C['border']};border-radius:10px;"
+                f"background:{C['card']};padding:14px 18px;margin-bottom:14px;"
+                "display:flex;align-items:center;justify-content:space-between;"
+                "gap:14px;flex-wrap:wrap;"):
+            with ui.element("div"):
+                ui.label(f"{len(rows)} emails to {len(people)} "
+                         f"{'person' if len(people) == 1 else 'people'}").style(
+                    f"font-size:15px;font-weight:800;color:{C['text_l']};")
+                sub = ", ".join(str(c) for c in camps)
+                if writing:
+                    sub += (f". Writing personal lines for {writing} email"
+                            f"{'s' if writing != 1 else ''}: this page updates "
+                            "by itself; approve those once they're done.")
+                ui.label(sub).style(f"font-size:12px;color:{C['muted']};")
+            if ok_ids:
+                with ui.element("button").classes("fd-pb").style(
+                        "padding:8px 20px;font-size:13px;").on(
+                        "click", lambda ids=ok_ids: _approve(ids)):
+                    ui.label(f"Approve all {len(ok_ids)}")
+
+        both = {}
+        for r in rows:
+            both.setdefault((r.get("to") or "").lower(), set()).add(
+                r.get("campaign"))
+        dup = sum(1 for v in both.values() if len(v) > 1)
+        if dup:
+            ui.label(f"{dup} {'person is' if dup == 1 else 'people are'} in "
+                     "more than one of these campaigns and would get every "
+                     "one of those sequences.").style(
+                f"font-size:12px;font-weight:600;color:{C['warn']};"
+                "margin-bottom:10px;")
+
+        for camp in camps:
+            crows = [r for r in rows if r.get("campaign") == camp]
+            n_people = len({(r.get("to") or "").lower() for r in crows})
+            ui.label(f"{camp}  ·  {n_people} "
+                     f"{'person' if n_people == 1 else 'people'}").style(
+                f"font-size:14px;font-weight:800;color:{C['text_l']};"
+                "margin:16px 0 8px;")
+            for no in sorted({int(r.get("tw_email_no") or 0) for r in crows}):
+                srows = [r for r in crows
+                         if int(r.get("tw_email_no") or 0) == no]
+                _step_card(s, rf, camp, no, srows, ed, opened)
 
 
-def _approval_card(s, rf, r, ed, _approve):
+def _step_card(s, rf, camp, no, srows, ed, opened):
+    """One sequence email: how it reads, and each person's version."""
     C = _ff().C
-    rid = r.get("id")
-    pending = r.get("tw_line") == tw.LINE_PENDING
+    key = f"{camp}|{no}"
+    sample = next((r for r in srows if r.get("tw_line") != tw.LINE_PENDING),
+                  srows[0])
+    ai = any(r.get("tw_line") not in (tw.LINE_NONE, "", None) for r in srows)
     with ui.element("div").style(
             f"border:1px solid {C['border']};border-radius:10px;"
             f"background:{C['card']};padding:12px 16px;margin-bottom:10px;"):
         with ui.element("div").style(
                 "display:flex;justify-content:space-between;gap:12px;"
                 "flex-wrap:wrap;"):
-            with ui.element("div"):
-                ui.label(f"{r.get('contact_name') or r.get('to')}  ·  "
-                         f"{r.get('contact_company') or ''}").style(
-                    f"font-size:13px;font-weight:700;color:{C['text_l']};")
-                ui.label(f"{r.get('to')}  ·  {r.get('step_name')}  ·  "
-                         f"{r.get('campaign')}").style(
-                    f"font-size:11px;color:{C['muted']};")
-            ui.label(_when(r)).style(
+            ui.label(sample.get("step_name") or f"Email {no}").style(
+                f"font-size:13px;font-weight:800;color:{C['text_l']};")
+            ui.label(f"{len(srows)} "
+                     f"{'person' if len(srows) == 1 else 'people'}  ·  "
+                     f"{_range(srows)}").style(
                 f"font-size:11px;font-weight:700;color:{C['muted']};")
-        note = _LINE_NOTE.get(r.get("tw_line") or "")
-        if note:
-            ui.label(note[0]).style(
-                f"font-size:11px;font-weight:600;color:{C[note[1]]};margin-top:6px;")
-        if ed.get("id") == rid:
-            subj = ui.input("Subject", value=r.get("subject") or "").classes(
-                "w-full").style("margin-top:8px;")
-            body = ui.textarea("Email", value=tw.html_to_text(r.get("body"))
-                               ).classes("w-full").props("autogrow").style(
-                "margin-top:6px;")
-
-            def _save(rid=rid):
-                tw.edit(rid, subj.value, body.value)
-                s._tw_edit = None
-                ui.notify("Saved.", type="positive")
-                rf()
-
-            def _cancel():
-                s._tw_edit = None
-                rf()
-            with ui.element("div").style("display:flex;gap:8px;margin-top:8px;"):
-                with ui.element("button").classes("fd-pb").style(
-                        "padding:6px 14px;font-size:12px;").on("click", _save):
-                    ui.label("Save")
-                with ui.element("button").classes("fd-gb").style(
-                        "padding:6px 14px;font-size:12px;").on("click", _cancel):
-                    ui.label("Cancel")
-            return
-        ui.label(r.get("subject") or "").style(
+        if ai:
+            ui.label(_line_counts(srows)).style(
+                f"font-size:11px;font-weight:600;color:{C['teal']};"
+                "margin-top:4px;")
+        ui.label(sample.get("subject") or "").style(
             f"font-size:13px;font-weight:700;color:{C['text_l']};margin-top:8px;")
-        ui.label(tw.html_to_text(r.get("body"))).style(
+        ui.label(tw.html_to_text(sample.get("body"))).style(
             f"font-size:12px;color:{C['text']};line-height:1.6;"
             f"white-space:pre-wrap;margin-top:4px;")
+        ui.label(f"Shown as {sample.get('contact_name') or sample.get('to')} "
+                 "gets it.").style(
+            f"font-size:11px;color:{C['muted']};margin-top:6px;")
 
-        def _edit(rid=rid):
-            s._tw_edit = {"id": rid}
+        def _toggle(k=key):
+            opened.symmetric_difference_update({k})
             rf()
+        is_open = key in opened or any(ed.get("id") == r.get("id")
+                                       for r in srows)
+        with ui.element("button").classes("fd-gb").style(
+                "padding:5px 12px;font-size:12px;margin-top:8px;").on(
+                "click", _toggle):
+            ui.label("Hide each person's email" if is_open else
+                     f"See each person's email ({len(srows)})")
+        if is_open:
+            for r in srows:
+                _person_row(s, rf, r, ed, ai)
 
-        def _skip(rid=rid):
-            tw.skip([rid])
-            ui.notify("Skipped. It won't send.", type="info")
-            rf()
-        with ui.element("div").style("display:flex;gap:8px;margin-top:10px;"):
-            with ui.element("button").classes("fd-pb").style(
-                    "padding:6px 16px;font-size:12px;"
-                    + ("opacity:0.4;pointer-events:none;" if pending else "")
-                    ).on("click", lambda rid=rid: _approve([rid])):
-                ui.label("Approve")
-            with ui.element("button").classes("fd-gb").style(
-                    "padding:6px 14px;font-size:12px;").on("click", _edit):
-                ui.label("Edit")
-            with ui.element("button").classes("fd-gb").style(
-                    "padding:6px 14px;font-size:12px;").on("click", _skip):
-                ui.label("Skip")
+
+def _person_row(s, rf, r, ed, ai):
+    """A person's version of one email: their line, Edit and Skip."""
+    C = _ff().C
+    rid = r.get("id")
+    with ui.element("div").style(
+            f"border-top:1px solid {C['border']};padding:8px 0;margin-top:6px;"):
+        with ui.element("div").style(
+                "display:flex;justify-content:space-between;gap:10px;"
+                "align-items:center;flex-wrap:wrap;"):
+            ui.label(f"{r.get('contact_name') or r.get('to')}  ·  "
+                     f"{r.get('contact_company') or ''}  ·  {r.get('to')}"
+                     ).style(f"font-size:12px;font-weight:700;"
+                             f"color:{C['text_l']};")
+            with ui.element("div").style(
+                    "display:flex;gap:8px;align-items:center;"):
+                ui.label(_when(r)).style(
+                    f"font-size:11px;color:{C['muted']};")
+
+                def _edit(rid=rid):
+                    s._tw_edit = {"id": rid}
+                    rf()
+
+                def _skip(rid=rid):
+                    tw.skip([rid])
+                    ui.notify("Skipped. It won't send.", type="info")
+                    rf()
+                with ui.element("button").classes("fd-gb").style(
+                        "padding:3px 10px;font-size:11px;").on("click", _edit):
+                    ui.label("Edit")
+                with ui.element("button").classes("fd-gb").style(
+                        "padding:3px 10px;font-size:11px;").on("click", _skip):
+                    ui.label("Skip")
+        if ai:
+            line = (r.get("tw_line_text") or "").strip()
+            if line:
+                ui.label(line).style(
+                    f"font-size:12px;color:{C['text']};font-style:italic;"
+                    "margin-top:3px;")
+            note = _LINE_NOTE.get(r.get("tw_line") or "")
+            if note and r.get("tw_line") != tw.LINE_AI:
+                ui.label(note[0]).style(
+                    f"font-size:11px;font-weight:600;color:{C[note[1]]};"
+                    "margin-top:3px;")
+        if ed.get("id") == rid:
+            _edit_form(s, rf, r)
+
+
+def _edit_form(s, rf, r):
+    rid = r.get("id")
+    subj = ui.input("Subject", value=r.get("subject") or "").classes(
+        "w-full").style("margin-top:8px;")
+    body = ui.textarea("Email", value=tw.html_to_text(r.get("body"))
+                       ).classes("w-full").props("autogrow").style(
+        "margin-top:6px;")
+
+    def _save(rid=rid):
+        tw.edit(rid, subj.value, body.value)
+        s._tw_edit = None
+        ui.notify("Saved.", type="positive")
+        rf()
+
+    def _cancel():
+        s._tw_edit = None
+        rf()
+    with ui.element("div").style("display:flex;gap:8px;margin-top:8px;"):
+        with ui.element("button").classes("fd-pb").style(
+                "padding:6px 14px;font-size:12px;").on("click", _save):
+            ui.label("Save")
+        with ui.element("button").classes("fd-gb").style(
+                "padding:6px 14px;font-size:12px;").on("click", _cancel):
+            ui.label("Cancel")

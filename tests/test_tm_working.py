@@ -464,7 +464,7 @@ def test_picker_page_draws_every_sequence_and_its_steps(monkeypatch):
         assert ("Draft: Claude wrote this one" in text) == seq["draft"]
 
 
-def test_approvals_page_draws_ready_and_coming_up(
+def test_approvals_page_has_one_approve_button_over_every_email(
         isolated_appdata, with_user, monkeypatch):
     import flowdrip_app as fa
     import tm_working_page as twp
@@ -477,16 +477,26 @@ def test_approvals_page_draws_ready_and_coming_up(
     s = types.SimpleNamespace(_user_email="tester@example.com", _tw_edit=None)
     twp.render_approvals(s, lambda: None)
     text = "\n".join(fake.log)
-    assert "Ready now (1)" in text and "Coming up (4)" in text
+    # One approval for everything; no per-email or per-group Approve.
+    assert sum(1 for x in fake.log if x.startswith("Approve")) == 1
+    assert "Approve all 2" in text      # 3 lines still being written
+    assert "5 emails to 1 person" in text
     assert "Writing personal lines for 3 emails" in text
-    assert "Writing the personal line..." in text
+    # Each email of the sequence shows once, how it reads.
     assert "The question I'd ask too" in text
-    # Editing one shows its text in the boxes.
-    rid = [r for r in tw.load_review() if r["tw_email_no"] == 5][0]["id"]
-    s._tw_edit = {"id": rid}
+    assert text.count("See each person's email (1)") == 5
+    # Opening a step lists each person with Edit and Skip.
+    no5 = [r for r in tw.load_review() if r["tw_email_no"] == 5][0]
+    s._tw_open = {f"{no5['campaign']}|5"}
     fake.log.clear()
     twp.render_approvals(s, lambda: None)
-    assert any("consider for Summit Builders?" in x for x in fake.log)
+    assert "Hide each person's email" in fake.log
+    assert "Skip" in fake.log and "Edit" in fake.log
+    # Editing one shows its text in the boxes.
+    s._tw_open, s._tw_edit = set(), {"id": no5["id"]}
+    fake.log.clear()
+    twp.render_approvals(s, lambda: None)
+    assert sum(1 for x in fake.log if "consider for Summit Builders?" in x) >= 2
     # Nothing waiting: the empty state says where they come from.
     tw.skip([r["id"] for r in tw.load_review()])
     fake.log.clear()
