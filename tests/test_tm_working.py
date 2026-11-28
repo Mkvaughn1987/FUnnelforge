@@ -305,16 +305,18 @@ def test_rendered_emails_are_the_script_word_for_word_plus_one_line(
         assert r["subject"] == st["subject"]
         assert body.endswith("\n\nMike")          # no signature after it
         assert "—" not in body and "$" not in body
-    assert "what it could save Summit Builders?" in tw.html_to_text(rows[0]["body"])
+    assert "headhunt 3 candidates" in tw.html_to_text(rows[0]["body"])
     assert "consider for Summit Builders?" in tw.html_to_text(rows[4]["body"])
 
 
 def test_every_first_email_is_short():
-    # Mike 2026-11-28: Email 1 cut in half (Option C), under 80 words.
+    # Mike 2026-11-28: Email 1 cut in half (Version 2: our model + close).
     for k in tw.keys():
         text = tw.email_text(tw.email_steps(tw.sequence(k))[0])
-        assert len(text.split()) <= 80, k
-        assert "at up to 70% less" in text and "[PERSONALIZED LINE]" in text
+        assert len(text.split()) <= 95, k
+        assert "headhunt 3 candidates" in text and "[PERSONALIZED LINE]" in text
+        assert text.endswith(
+            "Let me know if you have a few minutes to chat.\n\nMike")
 
 
 def test_approval_moves_one_email_into_the_queue_and_only_when_ready(
@@ -385,7 +387,9 @@ def test_step_template_puts_tokens_back_and_refills_to_the_same_email(
     subj, body = tw.step_template([rows[0]])
     assert tw.LINE_TOKEN in body and line1 not in body
     assert body.startswith("Hi {FirstName},") and "Dana" not in body
-    assert "{CompanyShort}" in body and "Summit Builders" not in body
+    assert "Summit" not in body                     # only in the line
+    s5, b5 = tw.step_template([rows[4]])
+    assert "{CompanyShort}" in b5 and "Summit Builders" not in b5
     before = rows[0]["body"]
     res = tw.edit_step(rows[0]["campaign"], 1, subj, body)
     assert res == {"changed": 1, "kept": 0}
