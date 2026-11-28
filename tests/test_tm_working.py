@@ -316,7 +316,7 @@ def test_every_first_email_is_short():
         assert len(text.split()) <= 95, k
         assert "headhunt 3 candidates" in text and "[PERSONALIZED LINE]" in text
         assert text.endswith(
-            "Let me know if you have a few minutes to chat.\n\nMike")
+            "Let me know if I can show you a few candidates.\n\nMike")
 
 
 def test_approval_moves_one_email_into_the_queue_and_only_when_ready(
