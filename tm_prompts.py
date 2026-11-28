@@ -1528,31 +1528,22 @@ def _working_labels():
 
 WORKING_LABELS = _working_labels()
 
-# One AI Prompt tile per Working Sequence, under its own ThriveModal
-# Sequences heading (Mike 2026-11-27). Each opens with its industry picked.
-_WORKING_ICONS = {"construction": "construction", "engineering": "architecture",
-                  "recruitment": "groups", "logistics": "local_shipping",
-                  "home_care": "medical_services"}
-
-
+# One AI Prompt tile, under its own ThriveModal Sequences heading. The
+# industry is the first question on the next screen, so it is not picked
+# twice (Mike 2026-11-27: "there shouldn't have to be 5 here").
 def _working_starters():
-    try:
-        import tm_working
-        seqs = tm_working.load_sequences()
-    except Exception:
-        return []
     return [{
-        "id": "ws_" + q["key"],
-        "icon": _WORKING_ICONS.get(q["key"], "playlist_add_check"),
-        "label": q.get("sequence") or q["label"],
-        "sub": ("Draft: read it under Start a Campaign first. "
-                if q.get("draft") else "Your Nooks scripts, word for word. ")
-               + "Bring the list; every email waits for your OK.",
-        "summary": (f"Start my {q.get('sequence') or q['label']} on a contact "
-                    "list I give you."),
+        "id": "working_seq",
+        "icon": "playlist_add_check",
+        "label": "Run a ThriveModal Sequence",
+        "sub": ("Your scripts for Construction, Engineering, Staffing, "
+                "Logistics or Home Healthcare. Pick the industry and the "
+                "list next; every email waits for your OK."),
+        "summary": ("Start my ThriveModal Working Sequence for an industry "
+                    "on a contact list."),
         "routine": "tm_working",
-        "vals": {"industry": q["label"]},
-    } for q in seqs]
+        "vals": {},
+    }]
 
 
 WORKING_STARTERS = _working_starters()

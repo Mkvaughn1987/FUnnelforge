@@ -602,22 +602,18 @@ def test_ai_prompt_job_starts_it_through_the_connector():
     import ai_prompts
     import tm_prompts as t
     assert t.WORKING_LABELS == [q["label"] for q in tw.load_sequences()]
-    # Its own section, one tile per industry, each with its industry set.
+    # Its own section with ONE tile; the industry is picked on the next
+    # screen (Mike 2026-11-27).
     groups = dict(t.TM.tile_groups)
-    ids = groups["ThriveModal Sequences"]
-    assert ids == ["ws_" + k for k in ALL_KEYS]
+    assert groups["ThriveModal Sequences"] == ["working_seq"]
     assert [h for h, _ in t.TM.tile_groups][-2:] == ["ThriveModal Sequences",
                                                      "Off script"]
-    for k, q in zip(ids, tw.load_sequences()):
-        st = t.STARTER_BY_ID[k]
-        assert st["routine"] == "tm_working"
-        assert st["label"] == q["sequence"]
-        req = ai_prompts._req_from_starter(st, t.TM)
-        assert req["vals"]["industry"] == q["label"]
-        assert "industry" in req["filled"]
-    st = t.STARTER_BY_ID["ws_home_care"]
-    assert st["sub"].startswith("Draft")
+    st = t.STARTER_BY_ID["working_seq"]
+    assert st["routine"] == "tm_working" and st["vals"] == {}
+    f = t.ROUTINE_BY_KEY["tm_working"]["field_by_key"]["industry"]
+    assert f["options"] == [q["label"] for q in tw.load_sequences()]
     req = ai_prompts._req_from_starter(st, t.TM)
+    req["vals"]["industry"] = "Home Healthcare"
     p = _flat(t.build_prompt(req))
     assert "tm_working_sequence action='list'" in p
     assert "industry 'Home Healthcare'" in p
