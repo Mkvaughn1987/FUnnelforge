@@ -512,10 +512,12 @@ def _step_edit_form(s, rf, camp, no, srows):
              "{CompanyShort} and {PersonalLine} (their researched line). "
              "Keep them, move them or take them out.").style(
         f"font-size:11px;color:{C['muted']};margin-top:8px;")
-    subj = ui.input("Subject", value=subj_t).classes("w-full").style(
-        "margin-top:6px;")
-    body = ui.textarea("Email", value=body_t).classes("w-full").props(
-        "autogrow").style("margin-top:6px;")
+    _field_label("Subject")
+    subj = ui.input(value=subj_t).props(_BOX).classes("fd-input w-full")
+    _field_label("Email")
+    body = ui.textarea(value=body_t).props(
+        _BOX + ' autogrow input-style="line-height:1.55"').classes(
+        "fd-input w-full")
     if hand:
         ui.label(f"{hand} {'person' if hand == 1 else 'people'} whose email "
                  "you edited by hand keep that edit.").style(
@@ -539,6 +541,16 @@ def _step_edit_form(s, rf, camp, no, srows):
         with ui.element("button").classes("fd-gb").style(
                 "padding:6px 14px;font-size:12px;").on("click", _cancel):
             ui.label("Cancel")
+
+
+def _field_label(text: str):
+    C = _ff().C
+    ui.label(text).style(
+        f"font-size:11px;font-weight:700;color:{C['muted']};"
+        "margin:10px 0 4px;")
+
+
+_BOX = "dense borderless"
 
 
 def _tm_pdf_kinds() -> list:
@@ -636,10 +648,10 @@ def _pdf_row(s, rf, camp, no, srows, key, owner):
                 if e.value:
                     tw.add_pdf(camp, no, e.value)
                     _done(f"Attached {e.value}.")
-            ui.select(options={"": "Or attach one you already have...",
-                               **{n: n for n in saved}},
-                      value="", on_change=_pick).style(
-                "width:100%;font-size:12px;margin-top:8px;")
+            _field_label("Or attach one you already have")
+            ui.select(options={"": "Pick a PDF...", **{n: n for n in saved}},
+                      value="", on_change=_pick).props(_BOX).classes(
+                "fd-input w-full")
 
         kinds = _tm_pdf_kinds()
         if kinds:
@@ -649,14 +661,20 @@ def _pdf_row(s, rf, camp, no, srows, key, owner):
             seq = tw.sequence(srows[0].get("tw_key")) or {}
             industry = seq.get("label") or ""
             with ui.element("div").style(
-                    "display:flex;gap:8px;align-items:flex-end;"
-                    "flex-wrap:wrap;margin-top:4px;"):
-                kind = ui.select(options={k: t for k, t, _ in kinds},
-                                 value=kinds[0][0], label="PDF").style(
-                    "min-width:220px;font-size:12px;")
-                role = ui.input("For which role",
-                                placeholder="e.g. Estimator").style(
-                    "min-width:180px;font-size:12px;")
+                    "display:flex;gap:12px;align-items:flex-end;"
+                    "flex-wrap:wrap;"):
+                with ui.element("div").style("flex:1 1 220px;"):
+                    _field_label("Which PDF")
+                    kind = ui.select(options={k: t for k, t, _ in kinds},
+                                     value=kinds[0][0]).props(_BOX).classes(
+                        "fd-input w-full")
+                with ui.element("div").style("flex:1 1 180px;"):
+                    _field_label("For which role")
+                    role = ui.input(placeholder="e.g. Estimator").props(
+                        _BOX).classes("fd-input w-full")
+            with ui.element("div").style(
+                    "display:flex;gap:12px;align-items:center;"
+                    "flex-wrap:wrap;margin-top:8px;"):
                 mention = ui.checkbox("Add the 'I attached...' line", value=True)
                 busy = {"on": False}
 
@@ -752,10 +770,13 @@ def _person_row(s, rf, r, ed, ai):
 
 def _edit_form(s, rf, r):
     rid = r.get("id")
-    subj = ui.input("Subject", value=r.get("subject") or "").classes(
-        "w-full").style("margin-top:8px;")
-    body = ui.textarea("Email", value=tw.html_to_text(r.get("body"))
-                       ).classes("w-full").props("autogrow").style(
+    _field_label("Subject")
+    subj = ui.input(value=r.get("subject") or "").props(_BOX).classes(
+        "fd-input w-full")
+    _field_label("Email")
+    body = ui.textarea(value=tw.html_to_text(r.get("body"))
+                       ).classes("fd-input w-full").props(
+        _BOX + ' autogrow input-style="line-height:1.55"').style(
         "margin-top:6px;")
 
     def _save(rid=rid):
