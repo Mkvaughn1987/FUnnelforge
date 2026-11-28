@@ -287,6 +287,13 @@ def _line_counts(rows) -> str:
     return ", ".join(parts)
 
 
+def _editing(s) -> bool:
+    """True while a person's email or a step's email-for-everyone is open
+    in an edit box on To Approve."""
+    return bool(getattr(s, "_tw_edit", None)
+                or getattr(s, "_tw_step_edit", None))
+
+
 def render_approvals(s, rf):
     """One Approve button for everything waiting. Under it, each campaign's
     emails one step at a time: the email as it reads, edit it or add a PDF
@@ -322,9 +329,23 @@ def render_approvals(s, rf):
             n_now = sum(1 for r in all_rows
                         if r.get("tw_line") == tw.LINE_PENDING)
 
-            async def _poll(n=n_now):
+            # One poll per page build: an older one quits when a newer
+            # build starts. It never rebuilds the page while an edit box is
+            # open, since that wipes what is being typed and the cursor;
+            # Save or Cancel rebuilds the page anyway.
+            token = object()
+            s._tw_poll_token = token
+
+            async def _poll(n=n_now, token=token):
                 for _ in range(120):
                     await asyncio.sleep(5)
+                    if getattr(s, "_tw_poll_token", None) is not token:
+                        return
+                    if "tm_approvals" not in (getattr(s, "sp", None),
+                                              getattr(s, "ep", None)):
+                        return  # left To Approve: never rebuild another page
+                    if _editing(s):
+                        continue
                     now = sum(1 for r in tw.waiting()
                               if r.get("tw_line") == tw.LINE_PENDING)
                     if now != n:

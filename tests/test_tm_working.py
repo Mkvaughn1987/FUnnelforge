@@ -844,3 +844,17 @@ def test_ai_prompt_job_starts_it_through_the_connector():
     req["vals"]["who_to_reach"] = "Owner only"
     assert "best fit first: Owner only" in _flat(t.build_prompt(req))
     assert set(t.WORKING_BUYERS) == set(ALL_KEYS)
+
+
+def test_approvals_poll_holds_while_editing():
+    """The To Approve poll must not rebuild the page while an edit box is
+    open, or the typed text and cursor vanish."""
+    import types
+    import tm_working_page as twp
+    s = types.SimpleNamespace()
+    assert not twp._editing(s)
+    s._tw_edit = {"id": "x"}
+    assert twp._editing(s)
+    s._tw_edit = None
+    s._tw_step_edit = "camp|2"
+    assert twp._editing(s)
