@@ -289,8 +289,9 @@ def _line_counts(rows) -> str:
 
 def render_approvals(s, rf):
     """One Approve button for everything waiting. Under it, each campaign's
-    emails one step at a time: the email as it reads, and a list of each
-    person's version (their personal line) to edit or skip."""
+    emails one step at a time: the email as it reads, edit it or add a PDF
+    for everyone, and a list of each person's version to edit or skip. A
+    campaign can be saved for later, out of Approve all."""
     ff = _ff()
     C = ff.C
     owner = getattr(s, "_user_email", "") or ""
@@ -300,7 +301,9 @@ def render_approvals(s, rf):
     if not isinstance(opened, set):
         opened = set()
         s._tw_open = opened
-    rows = tw.waiting()
+    all_rows = tw.waiting()
+    rows = [r for r in all_rows if not r.get(tw.PARKED)]
+    parked = [r for r in all_rows if r.get(tw.PARKED)]
     writing = sum(1 for r in rows if r.get("tw_line") == tw.LINE_PENDING)
 
     _header(tw.APPROVE_TITLE,
@@ -309,14 +312,17 @@ def render_approvals(s, rf):
             "replies is stopped.")
 
     with ui.element("div").style("max-width:920px;"):
-        if not rows:
+        if not all_rows:
             with ui.element("div").classes("fd-empty"):
                 ui.label("Nothing waiting. Launch a Working Sequence "
                          "(Start a Campaign > Use a Working Sequence) and its "
                          "emails show up here.")
             return
-        if writing:
-            async def _poll(n=writing):
+        if any(r.get("tw_line") == tw.LINE_PENDING for r in all_rows):
+            n_now = sum(1 for r in all_rows
+                        if r.get("tw_line") == tw.LINE_PENDING)
+
+            async def _poll(n=n_now):
                 for _ in range(120):
                     await asyncio.sleep(5)
                     now = sum(1 for r in tw.waiting()
@@ -336,62 +342,98 @@ def render_approvals(s, rf):
                           type="warning", timeout=10000)
             rf()
 
-        camps = []
-        for r in rows:
-            if r.get("campaign") not in camps:
-                camps.append(r.get("campaign"))
-        people = {(r.get("to") or "").lower() for r in rows}
-        ok_ids = [r["id"] for r in rows if r.get("tw_line") != tw.LINE_PENDING]
+        def _camps(rs):
+            out = []
+            for r in rs:
+                if r.get("campaign") not in out:
+                    out.append(r.get("campaign"))
+            return out
+        camps = _camps(rows)
 
         # The one approval.
-        with ui.element("div").style(
-                f"border:1px solid {C['border']};border-radius:10px;"
-                f"background:{C['card']};padding:14px 18px;margin-bottom:14px;"
-                "display:flex;align-items:center;justify-content:space-between;"
-                "gap:14px;flex-wrap:wrap;"):
-            with ui.element("div"):
-                ui.label(f"{len(rows)} emails to {len(people)} "
-                         f"{'person' if len(people) == 1 else 'people'}").style(
-                    f"font-size:15px;font-weight:800;color:{C['text_l']};")
-                sub = ", ".join(str(c) for c in camps)
-                if writing:
-                    sub += (f". Writing personal lines for {writing} email"
-                            f"{'s' if writing != 1 else ''}: this page updates "
-                            "by itself; approve those once they're done.")
-                ui.label(sub).style(f"font-size:12px;color:{C['muted']};")
-            if ok_ids:
-                with ui.element("button").classes("fd-pb").style(
-                        "padding:8px 20px;font-size:13px;").on(
-                        "click", lambda ids=ok_ids: _approve(ids)):
-                    ui.label(f"Approve all {len(ok_ids)}")
+        if rows:
+            people = {(r.get("to") or "").lower() for r in rows}
+            ok_ids = [r["id"] for r in rows
+                      if r.get("tw_line") != tw.LINE_PENDING]
+            with ui.element("div").style(
+                    f"border:1px solid {C['border']};border-radius:10px;"
+                    f"background:{C['card']};padding:14px 18px;"
+                    "margin-bottom:14px;display:flex;align-items:center;"
+                    "justify-content:space-between;gap:14px;flex-wrap:wrap;"):
+                with ui.element("div"):
+                    ui.label(f"{len(rows)} emails to {len(people)} "
+                             f"{'person' if len(people) == 1 else 'people'}"
+                             ).style(f"font-size:15px;font-weight:800;"
+                                     f"color:{C['text_l']};")
+                    sub = ", ".join(str(c) for c in camps)
+                    if writing:
+                        sub += (f". Writing personal lines for {writing} "
+                                f"email{'s' if writing != 1 else ''}: this "
+                                "page updates by itself; approve those once "
+                                "they're done.")
+                    ui.label(sub).style(f"font-size:12px;color:{C['muted']};")
+                if ok_ids:
+                    with ui.element("button").classes("fd-pb").style(
+                            "padding:8px 20px;font-size:13px;").on(
+                            "click", lambda ids=ok_ids: _approve(ids)):
+                        ui.label(f"Approve all {len(ok_ids)}")
 
-        both = {}
-        for r in rows:
-            both.setdefault((r.get("to") or "").lower(), set()).add(
-                r.get("campaign"))
-        dup = sum(1 for v in both.values() if len(v) > 1)
-        if dup:
-            ui.label(f"{dup} {'person is' if dup == 1 else 'people are'} in "
-                     "more than one of these campaigns and would get every "
-                     "one of those sequences.").style(
-                f"font-size:12px;font-weight:600;color:{C['warn']};"
-                "margin-bottom:10px;")
+            both = {}
+            for r in rows:
+                both.setdefault((r.get("to") or "").lower(), set()).add(
+                    r.get("campaign"))
+            dup = sum(1 for v in both.values() if len(v) > 1)
+            if dup:
+                ui.label(f"{dup} {'person is' if dup == 1 else 'people are'} "
+                         "in more than one of these campaigns and would get "
+                         "every one of those sequences. Save one for later "
+                         "to hold it back.").style(
+                    f"font-size:12px;font-weight:600;color:{C['warn']};"
+                    "margin-bottom:10px;")
 
-        for camp in camps:
-            crows = [r for r in rows if r.get("campaign") == camp]
-            n_people = len({(r.get("to") or "").lower() for r in crows})
-            ui.label(f"{camp}  ·  {n_people} "
-                     f"{'person' if n_people == 1 else 'people'}").style(
-                f"font-size:14px;font-weight:800;color:{C['text_l']};"
-                "margin:16px 0 8px;")
-            for no in sorted({int(r.get("tw_email_no") or 0) for r in crows}):
-                srows = [r for r in crows
-                         if int(r.get("tw_email_no") or 0) == no]
-                _step_card(s, rf, camp, no, srows, ed, opened)
+        def _park(camp, on):
+            tw.park(camp, on)
+            ui.notify((f"Saved for later. {camp} stays here, out of Approve "
+                       "all, until you bring it back.") if on else
+                      (f"{camp} is back. If its dates passed, its schedule "
+                       "moved forward so the emails keep their spacing."),
+                      type="info", timeout=8000)
+            rf()
+
+        for group, is_parked in ((rows, False), (parked, True)):
+            if is_parked and group:
+                ui.label("Saved for later").style(
+                    f"font-size:15px;font-weight:800;color:{C['text_l']};"
+                    "margin:26px 0 2px;")
+                ui.label("Not in Approve all. Edit them any time; bring one "
+                         "back when you're ready to send it.").style(
+                    f"font-size:12px;color:{C['muted']};margin-bottom:4px;")
+            for camp in _camps(group):
+                crows = [r for r in group if r.get("campaign") == camp]
+                n_people = len({(r.get("to") or "").lower() for r in crows})
+                with ui.element("div").style(
+                        "display:flex;align-items:center;"
+                        "justify-content:space-between;gap:10px;"
+                        "margin:16px 0 8px;flex-wrap:wrap;"):
+                    ui.label(f"{camp}  ·  {n_people} "
+                             f"{'person' if n_people == 1 else 'people'}").style(
+                        f"font-size:14px;font-weight:800;color:{C['text_l']};")
+                    with ui.element("button").classes(
+                            "fd-pb" if is_parked else "fd-gb").style(
+                            "padding:5px 14px;font-size:12px;").on(
+                            "click", lambda c=camp, p=is_parked: _park(c, not p)):
+                        ui.label("Bring back to approve" if is_parked
+                                 else "Save for later")
+                for no in sorted({int(r.get("tw_email_no") or 0)
+                                  for r in crows}):
+                    srows = [r for r in crows
+                             if int(r.get("tw_email_no") or 0) == no]
+                    _step_card(s, rf, camp, no, srows, ed, opened, owner)
 
 
-def _step_card(s, rf, camp, no, srows, ed, opened):
-    """One sequence email: how it reads, and each person's version."""
+def _step_card(s, rf, camp, no, srows, ed, opened, owner=""):
+    """One sequence email: how it reads, edit it or add a PDF for everyone,
+    and each person's version."""
     C = _ff().C
     key = f"{camp}|{no}"
     sample = next((r for r in srows if r.get("tw_line") != tw.LINE_PENDING),
@@ -413,28 +455,252 @@ def _step_card(s, rf, camp, no, srows, ed, opened):
             ui.label(_line_counts(srows)).style(
                 f"font-size:11px;font-weight:600;color:{C['teal']};"
                 "margin-top:4px;")
-        ui.label(sample.get("subject") or "").style(
-            f"font-size:13px;font-weight:700;color:{C['text_l']};margin-top:8px;")
-        ui.label(tw.html_to_text(sample.get("body"))).style(
-            f"font-size:12px;color:{C['text']};line-height:1.6;"
-            f"white-space:pre-wrap;margin-top:4px;")
-        ui.label(f"Shown as {sample.get('contact_name') or sample.get('to')} "
-                 "gets it.").style(
-            f"font-size:11px;color:{C['muted']};margin-top:6px;")
+
+        if getattr(s, "_tw_step_edit", None) == key:
+            _step_edit_form(s, rf, camp, no, srows)
+        else:
+            ui.label(sample.get("subject") or "").style(
+                f"font-size:13px;font-weight:700;color:{C['text_l']};"
+                "margin-top:8px;")
+            ui.label(tw.html_to_text(sample.get("body"))).style(
+                f"font-size:12px;color:{C['text']};line-height:1.6;"
+                f"white-space:pre-wrap;margin-top:4px;")
+            ui.label(f"Shown as {sample.get('contact_name') or sample.get('to')}"
+                     " gets it.").style(
+                f"font-size:11px;color:{C['muted']};margin-top:6px;")
+
+        _pdf_row(s, rf, camp, no, srows, key, owner)
 
         def _toggle(k=key):
             opened.symmetric_difference_update({k})
             rf()
+
+        def _edit_step(k=key):
+            s._tw_step_edit = k
+            rf()
         is_open = key in opened or any(ed.get("id") == r.get("id")
                                        for r in srows)
-        with ui.element("button").classes("fd-gb").style(
-                "padding:5px 12px;font-size:12px;margin-top:8px;").on(
-                "click", _toggle):
-            ui.label("Hide each person's email" if is_open else
-                     f"See each person's email ({len(srows)})")
+        with ui.element("div").style(
+                "display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;"):
+            if getattr(s, "_tw_step_edit", None) != key:
+                with ui.element("button").classes("fd-gb").style(
+                        "padding:5px 12px;font-size:12px;").on(
+                        "click", _edit_step):
+                    ui.label("Edit this email for everyone")
+            if no != 1 and getattr(s, "_tw_pdf", None) != key:
+                def _open_pdf(k=key):
+                    s._tw_pdf = k
+                    rf()
+                with ui.element("button").classes("fd-gb").style(
+                        "padding:5px 12px;font-size:12px;").on(
+                        "click", _open_pdf):
+                    ui.label("Add a PDF")
+            with ui.element("button").classes("fd-gb").style(
+                    "padding:5px 12px;font-size:12px;").on("click", _toggle):
+                ui.label("Hide each person's email" if is_open else
+                         f"See each person's email ({len(srows)})")
         if is_open:
             for r in srows:
                 _person_row(s, rf, r, ed, ai)
+
+
+def _step_edit_form(s, rf, camp, no, srows):
+    C = _ff().C
+    subj_t, body_t = tw.step_template(srows)
+    hand = sum(1 for r in srows if r.get("edited_at"))
+    ui.label("Each person's own details go where these sit: {FirstName}, "
+             "{CompanyShort} and {PersonalLine} (their researched line). "
+             "Keep them, move them or take them out.").style(
+        f"font-size:11px;color:{C['muted']};margin-top:8px;")
+    subj = ui.input("Subject", value=subj_t).classes("w-full").style(
+        "margin-top:6px;")
+    body = ui.textarea("Email", value=body_t).classes("w-full").props(
+        "autogrow").style("margin-top:6px;")
+    if hand:
+        ui.label(f"{hand} {'person' if hand == 1 else 'people'} whose email "
+                 "you edited by hand keep that edit.").style(
+            f"font-size:11px;color:{C['muted']};margin-top:4px;")
+
+    def _save():
+        res = tw.edit_step(camp, no, subj.value, body.value)
+        s._tw_step_edit = None
+        ui.notify(f"Saved for {res['changed']} "
+                  f"{'person' if res['changed'] == 1 else 'people'}.",
+                  type="positive")
+        rf()
+
+    def _cancel():
+        s._tw_step_edit = None
+        rf()
+    with ui.element("div").style("display:flex;gap:8px;margin-top:8px;"):
+        with ui.element("button").classes("fd-pb").style(
+                "padding:6px 14px;font-size:12px;").on("click", _save):
+            ui.label("Save for everyone")
+        with ui.element("button").classes("fd-gb").style(
+                "padding:6px 14px;font-size:12px;").on("click", _cancel):
+            ui.label("Cancel")
+
+
+def _tm_pdf_kinds() -> list:
+    """[(kind, title, 'I attached...' sentence)] for Make a ThriveModal PDF."""
+    try:
+        return [(k, t, line) for k, t, line, *_ in _ff()._TM_CAMPAIGN_PDF_KINDS]
+    except Exception:
+        return []
+
+
+def _pdf_row(s, rf, camp, no, srows, key, owner):
+    """The PDFs on this email, and the Add a PDF panel when it's open."""
+    ff = _ff()
+    C = ff.C
+    names = tw.step_pdfs(srows)
+    if names:
+        with ui.element("div").style(
+                "display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;"):
+            for n in names:
+                with ui.element("div").style(
+                        f"display:flex;align-items:center;gap:6px;"
+                        f"border:1px solid {C['border']};border-radius:99px;"
+                        "padding:3px 6px 3px 10px;font-size:11px;"):
+                    ui.label(f"📄 {n}").style(f"color:{C['text_l']};")
+
+                    def _rm(n=n):
+                        tw.remove_pdf(camp, no, n)
+                        ui.notify(f"Removed {n}.", type="info")
+                        rf()
+                    with ui.element("button").classes("fd-gb").style(
+                            "padding:0 6px;font-size:11px;border:none;").on(
+                            "click", _rm):
+                        ui.label("✕")
+    if no == 1:
+        ui.label("First emails go without attachments so they land in the "
+                 "inbox.").style(f"font-size:11px;color:{C['muted']};"
+                                 "margin-top:6px;")
+        return
+    if getattr(s, "_tw_pdf", None) != key:
+        return
+
+    def _done(msg):
+        ui.notify(msg, type="positive", timeout=6000)
+        s._tw_pdf = None
+        rf()
+
+    with ui.element("div").style(
+            f"border:1px dashed {C['border']};border-radius:8px;"
+            "padding:10px 12px;margin-top:8px;"):
+        ui.label("Add a PDF to this email for everyone").style(
+            f"font-size:12px;font-weight:700;color:{C['text_l']};")
+
+        async def _upload(e):
+            try:
+                raw = getattr(e.file, "name", "") or "attachment.pdf"
+                content = await e.file.read()
+            except Exception as ex:
+                ui.notify(f"Upload failed: {ex}", type="negative")
+                return
+            if len(content) > ff._MAX_ATTACHMENT_BYTES:
+                ui.notify(f"{raw}: too large (25MB max)", type="negative")
+                return
+            dest = ff._safe_attachment_path(raw, ff._user_pdf_dir(), {".pdf"},
+                                            fallback="attachment")
+            if dest is None:
+                ui.notify(f"{raw}: use a PDF", type="negative")
+                return
+            dest.write_bytes(content)
+            tw.add_pdf(camp, no, dest.name)
+            _done(f"Attached {dest.name}.")
+
+        with ui.element("div").style("height:0;overflow:hidden;"):
+            up = ui.upload(on_upload=_upload, auto_upload=True,
+                           max_files=1).props('accept=".pdf,application/pdf"')
+        with ui.element("div").style(
+                "display:flex;gap:8px;align-items:center;flex-wrap:wrap;"
+                "margin-top:8px;"):
+            with ui.element("button").classes("fd-pb").style(
+                    "padding:5px 14px;font-size:12px;").on(
+                    "click", lambda u=up: u.run_method("pickFiles")):
+                ui.label("Upload a PDF")
+
+            def _close():
+                s._tw_pdf = None
+                rf()
+            with ui.element("button").classes("fd-gb").style(
+                    "padding:5px 14px;font-size:12px;").on("click", _close):
+                ui.label("Close")
+
+        pdir = ff._user_pdf_dir()
+        saved = (sorted(p.name for p in pdir.glob("*.pdf")
+                        if p.name not in names) if pdir.exists() else [])
+        if saved:
+            def _pick(e):
+                if e.value:
+                    tw.add_pdf(camp, no, e.value)
+                    _done(f"Attached {e.value}.")
+            ui.select(options={"": "Or attach one you already have...",
+                               **{n: n for n in saved}},
+                      value="", on_change=_pick).style(
+                "width:100%;font-size:12px;margin-top:8px;")
+
+        kinds = _tm_pdf_kinds()
+        if kinds:
+            ui.label("Or make a ThriveModal PDF").style(
+                f"font-size:11px;font-weight:700;color:{C['muted']};"
+                "margin-top:12px;text-transform:uppercase;letter-spacing:0.5px;")
+            seq = tw.sequence(srows[0].get("tw_key")) or {}
+            industry = seq.get("label") or ""
+            with ui.element("div").style(
+                    "display:flex;gap:8px;align-items:flex-end;"
+                    "flex-wrap:wrap;margin-top:4px;"):
+                kind = ui.select(options={k: t for k, t, _ in kinds},
+                                 value=kinds[0][0], label="PDF").style(
+                    "min-width:220px;font-size:12px;")
+                role = ui.input("For which role",
+                                placeholder="e.g. Estimator").style(
+                    "min-width:180px;font-size:12px;")
+                mention = ui.checkbox("Add the 'I attached...' line", value=True)
+                busy = {"on": False}
+
+                async def _make():
+                    if busy["on"]:
+                        return
+                    if not (role.value or "").strip():
+                        ui.notify("Say which role the PDF is for.",
+                                  type="warning")
+                        return
+                    busy["on"] = True
+                    ui.notify("Making the PDF. This takes a minute or two.",
+                              type="info", timeout=8000)
+                    out = {}
+
+                    def _build(k=kind.value, r=role.value.strip()):
+                        try:
+                            out["files"] = ff._tm_build_campaign_pdfs(
+                                [k], "", r, "USA", industry)
+                        except Exception as ex:
+                            out["err"] = str(ex)
+                        out["done"] = True
+                    ff._run_as_user(owner, _build, name="tw_pdf")
+                    for _ in range(300):
+                        if out.get("done"):
+                            break
+                        await asyncio.sleep(1)
+                    busy["on"] = False
+                    fname = (out.get("files") or {}).get(kind.value)
+                    if not fname:
+                        ui.notify("The PDF couldn't be made"
+                                  + (f": {out['err']}" if out.get("err") else
+                                     ". Try again, or upload one."),
+                                  type="negative", timeout=10000)
+                        return
+                    tw.add_pdf(camp, no, fname)
+                    if mention.value:
+                        line = dict((k, ln) for k, _t, ln in kinds).get(
+                            kind.value, "")
+                        tw.add_sentence(camp, no, line)
+                    _done(f"Attached {fname}.")
+                with ui.element("button").classes("fd-pb").style(
+                        "padding:5px 14px;font-size:12px;").on("click", _make):
+                    ui.label("Make it")
 
 
 def _person_row(s, rf, r, ed, ai):

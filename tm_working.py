@@ -749,7 +749,7 @@ def is_ready(row: dict, today: date = None) -> bool:
 def ready_count() -> int:
     """For the sidebar badge: emails due today or earlier, waiting."""
     try:
-        return sum(1 for r in waiting() if is_ready(r))
+        return sum(1 for r in waiting() if is_ready(r) and not r.get(PARKED))
     except Exception:
         return 0
 
@@ -807,6 +807,13 @@ def approve(ids) -> dict:
     res = {"approved": 0, "skipped": []}
 
     def go(rows):
+        # A campaign approved after its first date has passed moves forward
+        # as a whole, so its emails keep their spacing.
+        camps = {r.get("campaign") for r in rows
+                 if r.get("id") in ids and r.get("status") == AWAITING}
+        for c in camps:
+            _shift_late([r for r in rows if r.get("status") == AWAITING
+                         and r.get("campaign") == c])
         items = []
         for r in rows:
             if r.get("id") not in ids or r.get("status") != AWAITING:
@@ -853,6 +860,188 @@ def edit(row_id: str, subject: str, body_text: str) -> bool:
                 r["edited_at"] = datetime.now().isoformat()
                 return True
         return False
+    return _mutate(go)
+
+
+# ── 7. Whole-step changes on To Approve: edit, PDFs, save for later ──────
+
+FIRST_TOKEN = "{FirstName}"
+PARKED = "tw_parked"            # saved for later: out of Approve all
+
+
+def _in_step(r: dict, campaign: str, email_no: int) -> bool:
+    return (r.get("status") == AWAITING and r.get("campaign") == campaign
+            and int(r.get("tw_email_no") or 0) == int(email_no))
+
+
+def _swap_word(text: str, word: str, token: str) -> str:
+    word = (word or "").strip()
+    if not word:
+        return text
+    return re.sub(r"(?<!\w)" + re.escape(word) + r"(?!\w)", token, text)
+
+
+def step_template(rows: list) -> tuple:
+    """(subject, body text) of one step with the person's details put back
+    as {FirstName}, {CompanyShort} and {PersonalLine}, from the row that
+    shows them best (one with a written line)."""
+    if not rows:
+        return "", ""
+    def _clash(r):
+        # Prefer a person whose name and company each appear only where
+        # the merge put them (a first name like "Will" could hit a word).
+        t = (r.get("subject") or "") + html_to_text(r.get("body"))
+        n = 0
+        for w in (r.get("first_name"), clean_company(r.get("contact_company"))):
+            if w:
+                n += len(re.findall(r"(?<!\w)" + re.escape(w) + r"(?!\w)", t))
+        return (not (r.get("tw_line_text") or "").strip(), n)
+    best = min(rows, key=_clash)
+    line = (best.get("tw_line_text") or "").strip()
+    body = html_to_text(best.get("body"))
+    subj = best.get("subject") or ""
+    if line:
+        body = body.replace(line, LINE_TOKEN)
+    short = clean_company(best.get("contact_company"))
+    first = best.get("first_name") or ""
+    out = []
+    for t in (subj, body):
+        if short and short != NO_COMPANY:
+            t = _swap_word(t, short, COMPANY_TOKEN)
+        out.append(_swap_word(t, first, FIRST_TOKEN))
+    return out[0], out[1]
+
+
+def _fill(text: str, r: dict) -> str:
+    return (text.replace(FIRST_TOKEN, r.get("first_name") or "")
+                .replace(COMPANY_TOKEN,
+                         clean_company(r.get("contact_company")) or NO_COMPANY))
+
+
+def edit_step(campaign: str, email_no: int, subject: str, body_text: str) -> dict:
+    """Rewrite one email for everyone waiting on it. Each person keeps their
+    own name, company and personal line; a line still being written goes in
+    when it's done. Someone whose email you edited by hand keeps your edit.
+    Returns {"changed": n, "kept": n}."""
+    res = {"changed": 0, "kept": 0}
+
+    def go(rows):
+        for r in rows:
+            if not _in_step(r, campaign, email_no):
+                continue
+            if r.get("edited_at"):
+                res["kept"] += 1
+                continue
+            body = text_to_html(_fill(body_text, r))
+            if r.get("tw_line") != LINE_PENDING:
+                body = place_line(body, (r.get("tw_line_text") or "").strip())
+            r["subject"] = _fill((subject or "").strip(), r)
+            r["body"] = body
+            r["step_edited_at"] = datetime.now().isoformat()
+            res["changed"] += 1
+    _mutate(go)
+    return res
+
+
+def step_pdfs(rows: list) -> list:
+    """File names attached to a step (from its first row)."""
+    for r in rows:
+        return [Path(a).name for a in (r.get("attachments") or [])]
+    return []
+
+
+def add_pdf(campaign: str, email_no: int, fname: str) -> int:
+    """Attach a PDF from the user's PDFs folder to one email for everyone."""
+    path = str(_ff()._user_pdf_dir() / Path(fname).name)
+
+    def go(rows):
+        n = 0
+        for r in rows:
+            if _in_step(r, campaign, email_no):
+                have = r.setdefault("attachments", [])
+                if all(Path(a).name != Path(fname).name for a in have):
+                    have.append(path)
+                n += 1
+        return n
+    return _mutate(go)
+
+
+def add_sentence(campaign: str, email_no: int, sentence: str) -> int:
+    """Put a sentence (the 'I attached...' line) in as its own paragraph
+    just above the sign-off, for everyone waiting on this email."""
+    sentence = (sentence or "").strip()
+    para = html.escape(sentence, quote=False)
+
+    def go(rows):
+        n = 0
+        for r in rows:
+            if not _in_step(r, campaign, email_no) or not sentence:
+                continue
+            body = r.get("body") or ""
+            if para in body:
+                continue
+            parts = body.split("<br><br>")
+            parts.insert(len(parts) - 1 if len(parts) > 1 else len(parts), para)
+            r["body"] = "<br><br>".join(parts)
+            n += 1
+        return n
+    return _mutate(go)
+
+
+def remove_pdf(campaign: str, email_no: int, fname: str) -> int:
+    def go(rows):
+        n = 0
+        for r in rows:
+            if _in_step(r, campaign, email_no):
+                r["attachments"] = [a for a in (r.get("attachments") or [])
+                                    if Path(a).name != Path(fname).name]
+                n += 1
+        return n
+    return _mutate(go)
+
+
+def _shift_late(rows: list, today: date = None) -> int:
+    """Move a campaign's waiting emails forward by whole days so its first
+    one is no earlier than today (a weekend lands on Monday), keeping the
+    gaps between steps. Returns the days moved."""
+    today = today or date.today()
+    days = sorted((r.get("send_dt") or "")[:10] for r in rows if r.get("send_dt"))
+    if not days:
+        return 0
+    try:
+        first = date.fromisoformat(days[0])
+    except ValueError:
+        return 0
+    if first >= today:
+        return 0
+    land = today
+    while land.weekday() >= 5:
+        land += timedelta(days=1)
+    delta = (land - first).days
+    for r in rows:
+        try:
+            r["send_dt"] = (datetime.fromisoformat(r["send_dt"])
+                            + timedelta(days=delta)).isoformat()
+        except Exception:
+            pass
+    return delta
+
+
+def park(campaign: str, on: bool = True) -> int:
+    """Save a campaign for later (out of Approve all), or bring it back.
+    Brought back after its dates passed, its schedule moves forward so the
+    emails keep their spacing instead of all going at once."""
+    def go(rows):
+        mine = [r for r in rows
+                if r.get("status") == AWAITING and r.get("campaign") == campaign]
+        for r in mine:
+            if on:
+                r[PARKED] = True
+            else:
+                r.pop(PARKED, None)
+        if not on:
+            _shift_late(mine)
+        return len(mine)
     return _mutate(go)
 
 

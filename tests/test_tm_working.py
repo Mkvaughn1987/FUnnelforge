@@ -356,6 +356,121 @@ def test_skip_and_edit(isolated_appdata, with_user, monkeypatch):
     assert got[rows[3]["id"]]["body"] == "Hi Dana,<br><br>Short.<br><br>Mike"
 
 
+def _written(monkeypatch):
+    """One person, lines written in, rows by email number."""
+    import flowdrip_app as fa
+    captured, _w = _stub_queue_env(monkeypatch)
+    fa.queue_campaign_emails(_camp())
+    line1 = "With the hospital work Summit builds, takeoffs must pile up."
+    lines = {"dana@summit.com": {1: (line1, tw.LINE_AI),
+                                 2: ("", tw.LINE_OMITTED),
+                                 3: ("", tw.LINE_OMITTED)}}
+    ids = {r["id"] for r in tw.load_review()}
+    tw._mutate(lambda rows: tw._apply(rows, ids, lines, []))
+    rows = sorted(tw.load_review(), key=lambda r: r["tw_email_no"])
+    return captured, rows, line1
+
+
+def test_step_template_puts_tokens_back_and_refills_to_the_same_email(
+        isolated_appdata, with_user, monkeypatch):
+    _c, rows, line1 = _written(monkeypatch)
+    subj, body = tw.step_template([rows[0]])
+    assert tw.LINE_TOKEN in body and line1 not in body
+    assert body.startswith("Hi {FirstName},") and "Dana" not in body
+    assert "{CompanyShort}" in body and "Summit Builders" not in body
+    before = rows[0]["body"]
+    res = tw.edit_step(rows[0]["campaign"], 1, subj, body)
+    assert res == {"changed": 1, "kept": 0}
+    assert {r["id"]: r for r in tw.load_review()}[rows[0]["id"]]["body"] == before
+
+
+def test_edit_step_rewrites_for_everyone_keeping_each_persons_details(
+        isolated_appdata, with_user, monkeypatch):
+    _c, rows, line1 = _written(monkeypatch)
+    camp = rows[0]["campaign"]
+    tw.edit_step(camp, 1, "Quick one, {FirstName}",
+                 "Hi {FirstName},\n\nNew opener for {CompanyShort}.\n\n"
+                 "{PersonalLine}\n\nMike")
+    r1 = {r["id"]: r for r in tw.load_review()}[rows[0]["id"]]
+    assert r1["subject"] == "Quick one, Dana"
+    assert tw.html_to_text(r1["body"]) == (
+        f"Hi Dana,\n\nNew opener for Summit Builders.\n\n{line1}\n\nMike")
+    # Omitted line: its paragraph goes, not a blank gap.
+    tw.edit_step(camp, 2, "S", "Hi {FirstName},\n\n{PersonalLine}\n\nMike")
+    r2 = {r["id"]: r for r in tw.load_review()}[rows[1]["id"]]
+    assert tw.html_to_text(r2["body"]) == "Hi Dana,\n\nMike"
+    # A hand edit is kept.
+    tw.edit(rows[3]["id"], "Mine", "Hi Dana,\n\nMine.\n\nMike")
+    assert tw.edit_step(camp, 4, "S", "Other")["kept"] == 1
+    assert {r["id"]: r for r in tw.load_review()}[rows[3]["id"]]["subject"] == "Mine"
+
+
+def test_edit_step_leaves_the_token_for_a_line_still_being_written(
+        isolated_appdata, with_user, monkeypatch):
+    import flowdrip_app as fa
+    _stub_queue_env(monkeypatch)
+    fa.queue_campaign_emails(_camp())
+    r = [x for x in tw.load_review() if x["tw_email_no"] == 1][0]
+    tw.edit_step(r["campaign"], 1, "S", "Hi {FirstName},\n\n{PersonalLine}\n\nMike")
+    got = {x["id"]: x for x in tw.load_review()}[r["id"]]
+    assert tw.LINE_TOKEN in got["body"] and got["tw_line"] == tw.LINE_PENDING
+
+
+def test_pdfs_attach_to_one_email_for_everyone_and_reach_the_queue(
+        isolated_appdata, with_user, monkeypatch):
+    import flowdrip_app as fa
+    captured, rows, _l = _written(monkeypatch)
+    camp = rows[0]["campaign"]
+    assert tw.add_pdf(camp, 3, "Cost.pdf") == 1
+    assert tw.add_pdf(camp, 3, "Cost.pdf") == 1          # no double
+    assert tw.step_pdfs([x for x in tw.load_review() if x["tw_email_no"] == 3]) == ["Cost.pdf"]
+    assert tw.add_sentence(camp, 3, "I attached the Cost sheet for your review.") == 1
+    r3 = {x["id"]: x for x in tw.load_review()}[rows[2]["id"]]
+    assert tw.html_to_text(r3["body"]).endswith(
+        "I attached the Cost sheet for your review.\n\nMike")
+    tw.approve([rows[2]["id"]])
+    att = captured["items"][0]["attachments"]
+    assert att == [str(fa._user_pdf_dir() / "Cost.pdf")]
+    tw.add_pdf(camp, 4, "Cost.pdf")
+    tw.remove_pdf(camp, 4, "Cost.pdf")
+    assert {x["id"]: x for x in tw.load_review()}[rows[3]["id"]]["attachments"] == []
+
+
+def test_save_for_later_holds_a_campaign_out_and_brings_it_back_spaced(
+        isolated_appdata, with_user, monkeypatch):
+    from datetime import date, datetime, timedelta
+    _c, rows, _l = _written(monkeypatch)
+    camp = rows[0]["campaign"]
+    gaps = [datetime.fromisoformat(r["send_dt"]) for r in rows]
+    assert tw.park(camp, True) == 5
+    assert tw.ready_count() == 0
+    assert all(r.get(tw.PARKED) for r in tw.waiting())
+    # Ten days pass, then it comes back.
+    tw._mutate(lambda rs: [r.update(send_dt=(datetime.fromisoformat(r["send_dt"])
+                                             - timedelta(days=10)).isoformat())
+                           for r in rs])
+    tw.park(camp, False)
+    back = sorted(tw.load_review(), key=lambda r: r["tw_email_no"])
+    assert not any(r.get(tw.PARKED) for r in back)
+    first = date.fromisoformat(back[0]["send_dt"][:10])
+    assert first >= date.today() and first.weekday() < 5
+    new = [datetime.fromisoformat(r["send_dt"]) for r in back]
+    assert [b - new[0] for b in new] == [g - gaps[0] for g in gaps]
+
+
+def test_late_approval_keeps_the_spacing(
+        isolated_appdata, with_user, monkeypatch):
+    from datetime import date, datetime, timedelta
+    captured, rows, _l = _written(monkeypatch)
+    tw._mutate(lambda rs: [r.update(send_dt=(datetime.fromisoformat(r["send_dt"])
+                                             - timedelta(days=30)).isoformat())
+                           for r in rs])
+    tw.approve([r["id"] for r in rows])
+    days = sorted(i["send_dt"][:10] for i in captured["items"])
+    assert days[0] >= date.today().isoformat()
+    assert len(set(days)) > 1                   # not all at once
+
+
 def test_line_worker_fills_lines_and_falls_back_when_research_fails(
         isolated_appdata, with_user, monkeypatch):
     import flowdrip_app as fa
@@ -443,6 +558,16 @@ class _UI:
     def notify(self, msg, **k):
         self.log.append(f"NOTIFY {msg}")
 
+    def upload(self, *a, **k):
+        return _El(self.log)
+
+    def select(self, options=None, value=None, **k):
+        self.log.extend(str(v) for v in (options or {}).values())
+        return _El(self.log)
+
+    def checkbox(self, text="", value=False, **k):
+        return _El(self.log, text)
+
 
 def test_picker_page_draws_every_sequence_and_its_steps(monkeypatch):
     import tm_working_page as twp
@@ -497,6 +622,27 @@ def test_approvals_page_has_one_approve_button_over_every_email(
     fake.log.clear()
     twp.render_approvals(s, lambda: None)
     assert sum(1 for x in fake.log if "consider for Summit Builders?" in x) >= 2
+    # Edit for everyone shows the template with its tokens.
+    s._tw_edit, s._tw_step_edit = None, f"{no5['campaign']}|5"
+    fake.log.clear()
+    twp.render_approvals(s, lambda: None)
+    assert any("consider for {CompanyShort}?" in x for x in fake.log)
+    assert "Save for everyone" in fake.log
+    # Add a PDF: upload, and make a ThriveModal one; never on Email 1.
+    s._tw_step_edit, s._tw_pdf = None, f"{no5['campaign']}|5"
+    fake.log.clear()
+    twp.render_approvals(s, lambda: None)
+    assert "Upload a PDF" in fake.log and "Make it" in fake.log
+    assert "Staffing Cost Comparison" in fake.log
+    assert fake.log.count("Add a PDF") == 3              # Emails 2-4
+    assert any("First emails go without attachments" in x for x in fake.log)
+    # Save for later: out of Approve all, in its own section.
+    tw.park(no5["campaign"], True)
+    s._tw_pdf = None
+    fake.log.clear()
+    twp.render_approvals(s, lambda: None)
+    assert "Saved for later" in fake.log and "Bring back to approve" in fake.log
+    assert not any(x.startswith("Approve all") for x in fake.log)
     # Nothing waiting: the empty state says where they come from.
     tw.skip([r["id"] for r in tw.load_review()])
     fake.log.clear()
