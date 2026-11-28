@@ -818,12 +818,135 @@ def _add_to_queue(items: list) -> None:
         pass
 
 
+def _campaign(name: str):
+    """The saved campaign called `name`, or None."""
+    try:
+        for c in _ff().load_campaigns() or []:
+            if isinstance(c, dict) and c.get("name") == name:
+                return c
+    except Exception:
+        pass
+    return None
+
+
+def cancelled_campaigns() -> set:
+    """Names of the user's campaigns marked cancelled."""
+    try:
+        return {c.get("name") for c in _ff().load_campaigns() or []
+                if isinstance(c, dict) and c.get("status") == "cancelled"}
+    except Exception:
+        return set()
+
+
+def sync_campaign_step(name: str, email_no: int, subject: str,
+                       body_text: str) -> bool:
+    """Write one email's to-approve text into the campaign itself, so the
+    Campaigns page shows what will send. Tokens stay as tokens."""
+    camp = _campaign(name)
+    if not camp:
+        return False
+    hit = False
+    for st in camp.get("emails") or []:
+        if isinstance(st, dict) and int(st.get("tw_email_no") or 0) == int(email_no):
+            st["subject"] = (subject or "").strip()
+            st["body"] = text_to_html(body_text or "")
+            hit = True
+    if hit:
+        try:
+            _ff().save_campaign(camp)
+        except Exception as ex:
+            print(f"[WorkingSequence] campaign sync failed: {ex}", flush=True)
+            return False
+    return hit
+
+
+def _queue_pending_ids(ids: set) -> set:
+    """Which of these ids sit in the send queue, still pending."""
+    ff = _ff()
+    try:
+        qp = ff._user_queue_path()
+        data = json.loads(qp.read_text(encoding="utf-8")) if qp.exists() else []
+    except Exception:
+        return set()
+    return {d.get("id") for d in data if isinstance(d, dict)
+            and d.get("id") in ids and d.get("status", "pending") == "pending"}
+
+
+def _pull_from_queue(ids: set) -> set:
+    """Take these still-pending items out of the send queue (removed, not
+    cancelled, so approving them again is not seen as a duplicate).
+    Returns the ids actually taken out; one that was already sent stays."""
+    ff = _ff()
+    core = getattr(ff, "_ffc", None)
+    qp = ff._user_queue_path()
+    taken = set()
+
+    def _go(data):
+        keep = []
+        for d in data:
+            if (isinstance(d, dict) and d.get("id") in ids
+                    and d.get("status", "pending") == "pending"):
+                taken.add(d.get("id"))
+            else:
+                keep.append(d)
+        return keep
+    if (getattr(ff, "_FUNNELFORGE_OK", False) and core is not None
+            and hasattr(core, "_queue_lock") and hasattr(core, "_load_queue")):
+        with core._queue_lock:
+            core._save_queue(_go(core._load_queue(qp)), qp)
+    else:
+        data = json.loads(qp.read_text(encoding="utf-8")) if qp.exists() else []
+        keep = _go(data)
+        tmp = qp.with_suffix(".tmp")
+        tmp.write_text(json.dumps(keep, indent=2, default=str), encoding="utf-8")
+        tmp.replace(qp)
+    try:
+        ff._cache_queue.invalidate()
+    except Exception:
+        pass
+    return taken
+
+
+def approved_unsent() -> dict:
+    """{campaign: n} of approved emails still waiting in the send queue,
+    for campaigns that are not cancelled."""
+    rows = [r for r in load_review() if r.get("status") == APPROVED]
+    pending = _queue_pending_ids({r.get("id") for r in rows})
+    dead = cancelled_campaigns()
+    out = {}
+    for r in rows:
+        if r.get("id") in pending and r.get("campaign") not in dead:
+            out[r.get("campaign")] = out.get(r.get("campaign"), 0) + 1
+    return out
+
+
+def take_back(campaign: str) -> int:
+    """Bring a campaign's approved, not-yet-sent emails back to To Approve
+    so they can be edited. Anything already sent stays sent."""
+    ids = {r.get("id") for r in load_review()
+           if r.get("campaign") == campaign and r.get("status") == APPROVED}
+    taken = _pull_from_queue(ids)
+
+    def go(rows):
+        n = 0
+        for r in rows:
+            if r.get("id") in taken:
+                r["status"] = AWAITING
+                r.pop("approved_at", None)
+                r["taken_back_at"] = datetime.now().isoformat()
+                n += 1
+        return n
+    return _mutate(go) if taken else 0
+
+
 def approve(ids) -> dict:
     """Move these rows into the send queue. Returns {"approved": n,
     "skipped": [why...]}: a row whose line is still being written, or whose
-    person replied or is on Do Not Contact, is not approved."""
+    person replied or is on Do Not Contact, or whose campaign was cancelled,
+    is not approved."""
     ids = set(ids or [])
     blocked = blocked_emails()
+    dead = cancelled_campaigns()
     res = {"approved": 0, "skipped": []}
 
     def go(rows):
@@ -837,6 +960,11 @@ def approve(ids) -> dict:
         items = []
         for r in rows:
             if r.get("id") not in ids or r.get("status") != AWAITING:
+                continue
+            if r.get("campaign") in dead:
+                why = f"{r.get('campaign')}: campaign is cancelled"
+                if why not in res["skipped"]:
+                    res["skipped"].append(why)
                 continue
             if r.get("tw_line") == LINE_PENDING or LINE_TOKEN in (r.get("body") or ""):
                 res["skipped"].append(f"{r.get('to')}: the personal line is still being written")
@@ -960,6 +1088,7 @@ def edit_step(campaign: str, email_no: int, subject: str, body_text: str) -> dic
             r["step_edited_at"] = datetime.now().isoformat()
             res["changed"] += 1
     _mutate(go)
+    sync_campaign_step(campaign, email_no, subject, body_text)
     return res
 
 

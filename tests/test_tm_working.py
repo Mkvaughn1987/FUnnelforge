@@ -858,3 +858,86 @@ def test_approvals_poll_holds_while_editing():
     s._tw_edit = None
     s._tw_step_edit = "camp|2"
     assert twp._editing(s)
+
+
+def test_step_edit_reaches_the_campaign_on_the_campaigns_page(
+        isolated_appdata, with_user, monkeypatch):
+    import flowdrip_app as fa
+    _c, rows, _line = _written(monkeypatch)
+    fa.save_campaign(_camp())
+    fa._cache_campaigns.invalidate()
+    tw.edit_step("WS Test", 2, "New subject {FirstName}",
+                 "Hi {FirstName},\n\n{PersonalLine}\n\nNew text.\n\nMike")
+    fa._cache_campaigns.invalidate()
+    camp = [c for c in fa.load_campaigns() if c.get("name") == "WS Test"][0]
+    st = [e for e in camp["emails"] if e.get("tw_email_no") == 2][0]
+    assert st["subject"] == "New subject {FirstName}"
+    assert tw.html_to_text(st["body"]) == (
+        "Hi {FirstName},\n\n{PersonalLine}\n\nNew text.\n\nMike")
+
+
+def test_cancelled_campaign_is_never_approved(
+        isolated_appdata, with_user, monkeypatch):
+    import flowdrip_app as fa
+    captured, _w = _stub_queue_env(monkeypatch)
+    fa.queue_campaign_emails(_camp())
+    monkeypatch.setattr(tw, "cancelled_campaigns", lambda: {"WS Test"})
+    e4 = [r for r in tw.load_review() if r["tw_email_no"] == 4][0]["id"]
+    res = tw.approve([e4])
+    assert res["approved"] == 0 and res["skipped"] == ["WS Test: campaign is cancelled"]
+    assert captured["items"] is None
+
+
+def test_take_back_brings_unsent_emails_back_to_edit_and_reapprove(
+        isolated_appdata, with_user, monkeypatch):
+    import json
+    import flowdrip_app as fa
+    _stub_queue_env(monkeypatch)
+    fa.queue_campaign_emails(_camp())
+    monkeypatch.setattr(fa, "_FUNNELFORGE_OK", False)   # real queue file
+    monkeypatch.setattr(tw, "cancelled_campaigns", lambda: set())
+    rows = sorted(tw.load_review(), key=lambda r: r["tw_email_no"])
+    e4, e5 = rows[3]["id"], rows[4]["id"]
+    assert tw.approve([e4, e5])["approved"] == 2
+    qp = fa._user_queue_path()
+    q = json.loads(qp.read_text(encoding="utf-8"))
+    for d in q:                      # one already went out
+        if d["id"] == e5:
+            d["status"] = "sent"
+    qp.write_text(json.dumps(q), encoding="utf-8")
+    assert tw.approved_unsent() == {"WS Test": 1}
+    assert tw.take_back("WS Test") == 1
+    got = {r["id"]: r["status"] for r in tw.load_review()}
+    assert got[e4] == tw.AWAITING and got[e5] == tw.APPROVED
+    assert [d["id"] for d in json.loads(qp.read_text(encoding="utf-8"))] == [e5]
+    assert tw.edit(e4, "Edited", "Hi Dana,\n\nEdited.\n\nMike")
+    assert tw.approve([e4])["approved"] == 1
+    q = {d["id"]: d for d in json.loads(qp.read_text(encoding="utf-8"))}
+    assert q[e4]["subject"] == "Edited" and q[e4]["status"] == "pending"
+
+
+def test_open_edit_box_saves_itself_before_any_rebuild():
+    import types
+    import tm_working_page as twp
+
+    class _Box:
+        def __init__(self, v):
+            self.value, self.handlers = v, {}
+
+        def on(self, ev, fn):
+            self.handlers[ev] = fn
+    saved = []
+    s = types.SimpleNamespace()
+    subj, body = _Box("S"), _Box("B")
+    twp._autosave(s, subj, body, lambda a, b: saved.append((a, b)))
+    twp._flush(s)                       # nothing changed: nothing saved
+    assert saved == []
+    twp._autosave(s, subj, body, lambda a, b: saved.append((a, b)))
+    body.value = "B typed"
+    body.handlers["blur"]()             # leaving the box saves it
+    assert saved == [("S", "B typed")]
+    twp._flush(s)                       # same text: not saved twice
+    assert saved == [("S", "B typed")]
+    subj.value = "S2"
+    subj.handlers["blur"]()             # the box keeps saving after a flush
+    assert saved == [("S", "B typed"), ("S2", "B typed")]

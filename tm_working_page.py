@@ -287,6 +287,70 @@ def _line_counts(rows) -> str:
     return ", ".join(parts)
 
 
+def _flush(s) -> None:
+    """Save the open edit box, if there is one and it changed."""
+    f = getattr(s, "_tw_flush", None)
+    s._tw_flush = None
+    if callable(f):
+        try:
+            f()
+        except Exception as ex:
+            print(f"[WorkingSequence] autosave failed: {ex}", flush=True)
+
+
+def _autosave(s, subj, body, save):
+    """Save this box when it loses focus and before any rebuild; only when
+    the text changed since the last save."""
+    last = {"v": (subj.value, body.value)}
+
+    def _go():
+        now = (subj.value or "", body.value or "")
+        if now != last["v"]:
+            save(*now)
+            last["v"] = now
+    s._tw_flush = _go
+    subj.on("blur", lambda: _go())
+    body.on("blur", lambda: _go())
+
+
+def _approved_block(s, rf):
+    """Approved emails that haven't gone out yet, per campaign, with a way
+    to bring them back here to edit."""
+    try:
+        unsent = tw.approved_unsent()
+    except Exception as ex:
+        print(f"[WorkingSequence] approved list failed: {ex}", flush=True)
+        return
+    if not unsent:
+        return
+    C = _ff().C
+
+    def _back(c):
+        n = tw.take_back(c)
+        ui.notify(f"{n} email{'s' if n != 1 else ''} from {c} are back here "
+                  "to edit. Approve them again when you're done; nothing goes "
+                  "out until you do.", type="info", timeout=9000)
+        rf()
+    with ui.element("div").style(
+            f"border:1px solid {C['border']};border-radius:10px;"
+            f"background:{C['card']};padding:12px 18px;margin-bottom:14px;"):
+        ui.label("Approved, not sent yet").style(
+            f"font-size:14px;font-weight:800;color:{C['text_l']};")
+        ui.label("Want to change one? Bring it back here, edit, then approve "
+                 "it again.").style(
+            f"font-size:12px;color:{C['muted']};margin-bottom:6px;")
+        for camp, n in sorted(unsent.items()):
+            with ui.element("div").style(
+                    "display:flex;align-items:center;gap:12px;"
+                    "justify-content:space-between;margin-top:6px;"):
+                ui.label(f"{camp}  ·  {n} email{'s' if n != 1 else ''}").style(
+                    f"font-size:13px;color:{C['text']};")
+                with ui.element("button").classes("fd-gb").style(
+                        "padding:5px 14px;font-size:12px;").on(
+                        "click", lambda c=camp: _back(c)):
+                    ui.label("Bring back to edit")
+
+
 def _editing(s) -> bool:
     """True while a person's email or a step's email-for-everyone is open
     in an edit box on To Approve."""
@@ -302,6 +366,10 @@ def render_approvals(s, rf):
     ff = _ff()
     C = ff.C
     owner = getattr(s, "_user_email", "") or ""
+    # Whatever is typed in an open edit box is saved before the page is
+    # rebuilt, whatever rebuilt it (another button, Approve all, the line
+    # poll). Nothing typed is ever thrown away.
+    _flush(s)
     tw.resume_if_stalled(owner)
     ed = getattr(s, "_tw_edit", None) or {}
     opened = getattr(s, "_tw_open", None)
@@ -319,6 +387,7 @@ def render_approvals(s, rf):
             "replies is stopped.")
 
     with ui.element("div").style("max-width:920px;"):
+        _approved_block(s, rf)
         if not all_rows:
             with ui.element("div").classes("fd-empty"):
                 ui.label("Nothing waiting. Launch a Working Sequence "
@@ -354,6 +423,7 @@ def render_approvals(s, rf):
             asyncio.ensure_future(_poll())
 
         def _approve(ids):
+            _flush(s)
             res = tw.approve(ids)
             if res["approved"]:
                 ui.notify(f"Approved {res['approved']}. Each goes out at its "
@@ -543,8 +613,14 @@ def _step_edit_form(s, rf, camp, no, srows):
         ui.label(f"{hand} {'person' if hand == 1 else 'people'} whose email "
                  "you edited by hand keep that edit.").style(
             f"font-size:11px;color:{C['muted']};margin-top:4px;")
+    ui.label("Your changes save automatically, and the campaign under "
+             "Campaigns gets the same text.").style(
+        f"font-size:11px;color:{C['muted']};margin-top:4px;")
+    _autosave(s, subj, body,
+              lambda a, b: tw.edit_step(camp, no, a, b))
 
     def _save():
+        s._tw_flush = None
         res = tw.edit_step(camp, no, subj.value, body.value)
         s._tw_step_edit = None
         ui.notify(f"Saved for {res['changed']} "
@@ -561,7 +637,7 @@ def _step_edit_form(s, rf, camp, no, srows):
             ui.label("Save for everyone")
         with ui.element("button").classes("fd-gb").style(
                 "padding:6px 14px;font-size:12px;").on("click", _cancel):
-            ui.label("Cancel")
+            ui.label("Close")
 
 
 def _field_label(text: str):
@@ -800,7 +876,10 @@ def _edit_form(s, rf, r):
         _BOX + ' autogrow input-style="line-height:1.55"').style(
         "margin-top:6px;")
 
+    _autosave(s, subj, body, lambda a, b, rid=rid: tw.edit(rid, a, b))
+
     def _save(rid=rid):
+        s._tw_flush = None
         tw.edit(rid, subj.value, body.value)
         s._tw_edit = None
         ui.notify("Saved.", type="positive")
@@ -815,4 +894,4 @@ def _edit_form(s, rf, r):
             ui.label("Save")
         with ui.element("button").classes("fd-gb").style(
                 "padding:6px 14px;font-size:12px;").on("click", _cancel):
-            ui.label("Cancel")
+            ui.label("Close")
