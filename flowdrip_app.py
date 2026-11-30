@@ -13654,6 +13654,7 @@ def build_drip_tasks(target_date=None):
         target_date = today
     responded = {x["email"].lower() for x in load_responded()}
     outcomes = load_outcomes()  # FIX: use persisted outcomes for completion, not step["completed"]
+    _li_dflt = _li_nooks_default()
     for camp in load_campaigns():
         if camp.get("status", "active") not in ("active",):
             continue
@@ -13739,7 +13740,7 @@ def build_drip_tasks(target_date=None):
                     linkedin=c.get("linkedin", ""),
                     camp_path=camp_path,
                     is_evergreen=_is_eg,
-                    li_nooks=(_li_nooks_mode(camp) if ch == ST.LINKEDIN else ""),
+                    li_nooks=(_li_nooks_mode(camp, _li_dflt) if ch == ST.LINKEDIN else ""),
                 ))
                 break
     return tasks
@@ -26155,23 +26156,41 @@ def _render_call_briefing_card(camp: dict, s: AppState, rf):
                         )
 
 
-# LinkedIn connects sent through Nooks (Mike, 2026-11-30). Per campaign:
-# "" = the user sends them by hand from My Day (as before); "note" /
+# LinkedIn connects sent through Nooks (Mike, 2026-11-30). Per campaign
+# (camp["li_nooks"]), falling back to the user's default
+# (config "li_nooks_default") when the campaign hasn't chosen:
+# "off" = the user sends them by hand from My Day (as before); "note" /
 # "no_note" = a scheduled Claude job reads the due LinkedIn tasks
 # (GET /api/v1/tm/tasks, field li_nooks), enrolls each person in the
 # matching Nooks connect sequence, then marks the task done. Nooks only
 # lets its sequence editor set the invite note, so "note" sends the note
 # saved on the Nooks sequence, not this campaign's message.
 LI_NOOKS_MODES = {
-    "": "Off: I send them myself",
+    "off": "Off: I send them myself",
     "note": "Send through Nooks, with a note",
     "no_note": "Send through Nooks, no note",
 }
 
 
-def _li_nooks_mode(camp: dict) -> str:
+def _li_nooks_default(cfg: dict | None = None) -> str:
+    """The user's default for campaigns that haven't chosen ("" = off)."""
+    if cfg is None:
+        try:
+            cfg = load_config()
+        except Exception:
+            cfg = {}
+    v = (cfg or {}).get("li_nooks_default") or ""
+    return v if v in ("note", "no_note") else ""
+
+
+def _li_nooks_mode(camp: dict, default: str | None = None) -> str:
+    """'note' / 'no_note' when Nooks sends this campaign's connects, else ''."""
     v = (camp or {}).get("li_nooks") or ""
-    return v if v in LI_NOOKS_MODES else ""
+    if v in ("note", "no_note"):
+        return v
+    if v == "off":
+        return ""
+    return _li_nooks_default() if default is None else default
 
 
 def _set_campaign_li_nooks(camp: dict, mode: str) -> bool:
@@ -26200,15 +26219,16 @@ def _set_campaign_li_nooks(camp: dict, mode: str) -> bool:
 
 def _render_li_nooks_choice(camp: dict, s: AppState, rf):
     """'Send through Nooks' picker on the LinkedIn card of My Day."""
-    cur = _li_nooks_mode(camp)
+    dflt = _li_nooks_default()
+    cur = _li_nooks_mode(camp, dflt)
 
     def _on_change(e=None):
-        v = e.value if e is not None else ""
-        if v == _li_nooks_mode(camp):
+        v = (e.value if e is not None else "") or "off"
+        if (v if v != "off" else "") == _li_nooks_mode(camp, dflt):
             return
         if _set_campaign_li_nooks(camp, v):
             ui.notify("Saved. " + ("Nooks will send these LinkedIn connects."
-                                   if v else "You'll send these LinkedIn connects yourself."))
+                                   if v != "off" else "You'll send these LinkedIn connects yourself."))
         else:
             ui.notify("Couldn't save that. Try again.", type="warning")
         rf()
@@ -26217,9 +26237,21 @@ def _render_li_nooks_choice(camp: dict, s: AppState, rf):
             "display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px;"):
         ui.label("Who sends these").style(
             f"font-size:12px;color:{C['muted']};")
-        ui.select(options=dict(LI_NOOKS_MODES), value=cur,
+        ui.select(options=dict(LI_NOOKS_MODES), value=cur or "off",
                   on_change=_on_change).props("dense outlined options-dense").classes(
             "fd-input").style("min-width:260px;")
+        if cur != dflt:
+            def _make_default(v=cur):
+                cfg = load_config()
+                cfg["li_nooks_default"] = v
+                save_config(cfg)
+                ui.notify("Every campaign that hasn't picked its own now uses this.")
+                rf()
+            ui.label("Make this my default for all campaigns").style(
+                f"font-size:11px;color:{C['indigo']};cursor:pointer;"
+                f"text-decoration:underline;").on("click", _make_default)
+        elif dflt:
+            ui.label("Your default").style(f"font-size:11px;color:{C['muted']};")
     if cur:
         _how = ("with the note saved on the Nooks “inboxslide - Connect with note” "
                 "sequence" if cur == "note" else "with no note")

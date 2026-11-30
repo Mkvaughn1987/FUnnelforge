@@ -40,13 +40,30 @@ def _tasks(monkeypatch, camp):
 
 
 def test_modes_are_off_note_and_no_note():
-    assert set(fa.LI_NOOKS_MODES) == {"", "note", "no_note"}
-    assert fa._li_nooks_mode({}) == ""
-    assert fa._li_nooks_mode({"li_nooks": "note"}) == "note"
-    assert fa._li_nooks_mode({"li_nooks": "bogus"}) == ""
+    assert set(fa.LI_NOOKS_MODES) == {"off", "note", "no_note"}
+    assert fa._li_nooks_mode({}, "") == ""
+    assert fa._li_nooks_mode({"li_nooks": "note"}, "") == "note"
+    assert fa._li_nooks_mode({"li_nooks": "bogus"}, "") == ""
+
+
+def test_user_default_covers_campaigns_that_have_not_chosen():
+    assert fa._li_nooks_default({"li_nooks_default": "note"}) == "note"
+    assert fa._li_nooks_default({"li_nooks_default": "junk"}) == ""
+    assert fa._li_nooks_mode({}, "note") == "note"
+    assert fa._li_nooks_mode({"li_nooks": "off"}, "note") == ""
+    assert fa._li_nooks_mode({"li_nooks": "no_note"}, "note") == "no_note"
+
+
+def test_default_reaches_the_task_rows(tmp_path, monkeypatch):
+    monkeypatch.setattr(fa, "load_config", lambda: {"li_nooks_default": "note"})
+    tasks = _tasks(monkeypatch, _camp(tmp_path / "c.json"))
+    assert [t["li_nooks"] for t in tasks if t["channel"] == "li"] == ["note"]
+    off = _tasks(monkeypatch, _camp(tmp_path / "c.json", "off"))
+    assert [t["li_nooks"] for t in off if t["channel"] == "li"] == [""]
 
 
 def test_linkedin_task_carries_the_campaign_mode(tmp_path, monkeypatch):
+    monkeypatch.setattr(fa, "load_config", lambda: {})
     tasks = _tasks(monkeypatch, _camp(tmp_path / "c.json", "no_note"))
     li = [t for t in tasks if t["channel"] == "li"]
     assert li and li[0]["li_nooks"] == "no_note"
@@ -54,6 +71,7 @@ def test_linkedin_task_carries_the_campaign_mode(tmp_path, monkeypatch):
 
 
 def test_off_by_default(tmp_path, monkeypatch):
+    monkeypatch.setattr(fa, "load_config", lambda: {})
     tasks = _tasks(monkeypatch, _camp(tmp_path / "c.json"))
     assert [t["li_nooks"] for t in tasks if t["channel"] == "li"] == [""]
 
