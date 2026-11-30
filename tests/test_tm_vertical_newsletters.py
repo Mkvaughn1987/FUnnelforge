@@ -39,7 +39,12 @@ def test_resolve_names():
     assert tvn.resolve("Residential Property Management") == "property_management"
     assert tvn.resolve("Freight Brokerage") == "logistics"
     assert tvn.resolve("Construction & Engineering") == "construction"
-    assert tvn.resolve("Accounting") == ""
+    assert tvn.resolve("Accounting") == "accounting_finance"
+    assert tvn.resolve("Home Healthcare") == "home_care"
+    assert tvn.resolve("Healthcare Practices") == "healthcare"
+    assert tvn.resolve("Heavy Equipment & Rental") == "heavy_equipment"
+    assert tvn.resolve("Government & Education") == "government_education"
+    assert tvn.resolve("other") == ""
     # "Recruiting" must not match inside unrelated words.
     assert tvn.resolve("Civilian staffers") == ""
 
@@ -48,7 +53,7 @@ def test_vertical_for_uses_working_key_first():
     camp = _ws_camp("engineering", name="Construction Working Sequence")
     assert tvn.vertical_for(camp) == "engineering"
     assert tvn.vertical_for({"name": "Logistics Quick Intro"}) == "logistics"
-    assert tvn.vertical_for({"name": "Untitled"}) == ""
+    assert tvn.vertical_for({"name": "Untitled"}) == "other"
     # A newsletter is a destination, never a source.
     assert tvn.vertical_for(_nl("ThriveModal Logistics Note")) == ""
 
@@ -102,9 +107,10 @@ def test_hook_enrolls_into_matching_newsletter(monkeypatch):
     monkeypatch.setattr(fa, "load_responded", lambda: [])
     monkeypatch.setattr(fa, "load_dnc", lambda: [])
     monkeypatch.setattr(fa, "_user_today", lambda: date(2026, 12, 12))
-    monkeypatch.setattr(fa, "enroll_contact_in_evergreen",
-                        lambda c, n, start_step=None: calls.append(
-                            (c["email"], n["name"], start_step)) or "enrolled")
+    monkeypatch.setattr(fa, "enroll_contacts_in_newsletter",
+                        lambda cs, n, start_step=None, skip_mid_campaign=True:
+                        calls.append((cs[0]["email"], n["name"], start_step))
+                        or {"enrolled": 1})
     item = {"to": "pat@acme.com", "campaign": camp["name"],
             "_step_idx": tvn.last_email_idx(camp)}
     fa._maybe_vertical_newsletter_graduate(item, camp)
@@ -121,7 +127,19 @@ def test_hook_noop_without_newsletter(monkeypatch):
     monkeypatch.setattr(fa, "load_campaigns", lambda: [camp])
     monkeypatch.setattr(fa, "load_responded", lambda: [])
     monkeypatch.setattr(fa, "load_dnc", lambda: [])
-    monkeypatch.setattr(fa, "enroll_contact_in_evergreen",
+    monkeypatch.setattr(fa, "enroll_contacts_in_newsletter",
                         lambda *a, **k: (_ for _ in ()).throw(AssertionError))
     fa._maybe_vertical_newsletter_graduate(
         {"to": "pat@acme.com", "_step_idx": tvn.last_email_idx(camp)}, camp)
+
+
+def test_every_contacts_tab_has_a_newsletter():
+    """Each of the Contacts page's industry tabs routes to a newsletter."""
+    tabs = ("Construction", "Manufacturing", "Engineering", "Other",
+            "Heavy Equipment & Rental", "Energy", "Technology",
+            "Property & Real Estate", "Government & Education", "Healthcare",
+            "Accounting & Finance", "Logistics & Freight", "Staffing & Recruiting")
+    for tab in tabs:
+        assert tvn.vertical_for({"name": tab}) in tvn.KEYS, tab
+    assert tvn.vertical_for({"name": "Other"}) == "other"
+    assert tvn.LABELS["other"] == ""

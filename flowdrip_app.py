@@ -6613,9 +6613,11 @@ def _maybe_vertical_newsletter_graduate(item, camp):
             return
         if needs_tag:
             nl["tm_vertical"] = key
-        result = enroll_contact_in_evergreen(
-            tvn.contact_for(item, camp), nl,
-            start_step=tvn.first_step_after_gap(nl, _user_today()))
+        tally = enroll_contacts_in_newsletter(
+            [tvn.contact_for(item, camp)], nl,
+            start_step=tvn.first_step_after_gap(nl, _user_today()),
+            skip_mid_campaign=False)
+        result = "enrolled" if tally.get("enrolled") else (",".join(tally) or "none")
         if needs_tag and result != "enrolled":
             save_campaign(nl)
             _cache_campaigns.invalidate()
@@ -6643,6 +6645,9 @@ def _maybe_handoff_4x4_graduate(item, user_dir):
             _switch_to_user_paths(owner)
         camp = next((c for c in load_campaigns()
                      if c.get("name") == item.get("campaign")), None)
+        if camp and camp.get("evergreen_only"):
+            _nl_roll_next_issue(item, camp)
+            return
         if camp and not _camp_is_4x4(camp):
             _maybe_vertical_newsletter_graduate(item, camp)
             return
@@ -9025,8 +9030,11 @@ async def api_tm_campaign_contacts(request: Request):
             return JSONResponse({"error": f"no saved list named {lname!r}"},
                                 status_code=404)
         raw = _tm_zi_contacts_on_file(lname)
-    if len(raw) > 1000:
-        return JSONResponse({"error": "at most 1000 contacts per call"}, status_code=400)
+    _nl_bulk = bool(_is_evergreen(camp) and camp.get("market_analysis"))
+    _cap = 20000 if _nl_bulk else 1000
+    if len(raw) > _cap:
+        return JSONResponse({"error": "at most %d contacts per call" % _cap},
+                            status_code=400)
     contacts, invalid = [], 0
     for r in raw:
         c = _tm_api_contact(r)
@@ -9042,6 +9050,13 @@ async def api_tm_campaign_contacts(request: Request):
             _switch_to_user_paths(owner)
         except Exception:
             pass
+        if _nl_bulk:
+            # Throttled and rolling; anyone mid-campaign joins when that
+            # campaign's last email sends (Mike, 2026-11-30).
+            fresh = _tm_api_camp(camp.get("name")) or camp
+            tally = enroll_contacts_in_newsletter(contacts, fresh)
+            print(f"[NLEnroll] {fresh.get('name')}: {tally}", flush=True)
+            return {"added": tally.get("enrolled", 0), "statuses": tally}
         if _is_evergreen(camp):
             tally = {}
             for c in contacts:
@@ -9054,6 +9069,16 @@ async def api_tm_campaign_contacts(request: Request):
                 "already_in_campaign_or_replied": len(contacts) - added,
                 "contacts_now": max(before + added, len(camp.get("contacts", [])))}
 
+    if _nl_bulk and len(contacts) > 200:
+        # Thousands of contacts take minutes (MX checks, one queue write);
+        # run it behind the request and say so.
+        _run_as_user(owner, _run, name="newsletter_bulk_enroll")
+        return JSONResponse({"campaign": camp.get("name", ""), "enrolling": len(contacts),
+                             "background": True, "invalid_email": invalid,
+                             "on_do_not_contact_not_queued": on_dnc,
+                             "note": "enrolling in the background, throttled under "
+                                     "the daily send cap; anyone mid-campaign joins "
+                                     "when that campaign ends"})
     try:
         res = await asyncio.get_event_loop().run_in_executor(None, _run)
     except ValueError as ex:
@@ -18042,9 +18067,14 @@ def _monthly_same_day(count: int, start_date) -> list:
     return out
 
 
-def queue_campaign_emails(camp: dict, start_step: int = 0) -> int:
+def queue_campaign_emails(camp: dict, start_step: int = 0, only_step: int = None,
+                          day_offsets: dict = None, extra: dict = None) -> int:
     """Queue all email steps for a campaign via funnelforge_core or direct Outlook.
     start_step: skip steps before this index (used for enrolling into ongoing campaigns).
+    only_step: queue just this one step (a rolling newsletter queues one
+    issue at a time). day_offsets: {email: n} moves that contact's send n
+    business days later (newsletter throttling). extra: keys stamped on
+    every queued item.
     Returns count of emails queued.
 
     CRITICAL: this function bakes the user's signature into every queued
@@ -18258,6 +18288,8 @@ def queue_campaign_emails(camp: dict, start_step: int = 0) -> int:
         cumulative_delay += step.get("delay_days", 0)
         if step_idx < start_step:
             continue
+        if only_step is not None and step_idx != only_step:
+            continue
         # Scheduling priority:
         #   1. `holiday` key -> next upcoming occurrence of that US holiday
         #      (evergreen  -  rolls to next year automatically when past)
@@ -18312,10 +18344,15 @@ def queue_campaign_emails(camp: dict, start_step: int = 0) -> int:
                 # ui.notify needs a request context; schedulers / threads skip.
                 pass
 
+        _base_date = send_date
         for ci, contact in enumerate(contacts):
             email_addr = contact.get("email", "")
             if not email_addr or not EMAIL_RE.match(email_addr):
                 continue
+            send_date = _base_date
+            _off = int((day_offsets or {}).get(email_addr.lower().strip(), 0) or 0)
+            if _off > 0:
+                send_date = _add_business_days(_base_date, _off)
             first = contact.get("first_name", "")
             last = contact.get("last_name", "")
             company = contact.get("company", "")
@@ -18412,6 +18449,8 @@ def queue_campaign_emails(camp: dict, start_step: int = 0) -> int:
                 # mailto header. Must be str or None — never bool.
                 unsubscribe_email=(_owner or None),
                 company_address=(_load_company_profile() or {}).get("company_address", ""),
+                **(extra or {}),
+                **({"nl_offset": _off} if day_offsets is not None else {}),
             ))
 
     if not queue_items:
@@ -37030,6 +37069,191 @@ def enroll_contact_in_evergreen(contact: dict, evergreen_camp: dict,
     save_campaign(evergreen_camp)
     _cache_campaigns.invalidate()
     return "enrolled"
+
+
+# ── Rolling, throttled newsletters (Mike, 2026-11-30) ─────────────────────
+#
+# "Send the emails over a full week so we don't overload anything - please
+# throttle them." A big enrolment (a whole Contacts tab) would put one queue
+# item per reader per issue in the queue up front and fire them all on the
+# issue date. Instead each reader is given a day offset: the earliest
+# business day, counting from the issue date, that still has room under the
+# daily send cap after everything already planned (other campaigns and the
+# Working Sequence emails waiting on To Approve). Only the next issue is
+# queued; when it sends, that reader's following issue is queued on the same
+# offset (_nl_roll_next_issue), so readers stay spread out every month and
+# the queue holds about one item per reader.
+
+_NL_CAP_SHARE = 0.9   # plan newsletter sends into 90% of the daily cap
+
+
+def _nl_daily_cap() -> int:
+    try:
+        cap = int(load_config().get("daily_send_limit") or 500)
+    except Exception:
+        cap = 500
+    return max(1, int(cap * _NL_CAP_SHARE))
+
+
+def _nl_day_load() -> dict:
+    """{date: emails already planned that day}."""
+    load = {}
+
+    def _add(dt):
+        try:
+            d = datetime.fromisoformat(str(dt)).date()
+        except Exception:
+            return
+        load[d] = load.get(d, 0) + 1
+    for q in _load_queue():
+        if q.get("status") == "pending":
+            _add(q.get("send_dt"))
+    try:
+        import tm_working as _tw
+        dead = _tw.cancelled_campaigns()
+        for r in _tw.load_review():
+            if r.get("status") == _tw.AWAITING and r.get("campaign") not in dead:
+                _add(r.get("send_dt"))
+    except Exception:
+        pass
+    return load
+
+
+def _nl_plan_offsets(base: date, emails: list, load: dict = None,
+                     cap: int = None) -> dict:
+    """{email: business days after `base`}, filling each business day up to
+    the cap in the order given, so the first emails go first."""
+    load = dict(_nl_day_load() if load is None else load)
+    cap = cap or _nl_daily_cap()
+    out, k = {}, 0
+    day = base
+    for em in emails:
+        while load.get(day, 0) >= cap and k < 400:
+            k += 1
+            day = _add_business_days(base, k)
+        out[em] = k
+        load[day] = load.get(day, 0) + 1
+    return out
+
+
+def _nl_step_date(camp: dict, idx: int) -> date:
+    """The business day an issue goes out on (today at the earliest)."""
+    st = (camp.get("emails") or [{}])[idx] or {}
+    try:
+        d = _adjust_weekend(date.fromisoformat(st.get("fixed_date") or ""))
+    except Exception:
+        d = _user_today()
+    t = _user_today()
+    if d < t:
+        d = t if t.weekday() < 5 else _add_business_days(t, 1)
+    return d
+
+
+def _emails_mid_campaign() -> set:
+    """Everyone with an email still to come in a campaign that is not a
+    newsletter, including Working Sequence emails waiting on To Approve.
+    They join their newsletter when that campaign's last email sends."""
+    eg = {c.get("name") for c in load_campaigns() if c.get("evergreen_only")}
+    out = {str(q.get("to") or "").strip().lower() for q in _load_queue()
+           if q.get("status") == "pending" and q.get("campaign") not in eg}
+    try:
+        import tm_working as _tw
+        dead = _tw.cancelled_campaigns()
+        out |= {str(r.get("to") or "").strip().lower() for r in _tw.load_review()
+                if r.get("status") == _tw.AWAITING and r.get("campaign") not in dead}
+    except Exception:
+        pass
+    out.discard("")
+    return out
+
+
+def enroll_contacts_in_newsletter(contacts: list, nl: dict, start_step: int = None,
+                                  skip_mid_campaign: bool = True) -> dict:
+    """Enroll many contacts in a newsletter at once, throttled and rolling.
+    Skips Do Not Contact, people already on it and (by default) anyone
+    mid-campaign. Saves the newsletter once. Returns a tally with
+    "enrolled", "queued", "first_send_day" and "last_send_day"."""
+    tally = {}
+
+    def _t(k, n=1):
+        tally[k] = tally.get(k, 0) + n
+    if _is_evergreen_completed(nl):
+        _t("campaign_completed", len(contacts or []))
+        return tally
+    have = {str(c.get("email") or c.get("Email") or "").strip().lower()
+            for c in nl.get("contacts") or []}
+    busy = _emails_mid_campaign() if skip_mid_campaign else set()
+    new = []
+    for c in contacts or []:
+        em = str(c.get("email") or c.get("Email") or "").strip().lower()
+        if not em:
+            _t("skipped_no_email")
+        elif is_on_dnc(em):
+            _t("skipped_dnc")
+        elif em in have:
+            _t("skipped_duplicate")
+        elif em in busy:
+            _t("skipped_in_campaign")
+        else:
+            have.add(em)
+            new.append(dict(c, email=em))
+    if not new:
+        return tally
+    steps = nl.get("emails") or []
+    step = (_evergreen_start_step_for_enrollee(nl) if start_step is None
+            else int(start_step))
+    nl.setdefault("contacts", []).extend(new)
+    nl["contact_count"] = len([c for c in nl["contacts"] if not c.get("removed")])
+    save_campaign(nl)
+    _cache_campaigns.invalidate()
+    _t("enrolled", len(new))
+    if not 0 <= step < len(steps):
+        return tally
+    base = _nl_step_date(nl, step)
+    offsets = _nl_plan_offsets(base, [c["email"] for c in new])
+    temp = {k: v for k, v in nl.items() if k != "contacts"}
+    temp["contacts"] = new
+    n = queue_campaign_emails(temp, start_step=step, only_step=step,
+                              day_offsets=offsets, extra={"nl_rolling": True})
+    _invalidate_queue_cache()
+    _t("queued", n or 0)
+    tally["first_send_day"] = base.isoformat()
+    tally["last_send_day"] = _add_business_days(
+        base, max(list(offsets.values()) or [0])).isoformat()
+    return tally
+
+
+def _nl_roll_next_issue(item: dict, camp: dict) -> None:
+    """A rolling newsletter email just sent: queue that reader's next issue
+    on the same day offset. Never raises."""
+    try:
+        if not item.get("nl_rolling") or not camp.get("evergreen_only"):
+            return
+        if str(camp.get("status") or "").lower() in ("cancelled", "completed"):
+            return
+        em = str(item.get("to") or "").strip().lower()
+        if not em or is_on_dnc(em):
+            return
+        contact = next((c for c in camp.get("contacts") or []
+                        if str(c.get("email") or c.get("Email") or "").strip().lower() == em
+                        and not c.get("removed") and not c.get("completed")), None)
+        if contact is None:
+            return
+        steps = camp.get("emails") or []
+        nxt = int(item.get("_step_idx", -1)) + 1
+        while nxt < len(steps) and (steps[nxt].get("step_type") or "email_auto") \
+                not in (ST.EMAIL_AUTO, ST.EMAIL_MANUAL):
+            nxt += 1
+        if nxt >= len(steps):
+            return
+        temp = {k: v for k, v in camp.items() if k != "contacts"}
+        temp["contacts"] = [contact]
+        queue_campaign_emails(temp, start_step=nxt, only_step=nxt,
+                              day_offsets={em: int(item.get("nl_offset") or 0)},
+                              extra={"nl_rolling": True})
+        _invalidate_queue_cache()
+    except Exception as ex:
+        print(f"[NLRoll] {item.get('to')} failed: {ex}", flush=True)
 
 
 def get_evergreen_reminders(days_ahead: int = 7) -> list:
@@ -67048,6 +67272,9 @@ def _tm_nl_industry(sector: str, niche: str = "", name: str = "") -> str:
     niche or sector as written."""
     try:
         import tm_vertical_newsletters as tvn
+        k = tvn.key_for_name(name)
+        if k:
+            return tvn.LABELS[k]
         for txt in (name, niche, sector):
             k = tvn.resolve(txt)
             if k:
@@ -67062,7 +67289,7 @@ def _tm_ph_reader(sector: str) -> str:
     staffing business itself (the Market Note was created as "Offshore
     Staffing") is read by Thrivemodal's buyers, never by its competitors."""
     s = (sector or "").strip()
-    if not s or re.search(r"offshore|staffing|outsourc|\bbpo\b", s, re.I):
+    if not s or re.search(r"offshore|staffing|outsourc|\bbpo\b|small and mid", s, re.I):
         return "small and mid-sized U.S. businesses"
     return f"U.S. {s} companies"
 

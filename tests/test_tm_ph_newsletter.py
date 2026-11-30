@@ -57,7 +57,10 @@ def test_monthly_pay_levels(monkeypatch):
 def test_industry_label():
     assert fa._tm_nl_industry("General Contractors", "", "ThriveModal Construction Note")         == "Construction"
     assert fa._tm_nl_industry("staffing", "Staffing Agencies", "x") == "Staffing & Recruiting"
-    assert fa._tm_nl_industry("Insurance Agencies", "", "Insure Note") == "Insurance Agencies"
+    assert fa._tm_nl_industry("Law Firms", "", "Legal Note") == "Law Firms"
+    assert fa._tm_nl_industry("Small and Mid-Sized U.S. Businesses", "",
+                              "ThriveModal Business Note") == ""
+    assert fa._tm_ph_reader("Small and Mid-Sized U.S. Businesses") ==         "small and mid-sized U.S. businesses"
 
 
 def test_ph_prompt_is_about_the_philippines_and_keeps_the_rules(monkeypatch):
