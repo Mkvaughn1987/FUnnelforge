@@ -36,9 +36,9 @@ def test_ph_render_layout(monkeypatch):
     assert "Monthly pay: $1,855, all-in" in html and "laptop" in html
     assert "And for the fine print..." in html and "Quick Answer" not in html
     assert "Is my data safe?" not in html          # fixed how-it-works, not the Q&A
-    assert "<ol" in html and html.count("<li") >= 6 + 3
-    assert "You interview and pick." in html and "about ten days" in html
-    assert "ThriveModal employs them" in html
+    assert "<ol" in html and len(fa._TM_NL_FINE_PRINT) == 5
+    assert "Intake call." in html and "3 qualified candidates" in html
+    assert "You set your own KPIs." in html and "insurance and PTO" in html
     assert "text-decoration:underline" not in html and "<u>" not in html
     assert "<strong>1.8M</strong>" not in html and "1.8M" in html
     # Every list item carries the same font as the paragraphs.
