@@ -33,7 +33,12 @@ def test_ph_render_layout(monkeypatch):
         assert gone not in html, gone
     assert "Candidates on the market" in html and ">Project Coordinator</p>" in html
     assert "<li" in html and ">Tools: Procore</li>" in html and "- Tools" not in html
-    assert "Monthly pay: $1,855 a month, all-in" in html and "laptop" in html
+    assert "Monthly pay: $1,855, all-in" in html and "laptop" in html
+    assert "And for the fine print..." in html and "Quick Answer" not in html
+    assert "Is my data safe?" not in html          # fixed how-it-works, not the Q&A
+    assert "<ol" in html and html.count("<li") >= 6 + 3
+    assert "You interview and pick." in html and "about ten days" in html
+    assert "ThriveModal employs them" in html
     assert "text-decoration:underline" not in html and "<u>" not in html
     assert "<strong>1.8M</strong>" not in html and "1.8M" in html
     # Every list item carries the same font as the paragraphs.
@@ -61,7 +66,7 @@ def test_ph_prompt_is_about_the_philippines_and_keeps_the_rules(monkeypatch):
                            plan, 0, "", "", "PLAYBOOK TEXT")
     assert "PHILIPPINES OFFSHORE MARKET" in p and "NOT written for staffing firms" in p
     assert "small and mid-sized U.S. businesses" in p
-    assert plan["objection"] in p and "ROLE SPOTLIGHT" not in p
+    assert "ROLE SPOTLIGHT" not in p and "QUICK ANSWER" not in p and '"quick_answer"' not in p
     assert '"why_hire"' in p and '"ph_numbers"' not in p and '"why_now"' not in p
     assert "up to 60-70%" in p and "retention" in p and "PLAYBOOK TEXT" in p
     assert 'Never write the word "nonfarm"' in p
@@ -110,5 +115,5 @@ def test_generator_strips_cite_tags(monkeypatch):
         None, {}, "Market Note", "Thrivemodal", "Offshore Staffing", "", "",
         "November 2026", "Mike", 0, "", year=2026, month=11, step_idx=1)
     assert "cite" not in html and "1.9 million in 2025" in html
-    assert "Monthly pay: $1,855 a month, all-in" in html
+    assert "Monthly pay: $1,855, all-in" in html
     assert "MARKET NOTE &middot; NOVEMBER 2026" in html and "AP Clerk" in html

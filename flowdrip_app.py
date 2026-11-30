@@ -65975,13 +65975,13 @@ def _jway_render(d: dict, contact_name: str) -> str:
                            f"style='color:#005EB8;'>read the article</a></p>")
         if d.get("movers"):
             out.append(_head("Who's Moving Offshore") + _list(d["movers"]))
-        qa = d.get("quick_answer")
-        if isinstance(qa, dict) and qa.get("answer"):
-            out.append(_head("Quick Answer"))
-            if qa.get("question"):
-                out.append(f"<p style='{_PH}margin-bottom:4px;font-weight:bold;"
-                           f"color:#082139;'>{_esc(qa['question'])}</p>")
-            out.append(f"<p style='{_PH}'>{_txt(qa['answer'])}</p>")
+        # How it works, start to finish, in every issue: fixed copy from
+        # the playbook's engagement process, never the model's.
+        _steps = "".join(
+            f"<li style='{_LI}'><strong style='color:#082139;'>{_esc(a)}</strong> "
+            f"{_esc(b.replace('{co}', _co))}</li>" for a, b in _TM_NL_FINE_PRINT)
+        out.append(_head(_TM_NL_FINE_PRINT_HEADING)
+                   + f"<ol style='margin:0 0 6px 0;padding:0 0 0 22px;'>{_steps}</ol>")
         if d.get("candidates"):
             out.append(_head(_TM_NL_CANDIDATES_HEADING))
             for c in d.get("candidates") or []:
@@ -66000,7 +66000,8 @@ def _jway_render(d: dict, contact_name: str) -> str:
                     else:
                         _b.append(_txt(t))
                 if (c.get("salary") or "").strip():
-                    _b.append(f"Monthly pay: {_esc(c['salary'].strip())}, all-in "
+                    _pay = re.sub(r"\s+a month$", "", c["salary"].strip())
+                    _b.append(f"Monthly pay: {_esc(_pay)}, all-in "
                               f"(covers {_esc(_TM_RATE_INCLUDES)})")
                 out.append(f"<p style='{_PH}margin:16px 0 4px 0;font-weight:bold;"
                            f"color:#082139;'>{_esc(_title)}</p>"
@@ -66940,8 +66941,25 @@ _TM_PH_LOGO_URL = f"{_PUBLIC_ORIGIN}/static/thrivemodal_logo_email.png"
 # (2 bullets), then Who's Moving Offshore, Quick Answer and Candidates on
 # the market.
 _TM_PH_SECTIONS = (("why_hire", "Why Hire Now"),
-                   ("movers", "Who's Moving Offshore"),
-                   ("quick_answer", "Quick Answer"))
+                   ("movers", "Who's Moving Offshore"))
+# "And for the fine print..." is how it works from cradle to grave, quick
+# and easy (Mike, 2026-11-29). Stages and the one approved timing line come
+# from the How We Work Together brief (tm_how_it_works).
+_TM_NL_FINE_PRINT_HEADING = "And for the fine print..."
+_TM_NL_FINE_PRINT = (
+    ("You tell us the role.", "We write up the work, the software and the "
+     "hours with you."),
+    ("We recruit in the Philippines.", "The search is built around your "
+     "role and your industry."),
+    ("You review a shortlist.", "Every candidate comes with a video "
+     "pre-screen you can watch."),
+    ("You interview and pick.", "The hiring decision is always yours."),
+    ("We handle the setup.", "{co} employs them and covers payroll, "
+     "benefits, HR, the laptop and the internet. A typical start is about "
+     "ten days from your decision."),
+    ("They work your U.S. hours.", "Inside your systems, and our team stays "
+     "on to support the placement."),
+)
 _TM_NL_CANDIDATES_HEADING = "Candidates on the market"
 # Two monthly levels in the newsletter (Mike, 2026-11-29): the rate card's
 # upper roles (engineers, CAD/BIM, estimators, developers, accountants,
@@ -67027,8 +67045,6 @@ def _jway_ph_prompt(company: str, sector: str, month_year: str, plan: dict,
         f"Prefer figures from the last 12 months and say which year each "
         f"covers. NEVER invent a number, company or announcement; if one is "
         f"not found, drop that bullet.\n"
-        f"QUICK ANSWER this month: \"{plan['objection']}\" "
-        f"{_TM_NL_ANSWER_HINTS.get(plan['objection'], '')}\n\n"
         f"Follow the playbook below for every claim about {company} or its "
         f"service. In particular: savings are only ever \"up to 60-70%\", one "
         f"person is never round-the-clock coverage, no certifications, no "
@@ -67054,7 +67070,6 @@ def _jway_ph_prompt(company: str, sector: str, month_year: str, plan: dict,
         f'"why_hire":["EXACTLY 2 bullets on why {industry} companies are hiring in the Philippines NOW: each one a REAL, recent, sourced reason specific to {industry} (a U.S. hiring shortage or cost pressure in {industry} roles, or Philippine talent and growth in the work {industry} companies send offshore), with the year it covers. No individual company here; companies belong in movers"],'
         f'"ph_source_url":"the real URL of the main source for those reasons, or empty string",'
         f'"movers":["EXACTLY 3 bullets on REAL, recent moves: a named U.S. company or industry that opened, grew or announced a Philippines team, what roles, and when; **bold** the company or industry"],'
-        f'"quick_answer":{{"question":"{plan["objection"]}","answer":"2-3 plain, honest sentences"}},'
         + _cands +
         f'"signoff":"Thank you, and I hope this was helpful!"}}\n'
         f"No HTML, no emoji, no em dashes. Plain text EXCEPT **double "
@@ -67163,7 +67178,7 @@ def _generate_jway_newsletter(client, camp: dict, nl_name: str, company: str,
                 # Server-set, never the model's: two monthly levels.
                 _c["salary"] = (_tm_nl_monthly_pay(_c.get("role", ""))
                                 if _c.get("role") else "")
-        for _k in ("role_spotlight", "why_now", "ph_numbers"):
+        for _k in ("role_spotlight", "why_now", "ph_numbers", "quick_answer"):
             d.pop(_k, None)
         d["industry"] = _industry
         d["ph"] = True
