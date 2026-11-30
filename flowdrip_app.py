@@ -66234,7 +66234,7 @@ def _jway_render(d: dict, contact_name: str) -> str:
         out.append(_head(_TM_NL_FINE_PRINT_HEADING)
                    + f"<ol style='margin:0 0 6px 0;padding:0 0 0 22px;'>{_steps}</ol>"
                    + f"<p style='{_PH}margin-top:8px;font-weight:bold;"
-                   f"color:#082139;'>{_esc(_TM_NL_FINE_PRINT_CLOSE)}</p>")
+                   f"font-style:italic;color:#082139;'>{_esc(_TM_NL_FINE_PRINT_CLOSE)}</p>")
         if d.get("candidates"):
             out.append(_head(_TM_NL_CANDIDATES_HEADING))
             for c in d.get("candidates") or []:
@@ -67195,10 +67195,10 @@ _TM_PH_LOGO_URL = f"{_PUBLIC_ORIGIN}/static/thrivemodal_logo_email.png"
 # the market.
 _TM_PH_SECTIONS = (("why_hire", "Why Hire Now"),
                    ("movers", "Who's Moving Offshore"))
-# "And for the fine print..." is how it works from cradle to grave, quick
+# "Our process, from cradle to grave" (was "And for the fine print..."), quick
 # and easy (Mike, 2026-11-29). Stages and the one approved timing line come
 # from the How We Work Together brief (tm_how_it_works).
-_TM_NL_FINE_PRINT_HEADING = "And for the fine print..."
+_TM_NL_FINE_PRINT_HEADING = "Our process, from cradle to grave"
 _TM_NL_FINE_PRINT = (   # Mike's five steps, 2026-11-30
     ("Intake call.", "You meet with our recruitment team to define the "
      "role, the work and the hours."),
@@ -67211,8 +67211,8 @@ _TM_NL_FINE_PRINT = (   # Mike's five steps, 2026-11-30
     ("We handle the rest.", "{co} takes care of payroll, HR, insurance, PTO, "
      "the laptop and the internet connection."),
 )
-_TM_NL_FINE_PRINT_CLOSE = ("You pay nothing until you decide to hire one of our "
-                           "candidates. It is 100% free, with nothing to lose.")
+_TM_NL_FINE_PRINT_CLOSE = ("Our recruitment services are 100% risk-free until "
+                           "you find the candidate you want to hire.")
 _TM_NL_CANDIDATES_HEADING = "Candidates on the market"
 # Two monthly levels in the newsletter (Mike, 2026-11-29): the rate card's
 # upper roles (engineers, CAD/BIM, estimators, developers, accountants,

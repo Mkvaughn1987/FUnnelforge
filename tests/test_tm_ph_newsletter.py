@@ -34,10 +34,11 @@ def test_ph_render_layout(monkeypatch):
     assert "Candidates on the market" in html and ">Project Coordinator</p>" in html
     assert "<li" in html and ">Tools: Procore</li>" in html and "- Tools" not in html
     assert "Monthly pay: $1,855, all-in" in html and "laptop" in html
-    assert "And for the fine print..." in html and "Quick Answer" not in html
+    assert "Our process, from cradle to grave" in html and "Quick Answer" not in html
     assert "Is my data safe?" not in html          # fixed how-it-works, not the Q&A
     assert "<ol" in html and len(fa._TM_NL_FINE_PRINT) == 5
-    assert "You pay nothing until you decide to hire" in html
+    assert "Our recruitment services are 100% risk-free until" in html
+    assert "font-style:italic;color:#082139;" in html
     assert "Intake call." in html and "three qualified candidates" in html
     assert "against the KPIs you set" in html and "ThriveModal takes care of payroll, HR, insurance, PTO" in html
     assert "text-decoration:underline" not in html and "<u>" not in html
