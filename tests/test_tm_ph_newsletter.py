@@ -33,11 +33,11 @@ def test_ph_render_layout(monkeypatch):
         assert gone not in html, gone
     assert "Candidates on the market" in html and ">Project Coordinator</p>" in html
     assert "<li" in html and ">Tools: Procore</li>" in html and "- Tools" not in html
-    assert "Monthly pay: $1,855, all-in" in html and "laptop" in html
+    assert "<em>Your monthly fee: $1,855, all-in" in html and "laptop" in html
     assert "Our process, from cradle to grave" in html and "Quick Answer" not in html
     assert "Is my data safe?" not in html          # fixed how-it-works, not the Q&A
     assert "<ol" in html and len(fa._TM_NL_FINE_PRINT) == 5
-    assert "Our recruitment services are 100% risk-free until" in html
+    assert "100% risk-free until you find your newest teammate." in html
     assert "font-style:italic;color:#082139;" in html
     assert "Intake call." in html and "three qualified candidates" in html
     assert "against the KPIs you set" in html and "ThriveModal takes care of payroll, HR, insurance, PTO" in html
@@ -120,7 +120,7 @@ def test_generator_strips_cite_tags(monkeypatch):
         None, {}, "Market Note", "Thrivemodal", "Offshore Staffing", "", "",
         "November 2026", "Mike", 0, "", year=2026, month=11, step_idx=1)
     assert "cite" not in html and "1.9 million in 2025" in html
-    assert "Monthly pay: $1,855, all-in" in html
+    assert "<em>Your monthly fee: $1,855, all-in" in html
     assert "MARKET NOTE &middot; NOVEMBER 2026" in html and "AP Clerk" in html
 
 

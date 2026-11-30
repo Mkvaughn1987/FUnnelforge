@@ -174,3 +174,41 @@ def test_write_back_keeps_items_added_meanwhile(tmp_path, monkeypatch):
     fa._queue_write_back(qp, [snapshot[0]], snapshot)
     got = {i["id"]: i["status"] for i in json.loads(qp.read_text(encoding="utf-8"))}
     assert got == {"a": "sent", "b": "pending", "c": "pending"}
+
+
+# ── Newsletters have their own daily budget (Mike, 2026-11-30) ──────────
+
+def test_day_load_counts_only_newsletter_items(monkeypatch):
+    q = [{"status": "pending", "send_dt": "2026-12-01T09:00:00", "nl_rolling": True},
+         {"status": "pending", "send_dt": "2026-12-01T09:00:00"},          # campaign
+         {"status": "sent", "send_dt": "2026-12-01T09:00:00", "nl_rolling": True}]
+    assert fa._nl_day_load(q) == {date(2026, 12, 1): 1}
+
+
+def test_newsletter_limit_defaults_to_500_and_ignores_campaign_cap():
+    assert fa._nl_limit_from_cfg({"daily_send_limit": 50}) == 500
+    assert fa._nl_limit_from_cfg({"newsletter_daily_limit": 300}) == 300
+
+
+def test_send_minute_is_inside_the_day_window_and_stable():
+    mins = [fa._nl_send_minute(f"p{i}@x.com") for i in range(500)]
+    assert all(7 * 60 <= m < 18 * 60 for m in mins)
+    assert fa._nl_send_minute("A@x.com ") == fa._nl_send_minute("a@x.com")
+    assert len({m // 60 for m in mins}) == 11          # every hour 7am-5pm used
+
+
+def test_respread_packs_500_a_day_spread_through_the_day():
+    q = [{"id": f"n{i}", "to": f"p{i}@x.com", "status": "pending", "nl_rolling": True,
+          "send_dt": "2026-12-02T09:30:00"} for i in range(1200)]
+    q.append({"id": "c1", "to": "c@x.com", "status": "pending",
+              "send_dt": "2026-12-01T09:00:00"})          # campaign: untouched
+    moved = fa._nl_respread(q, date(2026, 11, 30), 500)
+    assert len(moved) >= 1190            # a few may already sit on their slot
+    per_day = {}
+    for it in q[:-1]:
+        d = it["send_dt"][:10]
+        per_day[d] = per_day.get(d, 0) + 1
+        assert "07:00" <= it["send_dt"][11:16] < "18:00"
+    assert per_day == {"2026-12-02": 500, "2026-12-03": 500, "2026-12-04": 200}
+    assert q[-1]["send_dt"] == "2026-12-01T09:00:00"
+    assert fa._nl_respread(q, date(2026, 11, 30), 500) == []      # idempotent

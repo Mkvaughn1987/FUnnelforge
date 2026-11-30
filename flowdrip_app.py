@@ -18440,9 +18440,12 @@ def queue_campaign_emails(camp: dict, start_step: int = 0, only_step: int = None
                 # time so ISPs don't see 50 identical-timestamp sends. Each
                 # contact gets a deterministic offset (hash-based) so re-queuing
                 # produces the same schedule, not a new random one.
-                send_dt=( datetime(send_date.year, send_date.month, send_date.day, hour, minute)
+                send_dt=(( datetime(send_date.year, send_date.month, send_date.day)
+                          + timedelta(minutes=_nl_send_minute(email_addr)))
+                         if _rolling else
+                         ( datetime(send_date.year, send_date.month, send_date.day, hour, minute)
                          + timedelta(minutes=int(hashlib.md5(f"{email_addr}:{step_idx}:jitter".encode()).hexdigest(), 16) % 90)
-                        ).isoformat(),
+                        )).isoformat(),
                 send_tz=_camp_tz_name,
                 status="pending",
                 queued_at=datetime.now().isoformat(),
@@ -37092,7 +37095,39 @@ def enroll_contact_in_evergreen(contact: dict, evergreen_camp: dict,
 # offset (_nl_roll_next_issue), so readers stay spread out every month and
 # the queue holds about one item per reader.
 
-_NL_CAP_SHARE = 0.9   # plan newsletter sends into 90% of the daily cap
+# Newsletters have their own daily budget, separate from campaigns' daily
+# send limit (Mike, 2026-11-30: "keep the newsletter separate from the 500
+# max we have - 500 a day just for newsletters, throughout the entire day").
+# Config key "newsletter_daily_limit"; each reader gets a fixed time of day
+# inside the send window, so a day's 500 trickle out from morning to evening.
+_NL_DAILY_LIMIT_DEFAULT = 500
+_NL_WINDOW_START_MIN = 7 * 60      # 7:00 am in the user's time zone
+_NL_WINDOW_END_MIN = 18 * 60       # 6:00 pm (last slot just before)
+_NL_LANE = "__newsletters__"       # pacing gate key: all newsletters share one lane
+_NL_PER_TICK = 2                   # newsletter sends at most per scheduler tick
+_NL_SPREAD_MARK = "nl_spread_v1"   # config stamp: queue re-planned onto the newsletter budget
+
+
+def _is_nl_item(item: dict) -> bool:
+    """A queued rolling-newsletter email (counts against the newsletter
+    budget, not the campaign daily send limit)."""
+    return bool(isinstance(item, dict) and item.get("nl_rolling"))
+
+
+def _nl_send_minute(email: str) -> int:
+    """Minutes after midnight a reader's newsletter goes out: a fixed,
+    hash-spread slot inside the send window, the same every issue."""
+    span = _NL_WINDOW_END_MIN - _NL_WINDOW_START_MIN
+    h = int(hashlib.md5(f"{str(email).strip().lower()}:nl-slot".encode()).hexdigest(), 16)
+    return _NL_WINDOW_START_MIN + h % span
+
+
+def _nl_limit_from_cfg(cfg: dict) -> int:
+    try:
+        n = int((cfg or {}).get("newsletter_daily_limit") or _NL_DAILY_LIMIT_DEFAULT)
+    except (TypeError, ValueError):
+        n = _NL_DAILY_LIMIT_DEFAULT
+    return max(1, n)
 
 
 def _nl_is_holiday(d: date) -> bool:
@@ -37159,34 +37194,51 @@ def _queue_write_back(queue_path, touched: list, fallback: list) -> None:
 
 def _nl_daily_cap() -> int:
     try:
-        cap = int(load_config().get("daily_send_limit") or 500)
+        return _nl_limit_from_cfg(load_config())
     except Exception:
-        cap = 500
-    return max(1, int(cap * _NL_CAP_SHARE))
+        return _NL_DAILY_LIMIT_DEFAULT
 
 
-def _nl_day_load() -> dict:
-    """{date: emails already planned that day}."""
+def _nl_day_load(queue: list = None) -> dict:
+    """{date: newsletter emails already planned that day}. Campaign emails
+    have their own budget, so they no longer count here."""
     load = {}
+    for q in (_load_queue() if queue is None else queue):
+        if q.get("status") == "pending" and _is_nl_item(q):
+            try:
+                d = datetime.fromisoformat(str(q.get("send_dt"))).date()
+            except Exception:
+                continue
+            load[d] = load.get(d, 0) + 1
+    return load
 
-    def _add(dt):
-        try:
-            d = datetime.fromisoformat(str(dt)).date()
-        except Exception:
-            return
-        load[d] = load.get(d, 0) + 1
-    for q in _load_queue():
-        if q.get("status") == "pending":
-            _add(q.get("send_dt"))
+
+def _nl_respread(queue: list, today: date, cap: int) -> list:
+    """Re-plan every pending newsletter email in `queue` (in place, same
+    ids): pack them from the earliest open day at `cap` a day, oldest plan
+    first, each at the reader's own time of day. Returns the items changed."""
+    items = [q for q in queue if q.get("status") == "pending" and _is_nl_item(q)]
+    if not items:
+        return []
+    items.sort(key=lambda q: (str(q.get("send_dt") or ""), str(q.get("id") or "")))
+    base = _nl_next_open_day(today)
     try:
-        import tm_working as _tw
-        dead = _tw.cancelled_campaigns()
-        for r in _tw.load_review():
-            if r.get("status") == _tw.AWAITING and r.get("campaign") not in dead:
-                _add(r.get("send_dt"))
+        first = datetime.fromisoformat(str(items[0].get("send_dt"))).date()
+        base = _nl_next_open_day(max(base, first))
     except Exception:
         pass
-    return load
+    offs = _nl_plan_offsets(base, [q.get("id") for q in items], load={}, cap=cap)
+    changed = []
+    for q in items:
+        k = offs[q.get("id")]
+        d = _nl_next_open_day(_add_business_days(base, k))
+        m = _nl_send_minute(q.get("to") or "")
+        new_dt = datetime(d.year, d.month, d.day, m // 60, m % 60).isoformat()
+        if q.get("send_dt") != new_dt:
+            q["send_dt"] = new_dt
+            q["nl_offset"] = k
+            changed.append(q)
+    return changed
 
 
 def _nl_plan_offsets(base: date, emails: list, load: dict = None,
@@ -66386,8 +66438,8 @@ def _jway_render(d: dict, contact_name: str) -> str:
                         _b.append(_txt(t))
                 if (c.get("salary") or "").strip():
                     _pay = re.sub(r"\s+a month$", "", c["salary"].strip())
-                    _b.append(f"Monthly pay: {_esc(_pay)}, all-in "
-                              f"(covers {_esc(_TM_RATE_INCLUDES)})")
+                    _b.append(f"<em>Your monthly fee: {_esc(_pay)}, all-in "
+                              f"(covers {_esc(_TM_RATE_INCLUDES)})</em>")
                 out.append(f"<p style='{_PH}margin:16px 0 4px 0;font-weight:bold;"
                            f"color:#082139;'>{_esc(_title)}</p>"
                            + _list(_b, raw=True))
@@ -67344,7 +67396,7 @@ _TM_NL_FINE_PRINT = (   # Mike's five steps, 2026-11-30
      "the laptop and the internet connection."),
 )
 _TM_NL_FINE_PRINT_CLOSE = ("Our recruitment services are 100% risk-free until "
-                           "you find the candidate you want to hire.")
+                           "you find your newest teammate.")
 _TM_NL_CANDIDATES_HEADING = "Candidates on the market"
 # Two monthly levels in the newsletter (Mike, 2026-11-29): the rate card's
 # upper roles (engineers, CAD/BIM, estimators, developers, accountants,
@@ -76922,6 +76974,32 @@ def _server_scheduler_tick():
             except ZoneInfoNotFoundError:
                 return ZoneInfo(_DEFAULT_USER_TZ)
 
+        # One time per user: re-plan newsletter emails queued under the old
+        # shared cap onto their own daily limit, spread through the day.
+        if not _user_cfg.get(_NL_SPREAD_MARK):
+            try:
+                _today_l = now_utc.astimezone(_resolve_tz(_user_default_tz)).date()
+                with _queue_lock_ctx():
+                    _fresh = json.loads(queue_path.read_text(encoding="utf-8"))
+                    _moved = _nl_respread(_fresh, _today_l, _nl_limit_from_cfg(_user_cfg))
+                    if _moved:
+                        _tmp = queue_path.with_suffix(".tmp")
+                        _tmp.write_text(json.dumps(_fresh, indent=2, default=str), encoding="utf-8")
+                        _tmp.replace(queue_path)
+                queue = _fresh
+                _c2 = json.loads(config_path.read_text(encoding="utf-8")) if config_path.exists() else {}
+                _c2[_NL_SPREAD_MARK] = datetime.now().isoformat()
+                config_path.write_text(json.dumps(_c2, indent=2), encoding="utf-8")
+                _user_cfg[_NL_SPREAD_MARK] = _c2[_NL_SPREAD_MARK]
+                try:
+                    _cache_queue.invalidate()
+                except Exception:
+                    pass
+                print(f"[ServerSend] {user_dir.name}: newsletter re-spread moved "
+                      f"{len(_moved)} email(s)", flush=True)
+            except Exception as _e:
+                print(f"[ServerSend] {user_dir.name}: newsletter re-spread failed: {_e}", flush=True)
+
         # Find due items
         due = []
         for item in queue:
@@ -76950,10 +77028,18 @@ def _server_scheduler_tick():
         # Count how many we already sent today (in user's timezone)
         _user_tz_obj = _resolve_tz(_user_default_tz)
         _user_today = datetime.now(ZoneInfo("UTC")).astimezone(_user_tz_obj).date().isoformat()
+        # Newsletters have their own budget (newsletter_daily_limit) and do
+        # not count against daily_send_limit (Mike, 2026-11-30).
         _sent_today = sum(1 for q in queue
-                         if q.get("status") == "sent"
+                         if q.get("status") == "sent" and not _is_nl_item(q)
                          and (q.get("sent_at") or "")[:10] == _user_today)
         _remaining_budget = max(0, _daily_limit - _sent_today)
+        _nl_sent_today = sum(1 for q in queue
+                             if q.get("status") == "sent" and _is_nl_item(q)
+                             and (q.get("sent_at") or "")[:10] == _user_today)
+        _nl_budget = max(0, _nl_limit_from_cfg(_user_cfg) - _nl_sent_today)
+        _nl_due = [i for i in due if _is_nl_item(i)]
+        due = [i for i in due if not _is_nl_item(i)]
 
         # ── ThriveModal: per-mailbox warmup budgets ───────────────────
         # The registry is the switch. An Arena user has no registry; so does
@@ -76969,9 +77055,9 @@ def _server_scheduler_tick():
         if _tm_boxes:
             _remaining_budget = min(_remaining_budget, sum(_tm_budgets.values()))
 
-        if _remaining_budget == 0:
+        if _remaining_budget == 0 and due:
             print(f"[ServerSend] {user_dir.name}: daily limit reached ({_daily_limit}/day, {_sent_today} sent today)  -  holding {len(due)} email(s)", flush=True)
-            continue
+            due = []
 
         # ── Deliverability pacing: PER-CAMPAIGN, parallel across campaigns ──
         # Each campaign trickles <=1 email per `send_gap_seconds`; different
@@ -76987,6 +77073,18 @@ def _server_scheduler_tick():
         due = _select_due_per_campaign(
             due, time.time(), _gap, _camp_gate, _remaining_budget,
         )
+        # Newsletters: one shared lane, a few per tick, earliest first. Each
+        # reader already has a spread-out time of day, so this just keeps
+        # a backlog from bursting.
+        _nl_pick = []
+        if _nl_due and _nl_budget > 0 and time.time() >= _camp_gate.get(_NL_LANE, 0):
+            _nl_due.sort(key=lambda i: str(i.get("send_dt") or ""))
+            _nl_pick = _nl_due[:min(_NL_PER_TICK, _nl_budget)]
+            _camp_gate[_NL_LANE] = time.time() + _SERVER_SEND_INTERVAL - 5
+        elif _nl_due and _nl_budget <= 0:
+            print(f"[ServerSend] {user_dir.name}: newsletter limit reached "
+                  f"({_nl_sent_today} sent today)  -  holding {len(_nl_due)}", flush=True)
+        due = list(due) + _nl_pick
         if not due:
             continue
         if len(due) < _due_before:
@@ -77005,7 +77103,7 @@ def _server_scheduler_tick():
             # either. With a registry it is the mailbox with the most warmup
             # headroom left, and the stamp is what tomorrow's budgets read.
             _item_mailbox = (_tm_pick_mailbox(_tm_budgets, _tm_order)
-                             if _tm_boxes else "")
+                             if _tm_boxes and not _is_nl_item(item) else "")
             if _tm_boxes and not _item_mailbox:
                 print(f"[ServerSend] {user_dir.name}: every mailbox is at its "
                       f"warmup cap  -  holding the rest", flush=True)
