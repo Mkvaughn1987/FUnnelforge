@@ -44,6 +44,9 @@ def test_bulk_enroll_skips_and_queues_one_issue_throttled(monkeypatch):
     monkeypatch.setattr(fa, "_nl_day_load", lambda: {})
     monkeypatch.setattr(fa, "_nl_daily_cap", lambda: 2)
     monkeypatch.setattr(fa, "_invalidate_queue_cache", lambda: None)
+    monkeypatch.setattr(fa, "_load_queue", lambda: [
+        {"campaign": nl["name"], "to": "old@x.com", "status": "pending",
+         "send_dt": "2026-12-02T09:00:00"}])
 
     def _q(camp, start_step=0, only_step=None, day_offsets=None, extra=None):
         queued.append((start_step, only_step, dict(day_offsets), extra,
@@ -80,8 +83,9 @@ def test_queue_only_step_and_offsets(monkeypatch, tmp_path):
     items = json.loads(qp.read_text(encoding="utf-8"))
     assert n == 2 and {i["_step_idx"] for i in items} == {1}
     by = {i["to"]: i for i in items}
-    assert by["a@x.com"]["send_dt"].startswith("2027-01-01")
-    assert by["b@x.com"]["send_dt"].startswith("2027-01-06")     # +3 business days
+    # Jan 1 is a holiday: the issue starts Mon Jan 4, offsets count from there.
+    assert by["a@x.com"]["send_dt"].startswith("2027-01-04")
+    assert by["b@x.com"]["send_dt"].startswith("2027-01-07")     # +3 business days
     assert by["b@x.com"]["nl_offset"] == 3 and by["a@x.com"]["nl_rolling"] is True
 
 
@@ -110,3 +114,63 @@ def test_list_names_with_ampersand_resolve(monkeypatch, tmp_path):
     assert fa._tm_zi_list_path("TM - Staffing & Recruiting").name == \
         "TM - Staffing & Recruiting.csv"
     assert fa._tm_zi_list_path("../../etc/passwd").parent == tmp_path
+
+
+
+def test_enroll_requeues_lost_and_replans_holiday(monkeypatch):
+    nl = _nl()
+    nl["contacts"] = [{"email": "lost@x.com"}, {"email": "xmas@x.com"},
+                      {"email": "ok@x.com"}]
+    cancelled, queued = [], []
+    monkeypatch.setattr(fa, "is_on_dnc", lambda e: False)
+    monkeypatch.setattr(fa, "_emails_mid_campaign", lambda: set())
+    monkeypatch.setattr(fa, "save_campaign", lambda c: (_ for _ in ()).throw(AssertionError))
+    monkeypatch.setattr(fa, "_user_today", lambda cfg=None: date(2026, 11, 30))
+    monkeypatch.setattr(fa, "_nl_day_load", lambda: {})
+    monkeypatch.setattr(fa, "_invalidate_queue_cache", lambda: None)
+    monkeypatch.setattr(fa, "_load_queue", lambda: [
+        {"id": "x1", "campaign": nl["name"], "to": "xmas@x.com", "status": "pending",
+         "nl_rolling": True, "send_dt": "2026-12-25T09:10:00"},
+        {"id": "x2", "campaign": nl["name"], "to": "ok@x.com", "status": "sent",
+         "send_dt": "2026-12-01T09:10:00"},
+        {"id": "x3", "campaign": nl["name"], "to": "lost@x.com", "status": "cancelled",
+         "send_dt": "2026-12-01T09:10:00"}])
+
+    class _F:
+        @staticmethod
+        def cancel_queue_items(ids, path):
+            cancelled.extend(ids)
+            return len(ids)
+    monkeypatch.setattr(fa, "_FUNNELFORGE_OK", True)
+    monkeypatch.setattr(fa, "_ffc", _F)
+    monkeypatch.setattr(fa, "_user_queue_path", lambda: None)
+    monkeypatch.setattr(fa, "queue_campaign_emails",
+                        lambda camp, **k: queued.append(sorted(c["email"] for c in camp["contacts"]))
+                        or len(camp["contacts"]))
+    t = fa.enroll_contacts_in_newsletter(nl["contacts"], nl)
+    assert cancelled == ["x1"] and t["replanned_off_holiday"] == 1
+    assert queued == [["lost@x.com", "xmas@x.com"]] and t["requeued"] == 2
+    assert t["skipped_duplicate"] == 1 and "enrolled" not in t
+
+
+def test_holidays():
+    for d in (date(2026, 12, 24), date(2026, 12, 25), date(2026, 12, 31),
+              date(2027, 1, 1), date(2027, 7, 4),
+              date(2026, 11, 26), date(2027, 5, 31), date(2027, 9, 6)):
+        assert fa._nl_is_holiday(d), d
+    assert not fa._nl_is_holiday(date(2026, 12, 23))
+    assert fa._nl_next_open_day(date(2026, 12, 24)) == date(2026, 12, 28)
+    off = fa._nl_plan_offsets(date(2026, 12, 23), ["a", "b", "c"], load={}, cap=1)
+    assert off == {"a": 0, "b": 3, "c": 4}       # Dec 23, then Dec 28, Dec 29
+
+
+def test_write_back_keeps_items_added_meanwhile(tmp_path, monkeypatch):
+    qp = tmp_path / "q.json"
+    snapshot = [{"id": "a", "status": "pending"}, {"id": "b", "status": "pending"}]
+    # Someone queues "c" while the send loop works on its snapshot.
+    qp.write_text(json.dumps(snapshot + [{"id": "c", "status": "pending"}]), encoding="utf-8")
+    snapshot[0]["status"] = "sent"
+    monkeypatch.setattr(fa, "_FUNNELFORGE_OK", False)
+    fa._queue_write_back(qp, [snapshot[0]], snapshot)
+    got = {i["id"]: i["status"] for i in json.loads(qp.read_text(encoding="utf-8"))}
+    assert got == {"a": "sent", "b": "pending", "c": "pending"}

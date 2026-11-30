@@ -18352,10 +18352,15 @@ def queue_campaign_emails(camp: dict, start_step: int = 0, only_step: int = None
             email_addr = contact.get("email", "")
             if not email_addr or not EMAIL_RE.match(email_addr):
                 continue
-            send_date = _base_date
+            # A rolling newsletter issue dated on a holiday (Jan 1) starts on
+            # the next open day; each reader's offset counts from there.
+            _rolling = bool((extra or {}).get("nl_rolling"))
+            send_date = _nl_next_open_day(_base_date) if _rolling else _base_date
             _off = int((day_offsets or {}).get(email_addr.lower().strip(), 0) or 0)
             if _off > 0:
-                send_date = _add_business_days(_base_date, _off)
+                send_date = _add_business_days(send_date, _off)
+            if _rolling:
+                send_date = _nl_next_open_day(send_date)
             first = contact.get("first_name", "")
             last = contact.get("last_name", "")
             company = contact.get("company", "")
@@ -37090,6 +37095,68 @@ def enroll_contact_in_evergreen(contact: dict, evergreen_camp: dict,
 _NL_CAP_SHARE = 0.9   # plan newsletter sends into 90% of the daily cap
 
 
+def _nl_is_holiday(d: date) -> bool:
+    """U.S. days a newsletter never goes out: Christmas Eve and Day, New
+    Year's Eve and Day, July 4, Memorial Day, Labor Day, Thanksgiving."""
+    if (d.month, d.day) in ((12, 24), (12, 25), (12, 31), (1, 1), (7, 4)):
+        return True
+    if d.weekday() == 0 and d.month == 5 and d.day > 24:        # last Mon of May
+        return True
+    if d.weekday() == 0 and d.month == 9 and d.day <= 7:        # 1st Mon of Sep
+        return True
+    if d.weekday() == 3 and d.month == 11 and 22 <= d.day <= 28:  # 4th Thu Nov
+        return True
+    return False
+
+
+def _nl_next_open_day(d: date) -> date:
+    """`d`, or the next business day that is not a holiday."""
+    while d.weekday() >= 5 or _nl_is_holiday(d):
+        d += timedelta(days=1)
+    return d
+
+
+def _queue_lock_ctx():
+    """The send queue's own lock (funnelforge_core), or a no-op."""
+    import contextlib
+    lk = getattr(_ffc, "_queue_lock", None) if (_FUNNELFORGE_OK and _ffc is not None) else None
+    return lk if lk is not None else contextlib.nullcontext()
+
+
+def _queue_write_back(queue_path, touched: list, fallback: list) -> None:
+    """Save queue items this code changed WITHOUT throwing away items other
+    code added meanwhile. The send loop and the newsletter auto-refresh each
+    read the whole queue, worked for minutes, and wrote their old copy back,
+    deleting everything queued in between (2026-11-30: 4,800 newsletter
+    sends enrolled during an auto-refresh vanished). Now the queue is read
+    again under its lock and only the touched items (by id) are replaced.
+    If any touched item has no id, the old whole-copy write is kept."""
+    if any(not t.get("id") for t in touched):
+        tmp = queue_path.with_suffix(".tmp")
+        tmp.write_text(json.dumps(fallback, indent=2, default=str), encoding="utf-8")
+        tmp.replace(queue_path)
+        return
+    by_id = {t["id"]: t for t in touched}
+    with _queue_lock_ctx():
+        try:
+            fresh = json.loads(queue_path.read_text(encoding="utf-8"))
+        except Exception:
+            fresh = None
+        if not isinstance(fresh, list):
+            fresh = list(fallback)
+        for i, q in enumerate(fresh):
+            k = q.get("id") if isinstance(q, dict) else None
+            if k in by_id:
+                fresh[i] = by_id[k]
+        tmp = queue_path.with_suffix(".tmp")
+        tmp.write_text(json.dumps(fresh, indent=2, default=str), encoding="utf-8")
+        tmp.replace(queue_path)
+    try:
+        _cache_queue.invalidate()
+    except Exception:
+        pass
+
+
 def _nl_daily_cap() -> int:
     try:
         cap = int(load_config().get("daily_send_limit") or 500)
@@ -37131,7 +37198,7 @@ def _nl_plan_offsets(base: date, emails: list, load: dict = None,
     out, k = {}, 0
     day = base
     for em in emails:
-        while load.get(day, 0) >= cap and k < 400:
+        while (load.get(day, 0) >= cap or _nl_is_holiday(day)) and k < 400:
             k += 1
             day = _add_business_days(base, k)
         out[em] = k
@@ -37186,36 +37253,72 @@ def enroll_contacts_in_newsletter(contacts: list, nl: dict, start_step: int = No
     have = {str(c.get("email") or c.get("Email") or "").strip().lower()
             for c in nl.get("contacts") or []}
     busy = _emails_mid_campaign() if skip_mid_campaign else set()
-    new = []
+    # What this newsletter already has queued or sent, per reader. A reader
+    # on the list with nothing live is queued again (an item lost to a stale
+    # queue write); one parked on a holiday is cancelled and re-planned.
+    _name = nl.get("name")
+    live, parked = set(), []
+    for q in _load_queue():
+        if q.get("campaign") != _name:
+            continue
+        em_q = str(q.get("to") or "").strip().lower()
+        st_q = q.get("status")
+        if st_q == "pending" and q.get("nl_rolling"):
+            try:
+                _qd = datetime.fromisoformat(q.get("send_dt") or "").date()
+            except Exception:
+                _qd = None
+            if _qd and _nl_is_holiday(_qd):
+                parked.append(q.get("id"))
+                continue
+        if st_q in ("pending", "sent"):
+            live.add(em_q)
+    new, again, seen = [], [], set()
     for c in contacts or []:
         em = str(c.get("email") or c.get("Email") or "").strip().lower()
         if not em:
             _t("skipped_no_email")
+        elif em in seen:
+            _t("skipped_duplicate")
         elif is_on_dnc(em):
             _t("skipped_dnc")
-        elif em in have:
+        elif em in have and em in live:
             _t("skipped_duplicate")
         elif em in busy:
             _t("skipped_in_campaign")
+        elif em in have:
+            seen.add(em)
+            again.append(dict(c, email=em))
         else:
-            have.add(em)
+            seen.add(em)
             new.append(dict(c, email=em))
-    if not new:
+    if parked and _FUNNELFORGE_OK and _ffc is not None:
+        try:
+            _ffc.cancel_queue_items([i for i in parked if i], _user_queue_path())
+            _invalidate_queue_cache()
+            _t("replanned_off_holiday", len(parked))
+        except Exception:
+            pass
+    if not new and not again:
         return tally
     steps = nl.get("emails") or []
     step = (_evergreen_start_step_for_enrollee(nl) if start_step is None
             else int(start_step))
-    nl.setdefault("contacts", []).extend(new)
-    nl["contact_count"] = len([c for c in nl["contacts"] if not c.get("removed")])
-    save_campaign(nl)
-    _cache_campaigns.invalidate()
-    _t("enrolled", len(new))
+    if new:
+        nl.setdefault("contacts", []).extend(new)
+        nl["contact_count"] = len([c for c in nl["contacts"] if not c.get("removed")])
+        save_campaign(nl)
+        _cache_campaigns.invalidate()
+        _t("enrolled", len(new))
+    if again:
+        _t("requeued", len(again))
     if not 0 <= step < len(steps):
         return tally
+    who = new + again
     base = _nl_step_date(nl, step)
-    offsets = _nl_plan_offsets(base, [c["email"] for c in new])
+    offsets = _nl_plan_offsets(base, [c["email"] for c in who])
     temp = {k: v for k, v in nl.items() if k != "contacts"}
-    temp["contacts"] = new
+    temp["contacts"] = who
     n = queue_campaign_emails(temp, start_step=step, only_step=step,
                               day_offsets=offsets, extra={"nl_rolling": True})
     _invalidate_queue_cache()
@@ -68672,25 +68775,35 @@ def _auto_refresh_newsletter_tick():
                 print(f"[NewsletterAutoRefresh] Campaign save failed: {e}", flush=True)
                 continue
 
-            # Update every pending queue item for this campaign+step with fresh content
-            for q in queue:
-                if q.get("campaign") != camp_name or q.get("status") != "pending":
-                    continue
-                _matches = False
-                if _qsname and (q.get("step_name") or "").strip() == _qsname:
-                    _matches = True
-                elif _qsubj and (q.get("subject") or "").strip() == _qsubj:
-                    _matches = True
-                if _matches:
-                    q["subject"] = subj
-                    q["body"] = body
-                    q["_auto_refreshed_at"] = now_utc.isoformat()
-
-            # Persist queue
+            # Update every pending queue item for this campaign+step with
+            # fresh content, on the queue as it is NOW (generation took
+            # minutes; a write of the copy read before it deleted whatever
+            # was queued meanwhile, 2026-11-30). A newsletter item keeps an
+            # empty body: the sender reads it from the campaign step.
             try:
-                tmp = queue_path.with_suffix(".tmp")
-                tmp.write_text(json.dumps(queue, indent=2, default=str), encoding="utf-8")
-                tmp.replace(queue_path)
+                with _queue_lock_ctx():
+                    try:
+                        queue = json.loads(queue_path.read_text(encoding="utf-8"))
+                    except Exception:
+                        queue = None
+                    if not isinstance(queue, list):
+                        raise ValueError("queue unreadable")
+                    for q in queue:
+                        if q.get("campaign") != camp_name or q.get("status") != "pending":
+                            continue
+                        _matches = False
+                        if _qsname and (q.get("step_name") or "").strip() == _qsname:
+                            _matches = True
+                        elif _qsubj and (q.get("subject") or "").strip() == _qsubj:
+                            _matches = True
+                        if _matches:
+                            q["subject"] = subj
+                            if (q.get("body") or "").strip():
+                                q["body"] = body
+                            q["_auto_refreshed_at"] = now_utc.isoformat()
+                    tmp = queue_path.with_suffix(".tmp")
+                    tmp.write_text(json.dumps(queue, indent=2, default=str), encoding="utf-8")
+                    tmp.replace(queue_path)
             except Exception as e:
                 print(f"[NewsletterAutoRefresh] Queue save failed: {e}", flush=True)
                 continue
@@ -76854,6 +76967,7 @@ def _server_scheduler_tick():
 
         # Send each due item
         changed = False
+        _touched = list(due)
         for item in due:
             # Which mailbox this one goes out of. With no registry this is
             # `config_path` — the same object that was passed here before —
@@ -76932,6 +77046,7 @@ def _server_scheduler_tick():
                             other["status"] = "cancelled"
                             other["cancelled_at"] = datetime.now().isoformat()
                             other["cancel_reason"] = "bounce_protection"
+                            _touched.append(other)
                             _cancelled += 1
                     if _cancelled:
                         print(f"[ServerSend] Bounce protect: cancelled {_cancelled} pending email(s) for {_bounce_to} in '{_bounce_camp}'", flush=True)
@@ -76951,12 +77066,11 @@ def _server_scheduler_tick():
             changed = True
             time.sleep(_SERVER_INTER_EMAIL_PAUSE)
 
-        # Save updated queue
+        # Save updated queue: only the items this tick touched, onto the
+        # queue as it is now (items queued during the tick survive).
         if changed:
             try:
-                tmp = queue_path.with_suffix(".tmp")
-                tmp.write_text(json.dumps(queue, indent=2, default=str), encoding="utf-8")
-                tmp.replace(queue_path)
+                _queue_write_back(queue_path, _touched, queue)
             except Exception as e:
                 print(f"[ServerSend] Queue save error for {user_dir.name}: {e}", flush=True)
 
