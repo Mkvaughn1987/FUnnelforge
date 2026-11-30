@@ -6591,6 +6591,38 @@ def _get_or_create_jway_handoff_newsletter():
     return camp
 
 
+def _maybe_vertical_newsletter_graduate(item, camp):
+    """A ThriveModal campaign's contact who just got its last email moves
+    into that vertical's monthly newsletter (tm_vertical_newsletters).
+    Runs inside the owner's user context; never raises."""
+    try:
+        import tm_vertical_newsletters as tvn
+        key = tvn.vertical_for(camp)
+        if not key:
+            return
+        responded = {str(x.get("email", "")).strip().lower()
+                     for x in load_responded()}
+        dnc = {str(d.get("email", "")).strip().lower()
+               for d in load_dnc() if isinstance(d, dict)}
+        if not tvn.is_graduate(item, camp, responded, dnc):
+            return
+        nl, needs_tag = tvn.find_newsletter(key, load_campaigns())
+        if nl is None:
+            return
+        if needs_tag:
+            nl["tm_vertical"] = key
+        result = enroll_contact_in_evergreen(
+            tvn.contact_for(item, camp), nl,
+            start_step=tvn.first_step_after_gap(nl, _user_today()))
+        if needs_tag and result != "enrolled":
+            save_campaign(nl)
+            _cache_campaigns.invalidate()
+        print(f"[VerticalNL] {item.get('to')} -> {nl.get('name')}: {result}",
+              flush=True)
+    except Exception as ex:
+        print(f"[VerticalNL] failed: {ex}", flush=True)
+
+
 def _maybe_handoff_4x4_graduate(item, user_dir):
     """Called right after a queue email is marked sent. If the item was the
     FINAL email step of a 4x4 campaign and the recipient is a clean
@@ -6609,7 +6641,10 @@ def _maybe_handoff_4x4_graduate(item, user_dir):
             _switch_to_user_paths(owner)
         camp = next((c for c in load_campaigns()
                      if c.get("name") == item.get("campaign")), None)
-        if not camp or not _camp_is_4x4(camp):
+        if camp and not _camp_is_4x4(camp):
+            _maybe_vertical_newsletter_graduate(item, camp)
+            return
+        if not camp:
             return
         emails = camp.get("emails") or []
         if not emails:
@@ -36920,9 +36955,12 @@ def _offer_newsletter_enroll(to_email: str, name: str, rf):
     _dlg.open()
 
 
-def enroll_contact_in_evergreen(contact: dict, evergreen_camp: dict) -> str:
+def enroll_contact_in_evergreen(contact: dict, evergreen_camp: dict,
+                                start_step: int = None) -> str:
     """Enroll a single contact into an evergreen campaign.
-    Only queues upcoming emails  -  past steps are skipped.
+    Only queues upcoming emails  -  past steps are skipped. `start_step`
+    overrides which issue they start on (the vertical hand-off waits a
+    week past the contact's last outbound email).
     Returns: 'enrolled', 'skipped_duplicate', 'skipped_removed', 'skipped_completed',
              'skipped_dnc', 'skipped_no_email', or 'campaign_completed'."""
     email = contact.get("email", "").lower().strip()
@@ -36949,7 +36987,8 @@ def enroll_contact_in_evergreen(contact: dict, evergreen_camp: dict) -> str:
 
     # Queue only upcoming emails  -  skip steps that already sent, but a
     # written issue from the last two weeks still goes out (see helper).
-    next_step = _evergreen_start_step_for_enrollee(evergreen_camp)
+    next_step = (_evergreen_start_step_for_enrollee(evergreen_camp)
+                 if start_step is None else int(start_step))
     temp = copy.deepcopy(evergreen_camp)
     temp["contacts"] = [contact]
     queue_campaign_emails(temp, start_step=next_step)
