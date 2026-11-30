@@ -42,3 +42,29 @@ def test_unique_list_name():
     assert fa._unique_list_name("X - with mobile", []) == "X - with mobile"
     assert fa._unique_list_name("X - with mobile", ["X_-_with_mobile"]) == "X - with mobile (2)"
     assert fa._unique_list_name("A", ["a", "A (2)"]) == "A (3)"
+
+
+def test_tab_industry_folds_to_headlines():
+    t = fa._tab_industry
+    assert t("General Contracting") == "Construction"
+    assert t("Mechanical Contracting") == "Construction"
+    assert t("Civil & Engineering") == "Engineering"
+    assert t("Architecture & Design") == "Engineering"
+    assert t("Construction & Engineering") == "Construction"
+    assert t("HR & Staffing") == "Staffing & Recruiting"
+    assert t("Freight & Logistics Services") == "Logistics & Freight"
+    assert t("Government & Education") == "Government & Education"
+    assert t("  ") == ""
+
+
+def test_list_industry_folds_rows_and_reads_name(tmp_path):
+    p = tmp_path / "TM - Construction.csv"
+    p.write_text("Email,Industry\na@x.com,General Contracting\nb@x.com,Mechanical Contracting\n"
+                 "c@x.com,Manufacturing\n", encoding="utf-8")
+    assert fa._list_industry(p) == "Construction"
+    q = tmp_path / "Engineering Growth 2026-11-27.csv"
+    q.write_text("Email,FirstName\na@x.com,A\n", encoding="utf-8")
+    assert fa._list_industry(q) == "Engineering"
+    r = tmp_path / "Construction_Growth.csv"
+    r.write_text("Email\na@x.com\n", encoding="utf-8")
+    assert fa._list_industry(r) == "Construction"

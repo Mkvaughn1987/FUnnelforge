@@ -35345,11 +35345,30 @@ def _ct_filter_match(c, key):
 
 
 _LIST_INDUSTRY_CACHE: dict = {}
+_TAB_ENGINEERING_RE = re.compile(r"engineer|architect|surveying|geotech", re.I)
+
+
+def _tab_industry(text) -> str:
+    """The Contacts tab some industry wording belongs on: folded into the
+    Companies page headlines ("General Contracting" is Construction, "HR &
+    Staffing" is Staffing & Recruiting), with engineering and architecture
+    firms on their own Engineering tab unless the wording says contractor.
+    Wording no headline knows keeps its own name; blank stays blank."""
+    import sales_pages as _sp
+    t = " ".join(str(text or "").split())
+    if not t:
+        return ""
+    label = _sp.industry_label(t)
+    if label != "Construction" and _TAB_ENGINEERING_RE.search(t):
+        return "Engineering"
+    return label or t
 
 
 def _list_industry(path) -> str:
-    """The industry most of a saved list's contacts are in ("" if none).
-    Read from the Industry column; cached per file until it changes."""
+    """The tab most of a saved list's contacts are on ("" if none): each
+    row's Industry column folded by _tab_industry, or, for a list with no
+    Industry filled in, what its name says ("Engineering Growth 2026-11-27"
+    is Engineering). Cached per file until it changes."""
     p = Path(path)
     try:
         st = p.stat()
@@ -35366,12 +35385,17 @@ def _list_industry(path) -> str:
                         if str(h).strip().lower() == "industry"), None)
             if col:
                 for r in rd:
-                    v = (r.get(col) or "").strip()
+                    v = _tab_industry(r.get(col))
                     if v:
                         counts[v] = counts.get(v, 0) + 1
     except Exception:
         counts = {}
-    ind = max(counts, key=counts.get) if counts else ""
+    if counts:
+        ind = max(counts, key=counts.get)
+    else:
+        import sales_pages as _sp
+        named = _tab_industry(p.stem.replace("_", " "))
+        ind = named if (named == "Engineering" or _sp.industry_label(named)) else ""
     _LIST_INDUSTRY_CACHE[key] = ind
     return ind
 
