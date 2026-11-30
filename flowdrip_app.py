@@ -8707,7 +8707,7 @@ async def api_tm_tasks(request: Request):
             return JSONResponse({"error": "date must be YYYY-MM-DD"}, status_code=400)
     tasks = build_drip_tasks(target)
     keep = ("id", "channel", "name", "role", "company", "email", "linkedin",
-            "phones", "script", "note", "touch", "overdue")
+            "phones", "script", "note", "touch", "overdue", "li_nooks")
     out = []
     for t in tasks:
         row = {k: t.get(k) for k in keep}
@@ -13739,6 +13739,7 @@ def build_drip_tasks(target_date=None):
                     linkedin=c.get("linkedin", ""),
                     camp_path=camp_path,
                     is_evergreen=_is_eg,
+                    li_nooks=(_li_nooks_mode(camp) if ch == ST.LINKEDIN else ""),
                 ))
                 break
     return tasks
@@ -26154,6 +26155,81 @@ def _render_call_briefing_card(camp: dict, s: AppState, rf):
                         )
 
 
+# LinkedIn connects sent through Nooks (Mike, 2026-11-30). Per campaign:
+# "" = the user sends them by hand from My Day (as before); "note" /
+# "no_note" = a scheduled Claude job reads the due LinkedIn tasks
+# (GET /api/v1/tm/tasks, field li_nooks), enrolls each person in the
+# matching Nooks connect sequence, then marks the task done. Nooks only
+# lets its sequence editor set the invite note, so "note" sends the note
+# saved on the Nooks sequence, not this campaign's message.
+LI_NOOKS_MODES = {
+    "": "Off: I send them myself",
+    "note": "Send through Nooks, with a note",
+    "no_note": "Send through Nooks, no note",
+}
+
+
+def _li_nooks_mode(camp: dict) -> str:
+    v = (camp or {}).get("li_nooks") or ""
+    return v if v in LI_NOOKS_MODES else ""
+
+
+def _set_campaign_li_nooks(camp: dict, mode: str) -> bool:
+    """Save the campaign's Nooks LinkedIn mode, re-reading the campaign from
+    disk first so a cached copy never overwrites newer contacts or steps."""
+    if mode not in LI_NOOKS_MODES:
+        return False
+    path = (camp or {}).get("_path") or ""
+    try:
+        fresh = json.loads(Path(path).read_text(encoding="utf-8")) if path else None
+    except Exception:
+        fresh = None
+    if not isinstance(fresh, dict):
+        return False
+    # Write back to the same file (save_campaign renames by campaign name,
+    # which would fork a campaign stored under a suffixed file name).
+    fresh["li_nooks"] = mode
+    fp = Path(path)
+    tmp = fp.with_suffix(".linooks.tmp")
+    tmp.write_text(json.dumps(fresh, indent=2), encoding="utf-8")
+    tmp.replace(fp)
+    _cache_campaigns.invalidate()
+    camp["li_nooks"] = mode
+    return True
+
+
+def _render_li_nooks_choice(camp: dict, s: AppState, rf):
+    """'Send through Nooks' picker on the LinkedIn card of My Day."""
+    cur = _li_nooks_mode(camp)
+
+    def _on_change(e=None):
+        v = e.value if e is not None else ""
+        if v == _li_nooks_mode(camp):
+            return
+        if _set_campaign_li_nooks(camp, v):
+            ui.notify("Saved. " + ("Nooks will send these LinkedIn connects."
+                                   if v else "You'll send these LinkedIn connects yourself."))
+        else:
+            ui.notify("Couldn't save that. Try again.", type="warning")
+        rf()
+
+    with ui.element("div").style(
+            "display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px;"):
+        ui.label("Who sends these").style(
+            f"font-size:12px;color:{C['muted']};")
+        ui.select(options=dict(LI_NOOKS_MODES), value=cur,
+                  on_change=_on_change).props("dense outlined options-dense").classes(
+            "fd-input").style("min-width:260px;")
+    if cur:
+        _how = ("with the note saved on the Nooks “inboxslide - Connect with note” "
+                "sequence" if cur == "note" else "with no note")
+        ui.label(f"Nooks sends each connect request {_how}. Claude hands them to "
+                 f"Nooks a few times a day, and they leave My Day once they're "
+                 f"in Nooks. People without a LinkedIn profile stay here for you.").style(
+            f"font-size:11px;color:{C['muted']};line-height:1.5;max-width:620px;"
+            f"margin-bottom:8px;")
+
+
 def _render_li_message_card(camp: dict, s: AppState, rf):
     """Render the LinkedIn connection message card above the LI stack.
 
@@ -26213,6 +26289,7 @@ def _render_li_message_card(camp: dict, s: AppState, rf):
             f"font-size:10px;font-weight:700;color:{C['indigo']};"
             f"text-transform:uppercase;letter-spacing:.06em;margin-bottom:8px;"
             f"font-family:'Nunito',sans-serif;")
+        _render_li_nooks_choice(camp, s, rf)
         if not has_key:
             ui.label("AI key not configured — message unavailable.").style(
                 f"font-size:12px;color:{C['muted']};")
