@@ -37257,12 +37257,18 @@ def enroll_contacts_in_newsletter(contacts: list, nl: dict, start_step: int = No
     # on the list with nothing live is queued again (an item lost to a stale
     # queue write); one parked on a holiday is cancelled and re-planned.
     _name = nl.get("name")
-    live, parked = set(), []
+    live, parked, inlined = set(), [], []
     for q in _load_queue():
         if q.get("campaign") != _name:
             continue
         em_q = str(q.get("to") or "").strip().lower()
         st_q = q.get("status")
+        if st_q == "pending" and (q.get("body") or "").strip():
+            # An issue's HTML copied into the item (the old auto-refresh did
+            # that to every reader: 12 KB x 4,000 = 47 MB of queue). The
+            # sender reads it from the campaign step instead.
+            q["body"] = ""
+            inlined.append(q)
         if st_q == "pending" and q.get("nl_rolling"):
             try:
                 _qd = datetime.fromisoformat(q.get("send_dt") or "").date()
@@ -37291,6 +37297,13 @@ def enroll_contacts_in_newsletter(contacts: list, nl: dict, start_step: int = No
         else:
             seen.add(em)
             new.append(dict(c, email=em))
+    if inlined and nl.get("market_analysis"):
+        try:
+            _queue_write_back(_user_queue_path(), inlined, _load_queue())
+            _invalidate_queue_cache()
+            _t("body_uninlined", len(inlined))
+        except Exception as ex:
+            print(f"[NLEnroll] un-inline failed: {ex}", flush=True)
     if parked:
         # Re-plan in place (same id, new date): the queue's fallback writer
         # skips a new item whose id is already there, even a cancelled one.
@@ -68814,8 +68827,9 @@ def _auto_refresh_newsletter_tick():
                             _matches = True
                         if _matches:
                             q["subject"] = subj
-                            if (q.get("body") or "").strip():
-                                q["body"] = body
+                            # Newsletter items carry no body; the sender
+                            # reads the issue from the campaign step.
+                            q["body"] = ""
                             q["_auto_refreshed_at"] = now_utc.isoformat()
                     tmp = queue_path.with_suffix(".tmp")
                     tmp.write_text(json.dumps(queue, indent=2, default=str), encoding="utf-8")
