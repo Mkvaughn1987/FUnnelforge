@@ -118,3 +118,15 @@ def test_generator_strips_cite_tags(monkeypatch):
     assert "cite" not in html and "1.9 million in 2025" in html
     assert "Monthly pay: $1,855, all-in" in html
     assert "MARKET NOTE &middot; NOVEMBER 2026" in html and "AP Clerk" in html
+
+
+def test_subject_title_case():
+    """Mike, 2026-11-30: subjects were all lowercase."""
+    t = fa._tm_nl_title_case
+    assert t("why gcs are quietly moving work to manila") == \
+        "Why GCs Are Quietly Moving Work to Manila"
+    assert t("why 3pls are hiring in cebu, and what it means for u.s. ops") == \
+        "Why 3PLs Are Hiring in Cebu, and What It Means for U.S. Ops"
+    assert t("the philippines offshore market just crossed $42 billion") == \
+        "The Philippines Offshore Market Just Crossed $42 Billion"
+    assert t("what clients are asking for") == "What Clients Are Asking For"

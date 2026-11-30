@@ -66979,6 +66979,45 @@ def _tm_nl_monthly_pay(role: str) -> str:
     return f"${(_TM_NL_PAY_HIGH if high else _TM_NL_PAY_LOW):,} a month"
 
 
+_TM_NL_SMALL_WORDS = {"a", "an", "and", "as", "at", "but", "by", "for", "in",
+                      "nor", "of", "on", "or", "per", "the", "to", "vs",
+                      "via", "with", "from", "into"}
+_TM_NL_ACRONYMS = {"gc": "GC", "gcs": "GCs", "3pl": "3PL", "3pls": "3PLs",
+                   "cpa": "CPA", "cpas": "CPAs", "hr": "HR", "ai": "AI",
+                   "aec": "AEC", "a&e": "A&E", "mep": "MEP", "cad": "CAD",
+                   "bim": "BIM", "rfi": "RFI", "rfis": "RFIs", "ap": "AP",
+                   "ar": "AR", "bpo": "BPO", "gcc": "GCC", "gccs": "GCCs",
+                   "it-bpm": "IT-BPM", "ibpap": "IBPAP", "u.s.": "U.S.",
+                   "us": "U.S.", "usa": "USA", "ceo": "CEO", "cfo": "CFO",
+                   "coo": "COO", "ops": "Ops", "pto": "PTO", "kpi": "KPI",
+                   "kpis": "KPIs", "hoa": "HOA", "hoas": "HOAs"}
+
+
+def _tm_nl_title_case(subject: str) -> str:
+    """A newsletter subject in title case (Mike, 2026-11-30: the model wrote
+    them all lowercase). Small words stay lower except first and last,
+    known acronyms are spelled right, and a word that already has a capital
+    after its first letter (iPhone, McLeod) is left alone."""
+    words = re.split(r"(\s+)", (subject or "").strip())
+    idx = [i for i, w in enumerate(words) if w and not w.isspace()]
+    out = list(words)
+    for n, i in enumerate(idx):
+        w = words[i]
+        m = re.match(r"^([^\w$&]*)(.*?)([^\w.&%]*)$", w)
+        pre, core, post = m.groups() if m else ("", w, "")
+        low = core.lower()
+        if low in _TM_NL_ACRONYMS:
+            core = _TM_NL_ACRONYMS[low]
+        elif any(c.isupper() for c in core[1:]):
+            pass
+        elif 0 < n < len(idx) - 1 and low in _TM_NL_SMALL_WORDS and not pre:
+            core = low
+        else:
+            core = "-".join(p[:1].upper() + p[1:] for p in core.split("-"))
+        out[i] = pre + core + post
+    return "".join(out)
+
+
 def _tm_nl_industry(sector: str, niche: str = "", name: str = "") -> str:
     """The industry a ThriveModal issue is for, as its heading names it:
     the vertical's own label when the newsletter is one of them, else the
@@ -67188,6 +67227,7 @@ def _generate_jway_newsletter(client, camp: dict, nl_name: str, company: str,
         d["company"] = company
         subject = ((d.get("subject") or "").strip()
                    or f"The Philippines offshore market - {month_year}")
+        subject = _tm_nl_title_case(subject)
         return (_strip_dashes(_no_nonfarm(subject)), _jway_render(d, contact_name))
     try:
         msg = _claude_create_with_retry(
