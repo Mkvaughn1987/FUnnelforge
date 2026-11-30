@@ -192,9 +192,9 @@ def test_newsletter_limit_defaults_to_500_and_ignores_campaign_cap():
 
 def test_send_minute_is_inside_the_day_window_and_stable():
     mins = [fa._nl_send_minute(f"p{i}@x.com") for i in range(500)]
-    assert all(7 * 60 <= m < 18 * 60 for m in mins)
+    assert all(0 <= m < 24 * 60 for m in mins)
     assert fa._nl_send_minute("A@x.com ") == fa._nl_send_minute("a@x.com")
-    assert len({m // 60 for m in mins}) == 11          # every hour 7am-5pm used
+    assert len({m // 60 for m in mins}) == 24          # around the clock
 
 
 def test_respread_packs_500_a_day_spread_through_the_day():
@@ -208,7 +208,6 @@ def test_respread_packs_500_a_day_spread_through_the_day():
     for it in q[:-1]:
         d = it["send_dt"][:10]
         per_day[d] = per_day.get(d, 0) + 1
-        assert "07:00" <= it["send_dt"][11:16] < "18:00"
-    assert per_day == {"2026-12-02": 500, "2026-12-03": 500, "2026-12-04": 200}
+    assert per_day == {"2026-11-30": 500, "2026-12-01": 500, "2026-12-02": 200}
     assert q[-1]["send_dt"] == "2026-12-01T09:00:00"
     assert fa._nl_respread(q, date(2026, 11, 30), 500) == []      # idempotent

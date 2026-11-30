@@ -37101,11 +37101,13 @@ def enroll_contact_in_evergreen(contact: dict, evergreen_camp: dict,
 # Config key "newsletter_daily_limit"; each reader gets a fixed time of day
 # inside the send window, so a day's 500 trickle out from morning to evening.
 _NL_DAILY_LIMIT_DEFAULT = 500
-_NL_WINDOW_START_MIN = 7 * 60      # 7:00 am in the user's time zone
-_NL_WINDOW_END_MIN = 18 * 60       # 6:00 pm (last slot just before)
+# Around the clock (Mike, 2026-11-30: "you can get to sending now - all
+# hours"): slots run midnight to midnight in the user's time zone.
+_NL_WINDOW_START_MIN = 0
+_NL_WINDOW_END_MIN = 24 * 60
 _NL_LANE = "__newsletters__"       # pacing gate key: all newsletters share one lane
 _NL_PER_TICK = 2                   # newsletter sends at most per scheduler tick
-_NL_SPREAD_MARK = "nl_spread_v1"   # config stamp: queue re-planned onto the newsletter budget
+_NL_SPREAD_MARK = "nl_spread_v2"   # config stamp: queue re-planned onto the newsletter budget
 
 
 def _is_nl_item(item: dict) -> bool:
@@ -37221,12 +37223,7 @@ def _nl_respread(queue: list, today: date, cap: int) -> list:
     if not items:
         return []
     items.sort(key=lambda q: (str(q.get("send_dt") or ""), str(q.get("id") or "")))
-    base = _nl_next_open_day(today)
-    try:
-        first = datetime.fromisoformat(str(items[0].get("send_dt"))).date()
-        base = _nl_next_open_day(max(base, first))
-    except Exception:
-        pass
+    base = _nl_next_open_day(today)       # start now, not on the issue date
     offs = _nl_plan_offsets(base, [q.get("id") for q in items], load={}, cap=cap)
     changed = []
     for q in items:
