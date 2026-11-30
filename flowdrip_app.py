@@ -65942,39 +65942,131 @@ def _jway_render(d: dict, contact_name: str) -> str:
             + "</td></tr></table>",
             f"<p style='{P}'>Hi {{FirstName}},</p>",
         ]
+        # Mike, 2026-11-29: "this looks so disorganized and ugly. The
+        # bolding underlining everything". One text size, headings as small
+        # navy capitals over a thin rule (no underline), no **bold** inside
+        # the copy, the spotlight and the profiles as tidy label/value
+        # tables, and rates monthly with what the rate covers.
+        _PH = ("margin:0 0 12px 0;font-family:Arial,Helvetica,sans-serif;"
+               "font-size:14px;line-height:1.6;color:#333;")
+        _HD = ("clear:both;margin:26px 0 10px 0;padding:0 0 6px 0;"
+               "border-bottom:1px solid #E3E8EF;font-family:Arial,Helvetica,"
+               "sans-serif;font-size:11px;font-weight:bold;letter-spacing:1.2px;"
+               "text-transform:uppercase;color:#005EB8;")
+
+        def _txt(x):
+            return _esc(re.sub(r"\*\*(.+?)\*\*", r"\1", str(x or "")))
+
+        def _head(label):
+            return f"<p style='{_HD}'>{_esc(label)}</p>"
+
+        def _list(items):
+            lis = "".join(
+                f"<li style='margin:0 0 8px 0;padding:0;font-family:Arial,"
+                f"Helvetica,sans-serif;font-size:14px;line-height:1.6;"
+                f"color:#333;'>{_txt(x)}</li>" for x in (items or []) if x)
+            return (f"<ul style='margin:0 0 6px 0;padding:0 0 0 20px;'>{lis}</ul>"
+                    if lis else "")
+
+        def _rows(pairs):
+            trs = "".join(
+                "<tr><td valign='top' width='130' style='width:130px;padding:5px "
+                "12px 5px 0;font-family:Arial,Helvetica,sans-serif;font-size:12px;"
+                "line-height:1.5;color:#6B7785;'>" + _esc(k) + "</td>"
+                "<td valign='top' style='padding:5px 0;font-family:Arial,"
+                "Helvetica,sans-serif;font-size:14px;line-height:1.5;color:#333;'>"
+                + v + "</td></tr>" for k, v in pairs if v)
+            return ("<table role='presentation' cellpadding='0' cellspacing='0' "
+                    "border='0' width='100%' style='border-collapse:collapse;'>"
+                    + trs + "</table>") if trs else ""
+
+        def _pairs(lines):
+            out_p = []
+            for ln in lines or []:
+                t = str(ln or "").strip().lstrip("-").strip()
+                if not t:
+                    continue
+                if ":" in t:
+                    k, _, v = t.partition(":")
+                    v = v.strip()
+                    out_p.append((k.strip(), _txt(v[:1].upper() + v[1:])))
+                else:
+                    out_p.append(("", _txt(t)))
+            return out_p
+
+        def _monthly(text):
+            # "$22.86/hr" -> "$3,962 a month" (2,080 hours a year).
+            def _m(mm):
+                v = float(mm.group(1).replace(",", "")) * _TM_HOURS_PER_YEAR / 12
+                return f"${v:,.0f} a month"
+            return re.sub(r"\$\s?([\d,]+(?:\.\d+)?)\s*(?:/\s?hr|per hour|an hour)",
+                          _m, str(text or ""))
+
+        def _rate(text):
+            t = str(text or "").strip()
+            t = re.sub(r"(?i)^estimated rate:\s*", "", t)
+            t = re.sub(r"/month\b", " a month", t)
+            if t and "all-in" not in t:
+                t += ", all-in"
+            return t
+
+        _cov = (f"<br><span style='font-size:12px;color:#6B7785;'>Covers "
+                f"{_esc(_TM_RATE_INCLUDES)}.</span>")
         if d.get("intro"):
-            out.append(f"<p style='{P}'>{_md(d['intro'])}</p>")
-        out.append(f"<p style='{P}'>If I missed anything or you want to dig into "
-                   f"something further, just let me know - happy to discuss.</p>")
+            out.append(f"<p style='{_PH}'>{_txt(d['intro'])}</p>")
+        out.append(f"<p style='{_PH}'>If I missed anything or you want to dig "
+                   f"into something further, just let me know. Happy to "
+                   f"discuss.</p>")
         if d.get("ph_numbers"):
-            out.append(f"<p style='{H}clear:both;'>Philippines by the Numbers:</p>"
-                       f"{_ul(d['ph_numbers'])}")
+            out.append(_head("Philippines by the Numbers") + _list(d["ph_numbers"]))
             if (d.get("ph_source_url") or "").strip().startswith("http"):
-                out.append(f"<p style='{P}'>Source - <a href='{_esc(d['ph_source_url'])}'>"
-                           f"Article here</a></p>")
+                out.append(f"<p style='{_PH}font-size:12px;color:#6B7785;'>"
+                           f"Source: <a href='{_esc(d['ph_source_url'])}' "
+                           f"style='color:#005EB8;'>read the article</a></p>")
         if d.get("movers"):
-            out.append(f"<p style='{H}clear:both;'>Who's Moving Offshore:</p>{_ul(d['movers'])}")
+            out.append(_head("Who's Moving Offshore") + _list(d["movers"]))
         rs = d.get("role_spotlight")
         if isinstance(rs, dict) and rs.get("role"):
-            out.append(f"<p style='{H}clear:both;'>Role Spotlight: {_esc(rs['role'])}</p>")
+            out.append(_head("Role Spotlight"))
+            out.append(f"<p style='{_PH}margin-bottom:4px;font-size:16px;"
+                       f"font-weight:bold;color:#082139;'>{_esc(rs['role'])}</p>")
             if rs.get("what"):
-                out.append(f"<p style='{P}'>{_md(rs['what'])}</p>")
-            _rb = list(rs.get("bullets") or [])
+                out.append(f"<p style='{_PH}'>{_txt(rs['what'])}</p>")
+            _rp = _pairs(rs.get("bullets"))
             if (rs.get("us_wage") or "").strip():
-                _rb.append(f"U.S. median: {rs['us_wage'].strip()}")
+                _rp.append(("U.S. median pay", _txt(re.sub(
+                    r"(a month) median", r"", _monthly(rs["us_wage"].strip())))))
             if (rs.get("ph_rate") or "").strip():
-                _rb.append(f"With {_co}: {rs['ph_rate'].strip()}")
-            for _b in _rb:
-                out.append(_detail_line(_b))
+                _rp.append((f"With {_co}", "<strong style='color:#082139;'>"
+                            + _esc(_rate(rs["ph_rate"])) + "</strong>" + _cov))
+            out.append(_rows(_rp))
         if d.get("why_now"):
-            out.append(f"<p style='{H}clear:both;'>Why Now:</p>{_ul(d['why_now'])}")
+            out.append(_head("Why Now") + _list(d["why_now"]))
         qa = d.get("quick_answer")
         if isinstance(qa, dict) and qa.get("answer"):
-            out.append(f"<p style='{H}clear:both;'>Quick Answer: {_esc(qa.get('question') or '')}</p>"
-                       f"<p style='{P}'>{_md(qa['answer'])}</p>")
+            out.append(_head("Quick Answer"))
+            if qa.get("question"):
+                out.append(f"<p style='{_PH}margin-bottom:4px;font-weight:bold;"
+                           f"color:#082139;'>{_esc(qa['question'])}</p>")
+            out.append(f"<p style='{_PH}'>{_txt(qa['answer'])}</p>")
         if d.get("candidates"):
-            out.append(f"<p style='{H}clear:both;'>{_TM_PROFILES_HEADING}:</p>")
-            _candidates(out)
+            out.append(_head(_TM_PROFILES_HEADING))
+            for c in d.get("candidates") or []:
+                _t = " &middot; ".join(_esc(x) for x in
+                                       (c.get("label"), c.get("role")) if x)
+                _cp = _pairs(c.get("bullets"))
+                if (c.get("salary") or "").strip():
+                    _cp.append(("Estimated rate", "<strong style='color:#082139;'>"
+                                + _esc(_rate(c["salary"])) + "</strong>" + _cov))
+                out.append(
+                    "<table role='presentation' cellpadding='0' cellspacing='0' "
+                    "border='0' width='100%' style='border-collapse:separate;"
+                    "margin:0 0 12px 0;background:#F7F9FC;border:1px solid "
+                    "#E3E8EF;border-radius:8px;'><tr><td style='padding:14px "
+                    "16px;'>"
+                    f"<p style='margin:0 0 6px 0;font-family:Arial,Helvetica,"
+                    f"sans-serif;font-size:15px;font-weight:bold;color:#082139;'>"
+                    f"{_t}</p>" + _rows(_cp) + "</td></tr></table>")
         return _close(out)
 
     _sector = (d.get("sector") or "").strip()

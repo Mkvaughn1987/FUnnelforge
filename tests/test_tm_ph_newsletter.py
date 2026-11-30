@@ -28,7 +28,13 @@ def test_ph_render_has_corner_logo_and_sections(monkeypatch):
     assert ("Inside:</strong> Philippines by the Numbers &middot; Who's Moving Offshore"
             " &middot; Role Spotlight &middot; Why Now &middot; Quick Answer") in html
     assert html.index("align='right'") < html.index("Hi {FirstName},")
-    assert "Role Spotlight: AP Clerk" in html and "With Thrivemodal" in html
+    assert "Role Spotlight</p>" in html and ">AP Clerk</p>" in html
+    assert "With Thrivemodal" in html
+    # Mike, 2026-11-29: no underlined or bolded copy, rates monthly.
+    assert "text-decoration:underline" not in html and "<u>" not in html
+    assert "1.8M" in html and "<strong>1.8M</strong>" not in html
+    assert "$3,987 a month" in html                 # $23/hr U.S. median
+    assert "laptop" in html and "internet" in html
     assert "nonfarm" not in html.lower() and "U.S. payrolls added" in html
 
 
@@ -83,7 +89,7 @@ def test_generator_strips_cite_tags(monkeypatch):
     monkeypatch.setattr(fa, "_SALES_MODE", True)
     monkeypatch.setattr(fa, "_is_thrivemodal", lambda cfg=None: True)
     monkeypatch.setattr(fa, "_thrivemodal_playbook_text", lambda cfg=None: "")
-    monkeypatch.setattr(fa, "_tm_profile_rate", lambda client, t: "$9.75/hr")
+    monkeypatch.setattr(fa, "_tm_profile_rate", lambda client, t: "$2,000/month")
     reply = dict(PH, ph=None, company=None, month_year=None, subject="Big year",
                  ph_numbers=['Workforce hit <cite index="10-1">1.9 million in 2025</cite>.'],
                  candidates=[{"label": "Profile A", "role": "AP Clerk", "bullets": []}])
@@ -93,5 +99,5 @@ def test_generator_strips_cite_tags(monkeypatch):
         None, {}, "Market Note", "Thrivemodal", "Offshore Staffing", "", "",
         "November 2026", "Mike", 0, "", year=2026, month=11, step_idx=1)
     assert "cite" not in html and "1.9 million in 2025" in html
-    assert "Estimated rate:</strong> $9.75/hr" in html
-    assert "MARKET NOTE &middot; NOVEMBER 2026" in html and "With Thrivemodal:</strong> $9.75/hr" in html
+    assert ">Estimated rate</td>" in html and "$2,000 a month, all-in" in html
+    assert "MARKET NOTE &middot; NOVEMBER 2026" in html and ">With Thrivemodal</td>" in html
