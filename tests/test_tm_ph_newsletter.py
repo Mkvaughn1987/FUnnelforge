@@ -37,8 +37,8 @@ def test_ph_render_layout(monkeypatch):
     assert "And for the fine print..." in html and "Quick Answer" not in html
     assert "Is my data safe?" not in html          # fixed how-it-works, not the Q&A
     assert "<ol" in html and len(fa._TM_NL_FINE_PRINT) == 5
-    assert "Intake call." in html and "3 qualified candidates" in html
-    assert "You set your own KPIs." in html and "insurance and PTO" in html
+    assert "Intake call." in html and "three qualified candidates" in html
+    assert "against the KPIs you set" in html and "ThriveModal takes care of payroll, HR, insurance, PTO" in html
     assert "text-decoration:underline" not in html and "<u>" not in html
     assert "<strong>1.8M</strong>" not in html and "1.8M" in html
     # Every list item carries the same font as the paragraphs.

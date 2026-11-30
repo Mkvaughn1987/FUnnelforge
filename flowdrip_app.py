@@ -66947,16 +66947,16 @@ _TM_PH_SECTIONS = (("why_hire", "Why Hire Now"),
 # from the How We Work Together brief (tm_how_it_works).
 _TM_NL_FINE_PRINT_HEADING = "And for the fine print..."
 _TM_NL_FINE_PRINT = (   # Mike's five steps, 2026-11-30
-    ("Intake call.", "We all meet with our recruitment team to go over the "
-     "role."),
-    ("3 qualified candidates.", "Our boots-on-the-ground recruitment team in "
-     "the Philippines finds you 3 qualified candidates."),
-    ("You decide who to meet.", "You get the resume and a video interview "
-     "for all 3, then decide if or who you want to meet."),
-    ("You hire the candidate.", "They are a part of your team. You set your "
-     "own KPIs."),
-    ("We handle the rest.", "We take care of payroll, HR, the laptop, the "
-     "internet, insurance and PTO."),
+    ("Intake call.", "You meet with our recruitment team to define the "
+     "role, the work and the hours."),
+    ("Three qualified candidates.", "Our recruitment team on the ground in "
+     "the Philippines sources three qualified candidates for you."),
+    ("You choose who to meet.", "You receive each candidate's resume and a "
+     "recorded video interview, then decide whether and whom to interview."),
+    ("You make the hire.", "Your new team member works as part of your "
+     "team, against the KPIs you set."),
+    ("We handle the rest.", "{co} takes care of payroll, HR, insurance, PTO, "
+     "the laptop and the internet connection."),
 )
 _TM_NL_CANDIDATES_HEADING = "Candidates on the market"
 # Two monthly levels in the newsletter (Mike, 2026-11-29): the rate card's
