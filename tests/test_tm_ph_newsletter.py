@@ -133,3 +133,4 @@ def test_subject_title_case():
     assert t("the philippines offshore market just crossed $42 billion") == \
         "The Philippines Offshore Market Just Crossed $42 Billion"
     assert t("what clients are asking for") == "What Clients Are Asking For"
+    assert t("why saas teams are building in the philippines") ==         "Why SaaS Teams Are Building in the Philippines"

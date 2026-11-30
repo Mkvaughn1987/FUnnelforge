@@ -14702,7 +14702,10 @@ def _tm_zi_list_path(name=""):
     anywhere the app can. Sanitised to a bare stem rather than rejected: the
     agent picked a label, not a path, and failing the whole import over a
     slash would be the wrong trade."""
-    stem = re.sub(r"[^A-Za-z0-9 _-]", "", str(name or "")).strip()
+    # "&" is kept: the industry lists are "TM - Staffing & Recruiting" and
+    # the like, and stripping it pointed at a file that does not exist, so
+    # the list read as empty (2026-11-30). It cannot leave the directory.
+    stem = re.sub(r"[^A-Za-z0-9 _&-]", "", str(name or "")).strip()
     if not stem:
         return _user_contacts_csv_path()
     return _user_contacts_dir() / ("%s.csv" % stem[:80])
@@ -67238,7 +67241,10 @@ _TM_NL_ACRONYMS = {"gc": "GC", "gcs": "GCs", "3pl": "3PL", "3pls": "3PLs",
                    "it-bpm": "IT-BPM", "ibpap": "IBPAP", "u.s.": "U.S.",
                    "us": "U.S.", "usa": "USA", "ceo": "CEO", "cfo": "CFO",
                    "coo": "COO", "ops": "Ops", "pto": "PTO", "kpi": "KPI",
-                   "kpis": "KPIs", "hoa": "HOA", "hoas": "HOAs"}
+                   "kpis": "KPIs", "hoa": "HOA", "hoas": "HOAs",
+                   "saas": "SaaS", "erp": "ERP", "crm": "CRM",
+                   "smb": "SMB", "smbs": "SMBs", "oem": "OEM", "oems": "OEMs",
+                   "rcm": "RCM", "emr": "EMR", "ehr": "EHR"}
 
 
 def _tm_nl_title_case(subject: str) -> str:

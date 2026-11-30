@@ -103,3 +103,10 @@ def test_roll_next_issue_keeps_the_offset(monkeypatch):
     fa._nl_roll_next_issue({"to": "gone@x.com", "_step_idx": 0, "nl_rolling": True}, nl)
     fa._nl_roll_next_issue({"to": "a@x.com", "_step_idx": 0}, nl)     # not rolling
     assert calls == []
+
+
+def test_list_names_with_ampersand_resolve(monkeypatch, tmp_path):
+    monkeypatch.setattr(fa, "_user_contacts_dir", lambda: tmp_path)
+    assert fa._tm_zi_list_path("TM - Staffing & Recruiting").name == \
+        "TM - Staffing & Recruiting.csv"
+    assert fa._tm_zi_list_path("../../etc/passwd").parent == tmp_path
