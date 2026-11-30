@@ -108,11 +108,10 @@ def test_thrivemodal_newsletter_has_no_hero_photo(monkeypatch):
 
 def test_profile_rate_is_the_one_rate_every_asset_quotes():
     # Single rate, no range (Mike 2026-09-19), and the cost sheet's own
-    # figure (2026-11-05: "everything should be aligned with hourly rates").
-    bench = fa._tm_benchmark("staff_accountant")
+    # figure, monthly since 2026-11-29.
     rate = fa._tm_profile_rate(None, "Staff Accountant, 5 years experience")
-    assert "-" not in rate and rate.endswith("/hr")
-    assert float(rate[1:-3]) == fa._tm_our_hourly(bench["base"], "Staff Accountant")
+    assert rate == "$2,100/month"
+    assert fa._tm_profile_rate(None, "Customer Service Representative") == "$1,800/month"
     assert fa._tm_profile_role("Leasing Coordinator, 5 years") == "Leasing Coordinator"
 
 

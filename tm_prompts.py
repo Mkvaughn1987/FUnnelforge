@@ -1737,14 +1737,16 @@ SEQUENCE_INFO = {
              "Cold intro. Names the recurring work the role would take on "
              "and asks for a quick conversation."),
             (4, "email", "What would the role actually cost?",
-             "The cost email, the only one that states the saving. Hourly "
-             "dollars only: most support staff under $15/hr beside the "
-             "'up to' percentage, never an annual or monthly figure. Three "
-             "candidate profiles go in before the closing question.",
+             "The cost email, the only one that states the saving. Monthly "
+             "dollars only: most support staff at about $2,000 a month beside "
+             "the 'up to' percentage, and that the rate covers the HR back "
+             "office, benefits, payroll, the laptop and internet. Never an "
+             "hourly or annual figure. Three candidate profiles go in before "
+             "the closing question.",
              _COST_PDF),
             (7, "email", "After the candidate joins",
              "Opens by asking whether they saw the last email (most support "
-             "staff under $15/hr), then the handoff, monthly check-ins and "
+             "staff at about $2,000 a month), then the handoff, monthly check-ins and "
              "quarterly reviews, and the offer of more information."),
             (11, "email", "Leaving this with you",
              "The last email. Says so plainly, promises the monthly "
@@ -1828,7 +1830,8 @@ SEQUENCE_INFO = {
                   "candidate profiles, so each week shows a different reason "
                   "to talk. Profiles go on emails 3, 6 and 9, and two of "
                   "them on the close, each with a worth-a-shot line (most "
-                  "support staff under $15/hr)."),
+                  "support staff at about $2,000 a month, HR, benefits, "
+                  "laptop and internet included)."),
         "best": "Accounts you want to stay in front of for months, not "
                 "weeks.",
         "note": _PDF_NOTE,
@@ -1942,8 +1945,9 @@ CUSTOM_ANGLES = {
         ("Scope the role", "What the person would own and what their team "
          "keeps. Asks them to confirm or correct it. No pricing."),
         ("The cost email", "The only email that states the saving: the "
-         "hourly cost of a U.S. hire beside a dedicated professional in the "
-         "Philippines for the same role."),
+         "monthly cost of a U.S. hire beside a dedicated professional in the "
+         "Philippines for the same role, whose rate covers HR, benefits, "
+         "payroll, the laptop and internet."),
         ("How it works", "How an engagement runs, from defining the role "
          "through their interviews and onboarding."),
         ("After the candidate joins", "What support looks like once they "

@@ -400,7 +400,8 @@ def test_long_term_nurture_is_twelve_weekly_emails_over_twelve_weeks():
     # The cards are placed by code; the writer is not asked for profiles.
     assert "not specific people who are available" not in t[6]
     assert t[6].count("Worth a shot line") == 4
-    assert "under $15/hr" in t[6] and "$750" not in t[6]
+    assert "about $2,000 a month" in t[6] and "$750" not in t[6]
+    assert "/hr" not in t[6]
 
 
 def _nurture_emails():
@@ -468,9 +469,10 @@ def test_opener_keeps_the_savings_claim_inside_the_rules():
     assert "up to sixty to seventy percent" in r
     assert "depending on the role" in r
     assert "no email ever gives a dollar amount" in r
-    # The one approved figure is Mike's $15/hr line in the onboarding model
-    # (2026-10-08); nothing else in the rule carries a dollar sign.
-    assert r.count("$") == r.count("$15/hr") > 0
+    # The one approved figure is the monthly line in the onboarding model
+    # (2026-11-29); nothing else in the rule carries a dollar sign.
+    assert r.count("$") == r.count("$2,000 a month") > 0
+    assert "laptop and internet" in r
 
 
 def test_arena_types_never_get_the_opener(monkeypatch):

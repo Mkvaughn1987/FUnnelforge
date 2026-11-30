@@ -35,16 +35,19 @@ def test_four_emails_capacity_economics_onboarding_close():
         "4 emails only · about 2 weeks")
 
 
-def test_the_cost_step_asks_for_hourly_dollars_only():
+def test_the_cost_step_asks_for_monthly_dollars_only():
+    # Mike, 2026-11-29: monthly rates instead of hourly, and say what the
+    # rate pays for.
     econ = _steps("tm_threebythree")[1]
-    assert "HOURLY ONLY" in econ and "$15/hr" in econ
-    assert "Never an annual salary" in econ
+    assert "MONTHLY ONLY" in econ and "$2,000 a month" in econ
+    assert "Never an hourly rate, an annual" in econ
+    assert "laptop and internet" in econ
 
 
 def test_the_card_matches_the_steps():
     card = next(o for o in fa.TM_CHOOSER_OPTIONS
                 if o["key"] == "tm_threebythree")
-    assert "by the hour" in card["desc"]
+    assert "monthly cost" in card["desc"]
     assert "after the candidate joins" in card["desc"]
     assert "now, later or no" in card["desc"]
 
@@ -74,33 +77,39 @@ def test_annual_and_k_figures_go_hourly_figures_stay():
     body = ("Hi {FirstName},<br><br>A fully burdened U.S. coordinator "
             "typically runs $55,000 to $65,000 annually. A dedicated "
             "coordinator can cost up to 60 to 70 percent less. Most support "
-            "staff come in under $15/hr. It scales without another $60K "
+            "staff come in at about $2,000 a month. It is about $11/hr. "
+            "It scales without another $60K "
             "desk.<br><br>Want me to run the numbers?")
     out = fa._tm_hourly_dollars_only(body)
     assert "$55,000" not in out and "$60K" not in out
     assert "up to 60 to 70 percent less" in out
-    assert "under $15/hr" in out
+    assert "at about $2,000 a month" in out
+    assert "$11/hr" not in out                  # hourly figures go now
     assert out.endswith("<br><br>Want me to run the numbers?")
     # "U.S." did not split the sentence: nothing dangles.
     assert "U.S.<br>" not in out and " U.S. A " not in out
 
 
-def test_hourly_ranges_and_spellings_are_hourly():
-    for s in ("$9 to $11 an hour", "$9.75/hr", "$10.00 / hour", "$11 per hour",
-              "$9.50-$11.00/hr", "$12 hourly"):
+def test_monthly_ranges_and_spellings_stay_hourly_ones_go():
+    for s in ("$1,800 a month", "$1,950/month", "$2,000 per month",
+              "$2,400/mo", "$1,800 to $2,400 a month", "$2,000 monthly"):
         assert fa._tm_hourly_dollars_only(f"Hi,<br><br>Rates run {s} all in.") \
             == f"Hi,<br><br>Rates run {s} all in."
+    for s in ("$9 to $11 an hour", "$9.75/hr", "$11 per hour", "$12 hourly"):
+        assert s not in fa._tm_hourly_dollars_only(
+            f"Hi,<br><br>Rates run {s} all in.<br><br>Ok?")
 
 
 def test_candidate_card_lines_survive():
     card = ("Here are some of the candidate profiles in our pipeline:<br><br>"
-            "<b>Candidate A: Dispatcher</b> · 3 years · Est. $10.00/hr<br>"
+            "<b>Candidate A: Dispatcher</b> · 3 years · Estimated rate: "
+            "$1,950/month, all-in<br>"
             "• Tracks loads in McLeod<br>• Updates ETAs")
     assert fa._tm_hourly_dollars_only(card) == card
 
 
 def test_a_line_dropped_whole_does_not_leave_a_triple_gap():
-    body = "Hi,<br><br>It costs $4,000 a month.<br><br>Still here?"
+    body = "Hi,<br><br>It costs $40,000 a year.<br><br>Still here?"
     assert fa._tm_hourly_dollars_only(body) == "Hi,<br><br>Still here?"
 
 
@@ -111,11 +120,11 @@ def test_bodies_without_dollars_are_untouched():
 
 def test_overrides_apply_the_hourly_filter_to_tm_emails():
     c = _camp("Hi {FirstName},<br><br>We do offshore staff augmentation.",
-              "Hi {FirstName},<br><br>It runs $60,000 a year. Under $15/hr "
-              "here.<br><br>Numbers?")
+              "Hi {FirstName},<br><br>It runs $60,000 a year. About "
+              "$2,000 a month here.<br><br>Numbers?")
     fa._apply_thrivemodal_overrides("tm_threebythree", c)
     assert "$60,000" not in c["emails"][1]["body"]
-    assert "Under $15/hr here." in c["emails"][1]["body"]
+    assert "About $2,000 a month here." in c["emails"][1]["body"]
 
 
 # ── the one-word close ─────────────────────────────────────────────────────

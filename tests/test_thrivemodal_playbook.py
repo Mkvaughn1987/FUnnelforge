@@ -1073,13 +1073,14 @@ def test_auto_worksheet_is_a_flat_65_percent_saving():
     assert headings[0] == fa._TM_STANDARD_HEADING
     assert "How Every Candidate Is Vetted" in headings
     # Mike, 2026-11-05: our rate only, one table, no U.S. cost on the page.
-    assert "estimated all-inclusive hourly rate" in d["intro"]
+    assert "estimated all-inclusive monthly rate" in d["intro"]
+    assert "laptop" in d["intro"] and "benefits" in d["intro"]
     assert "Here's" not in repr(d)
     table = next(s for s in d["sections"] if s["heading"] == "The Role and Our Rate")
     assert table["items"][0] == ["Role", "Degree and Credentials", "Skills",
-                                 "Software", "Our Hourly Rate"]
+                                 "Software", "Our Monthly Rate"]
     assert table["items"][1][0] == "Bookkeeper"
-    assert table["items"][1][-1] == fa._tm_rate_text(fa._tm_our_hourly(50500, "Bookkeeper"))
+    assert table["items"][1][-1] == "$2,000"
     flat = repr(d["sections"]) + d["intro"]
     for gone in ("How This Was Calculated", "U.S. cost", "In-house", "fully loaded", "60-70%",
                  "saving"):
@@ -1153,7 +1154,11 @@ def test_cost_extras_only_repeat_approved_playbook_lines():
     quote = secs["What Customers Report"]["items"][0]
     assert "That consistency allows our leadership team" in quote
     assert quote.split('" Kristy')[0].strip('"') in fa._TM_DEF_PROOF.replace("\n", " ")
-    for b in (secs["What the Hourly Rate Covers"]["items"]
+    covers = " ".join(secs["What the Monthly Rate Covers"]["items"])
+    for word in ("HR", "back office", "benefits", "payroll", "laptop",
+                 "internet", "paid for by us"):
+        assert word in covers, word
+    for b in (secs["What the Monthly Rate Covers"]["items"]
               + secs["How Every Candidate Is Vetted"]["items"]
               + secs["How Each Professional Works"]["items"]):
         assert not any(ch.isdigit() for ch in b), b

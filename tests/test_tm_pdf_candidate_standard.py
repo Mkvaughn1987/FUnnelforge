@@ -154,49 +154,44 @@ def test_cost_sheet_uses_one_mid_range_rate_per_role(monkeypatch):
     assert "percentile" not in repr(d["sections"])
 
 
-def test_our_hourly_rate_is_set_by_role_group():
-    """Mike, 2026-11-05, after the competitor research: price by role group
-    at the top of the published market, not as a share of the U.S. wage,
-    with ".25 and .60 and .35" on a few."""
-    bands = {"support": (12.35, 14.10), "logistics": (13.46, 15.35),
-             "finance": (14.70, 16.45), "professional": (17.35, 20.10)}
-    for role, group in (("Customer Service Representative", "support"),
-                        ("Data Entry Specialist", "support"),
-                        ("Administrative Assistant", "support"),
-                        ("Track and Trace Specialist", "logistics"),
-                        ("Dispatcher", "logistics"),
-                        ("Freight Billing Specialist", "logistics"),
-                        ("Export Coordinator", "logistics"),
-                        ("Bookkeeper", "finance"),
-                        ("Accounts Payable Specialist", "finance"),
-                        ("Medical Biller", "finance"),
-                        ("Payroll Specialist", "finance"),
-                        ("Staff Accountant", "professional"),
-                        ("Executive Assistant", "professional"),
-                        ("Estimator", "professional"),
-                        ("CAD and BIM Drafter", "professional")):
-        assert fa._tm_rate_group(role)[0] == group, role
-        lo, hi = bands[group]
-        for base in (20000, 45000, 60000, 250000):
-            r = fa._tm_our_hourly(base, role)
-            assert lo <= r <= hi, (role, base, r)
-            assert round(r % 1, 2) in (0.0, 0.25, 0.35, 0.60) or r in (lo, hi), (role, r)
-    # A role that pays more in the U.S. sits higher in its band.
-    assert (fa._tm_our_hourly(40000, "Staff Accountant")
-            <= fa._tm_our_hourly(90000, "Staff Accountant"))
-    # Same title, same rate; other titles land on other cents.
-    assert (fa._tm_our_hourly(45000, "customer  service representative")
-            == fa._tm_our_hourly(45000, "Customer Service Representative"))
-    cents = {round(fa._tm_our_hourly(45000, t) % 1, 2) for t in
-             ("Bookkeeper", "Dispatcher", "Data Entry Specialist",
-              "Medical Biller", "Recruiter", "Estimator", "Payroll Specialist",
-              "Leasing Coordinator")}
-    assert len(cents) > 1
-    assert fa._tm_rate_text(16) == "$16.00"
+def test_our_monthly_rate_card():
+    """Mike, 2026-11-29: "instead of hourly rates, it should be monthly rates
+    between 1800 (lowest level) to $2400 (engineer/autocad/specific job) -
+    rest in between keep it around $2k"."""
+    for role, rate in (("Customer Service Representative", 1800),
+                       ("Data Entry Specialist", 1800),
+                       ("Administrative Assistant", 1800),
+                       ("Track and Trace Specialist", 1950),
+                       ("Dispatcher", 1950),
+                       ("Export Coordinator", 1950),
+                       ("Bookkeeper", 2000),
+                       ("Accounts Payable Specialist", 2000),
+                       ("Medical Biller", 2000),
+                       ("Payroll Specialist", 2000),
+                       ("Freight Billing Specialist", 2000),
+                       ("Staff Accountant", 2100),
+                       ("Executive Assistant", 2100),
+                       ("Estimator", 2400),
+                       ("CAD and BIM Drafter", 2400),
+                       ("AutoCAD Drafter", 2400),
+                       ("Civil Engineer", 2400),
+                       ("Surveyor Assistant", 2000),
+                       ("Estimating Assistant", 2000),
+                       ("Talent Acquisition Coordinator", 2000)):
+        assert fa._tm_our_monthly(role) == rate, role
+    import tm_prompts
+    titles = set(fa._TM_ROLE_PROFILES) | {
+        t.lower() for row in tm_prompts.INDUSTRY_JOBS for t in row[-1]}
+    for t in titles:
+        assert fa._TM_RATE_FLOOR <= fa._tm_our_monthly(t) <= fa._TM_RATE_CEILING
+    assert fa._TM_RATE_FLOOR == 1800 and fa._TM_RATE_CEILING == 2400
+    assert fa._tm_rate_text(1950) == "$1,950"
     # The profile cards quote the same figure as the cost sheet.
-    bench = fa._tm_benchmark(fa._tm_match_benchmark("Bookkeeper"))
-    assert fa._tm_profile_rate(None, "Bookkeeper, 7 years") == (
-        fa._tm_rate_text(fa._tm_our_hourly(bench["base"], "Bookkeeper")) + "/hr")
+    assert fa._tm_profile_rate(None, "Bookkeeper, 7 years") == "$2,000/month"
+    # Mike, 2026-11-29: say we pay for HR back office, benefits, laptop,
+    # internet.
+    for w in ("HR", "back office", "benefits", "laptop", "internet"):
+        assert w in fa._TM_RATE_INCLUDES
 
 
 def test_bls_lookup_asks_for_the_median_only(monkeypatch):
@@ -325,4 +320,4 @@ def test_cost_sheet_calls_its_rate_an_estimate(monkeypatch):
     monkeypatch.setattr(fa, "_tm_bls_local_salaries", local)
     _tm(monkeypatch)
     d = fa._tm_multi_cost_pdf_data(None, "Acme", "Bookkeeper", "", "Accounting")
-    assert "our estimated all-inclusive hourly rate" in d["intro"]
+    assert "our estimated all-inclusive monthly rate" in d["intro"]

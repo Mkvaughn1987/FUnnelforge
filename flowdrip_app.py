@@ -5844,11 +5844,11 @@ AICB_CAMPAIGN_TYPES = [
      "The system adds two candidate profiles to this email before its "
      "question."),
     # Mike, 2026-10-08: four emails, not three. The cost email talks in
-    # hourly dollars only, the onboarding email (his own Model 4 wording)
+    # monthly dollars only (hourly until 2026-11-29), the onboarding email (his own Model 4 wording)
     # points back at those rates, and the close asks for one word.
     ("tm_threebythree", "Quick Intro", "4 steps - 2 weeks", "#EF4444",
      "Four short emails over about two weeks, email only: the work, the cost "
-     "in hourly terms, what happens after the candidate joins, then a "
+     "in monthly terms, what happens after the candidate joins, then a "
      "straight answer. For big lists where you want a fast read on who is "
      "interested.",
      "Big lists - see who bites - email only",
@@ -5857,15 +5857,16 @@ AICB_CAMPAIGN_TYPES = [
      "BRIEF for the target role.\n"
      "Step 2 - Economics (delay_days:3, step_type:email_auto) (model: "
      "Economics) - The cost email, and the only one that states the saving. "
-     "Dollar figures in this email are HOURLY ONLY: state the one approved "
-     "figure, most support staff under $15/hr, beside the 'up to' "
-     "percentage. Never an annual salary, a monthly rate, a '$60K' figure or "
-     "any other dollar amount; the candidate profiles the system adds carry "
-     "the hourly rates.\n"
+     "Dollar figures in this email are MONTHLY ONLY: state the one approved "
+     "figure, most support staff at about $2,000 a month, beside the 'up to' "
+     "percentage, and say that rate covers the HR back office, benefits, "
+     "payroll, the laptop and internet. Never an hourly rate, an annual "
+     "salary, a '$60K' figure or any other dollar amount; the candidate "
+     "profiles the system adds carry the monthly rates.\n"
      "Step 3 - After the candidate joins (delay_days:3, step_type:email_auto) "
      "(model: After the candidate joins) - The sender's own wording, as the "
      "house style says: it opens by asking whether they saw the last email "
-     "with most support staff under $15/hr (the candidate profiles on Step "
+     "with most support staff at about $2,000 a month (the candidate profiles on Step "
      "2), then the handoff, the monthly check-ins and quarterly reviews, the "
      "placement claim, and the offer of more information.\n"
      "Step 4 - Close (delay_days:4, step_type:email_auto) (model: Close) - The "
@@ -5933,9 +5934,10 @@ AICB_CAMPAIGN_TYPES = [
      "Named accounts - long cycles - steady presence",
      "WORTH A SHOT LINE: Steps 5, 9, 13 and 16 end with one professional "
      "sentence, before the closing question, saying one role is worth "
-     "trying: most support staff come in under $15/hr (the hourly rates on "
-     "the candidate profiles; the one dollar figure approved for this "
-     "sequence), and the companies that start with one role have mostly "
+     "trying: most support staff come in at about $2,000 a month (the "
+     "monthly rates on the candidate profiles; the one dollar figure "
+     "approved for this sequence), with HR, benefits, payroll, the laptop "
+     "and internet paid for by us, and the companies that start with one role have mostly "
      "kept adding. Word it differently each time, no hype, never 'cheap'.\n"
      "Step 1 - LinkedIn Connect (delay_days:0, step_type:linkedin) - Week 1. "
      "Connection note UNDER 300 characters: say you follow the company because "
@@ -7337,6 +7339,8 @@ _TM_MODEL_EMAILS = [
         "role, it can cost up to 60 to 70 percent less. Every candidate we "
         "present holds an accredited degree and communicates clearly in "
         "English.",
+        "That is one monthly rate, and we pay for everything behind it: the "
+        "HR back office, benefits, payroll, the laptop and the internet.",
         "If you haven't tried a Philippines-based hire yet, one role is a "
         "low-cost way to start. Want me to run the numbers on one?")),
     ("Role scope", "A clearer scope for the role", (
@@ -7347,11 +7351,12 @@ _TM_MODEL_EMAILS = [
         "and handles the exceptions.",
         "Does that sound close to the work you're carrying today?")),
     # Mike rewrote this one 2026-10-08 ("professional but don't change
-    # anything"): it opens on the hourly rates the profile cards showed in
-    # the email before it, and carries his own placement claim.
+    # anything"): it opens on the rates the profile cards showed in the
+    # email before it (monthly since 2026-11-29), and carries his own
+    # placement claim.
     ("After the candidate joins", "After the candidate joins", (
         "Did you have a chance to look at my last email, with most support "
-        "staff under $15/hr? Honestly, choosing the candidate is the easy "
+        "staff at about $2,000 a month? Honestly, choosing the candidate is the easy "
         "part. Getting them up to speed takes a clear handoff, access to the "
         "right systems and someone to set priorities for the first few "
         "weeks.",
@@ -7460,14 +7465,16 @@ _TM_EMAIL_OPENER_RULE = (
     "hire yet, one role is a low-cost way to start. Say it about the "
     "candidates ThriveModal presents, never about Filipinos as a group, and "
     "never call it cheap.\n"
-    "- THE ONE APPROVED DOLLAR FIGURE is 'most support staff under $15/hr', "
-    "the hourly rates on the candidate profiles. Model 4 uses it, and a "
-    "step line may ask for it elsewhere; nothing else states a dollar "
-    "amount.\n"
+    "- THE ONE APPROVED DOLLAR FIGURE is 'most support staff at about "
+    "$2,000 a month', the monthly rates on the candidate profiles. It is a "
+    "monthly figure, never an hourly one. Wherever it appears, say the "
+    "rate covers the HR back office, benefits, payroll, the laptop and "
+    "internet, all paid for by us. Model 4 uses it, and a step line may "
+    "ask for it elsewhere; nothing else states a dollar amount.\n"
     "- THE ONBOARDING EMAIL (Model 4, After the candidate joins) is the "
     "sender's own wording and keeps three things as the model has them: it "
     "opens by asking whether they saw the last email, with most support "
-    "staff under $15/hr (the hourly rates on the candidate profiles already "
+    "staff at about $2,000 a month (the monthly rates on the candidate profiles already "
     "sent; this one figure is approved and exempt from the no-dollar rule); "
     "it says our team has placed thousands of Filipino professionals who are "
     "thriving and saving companies money, and that these aren't the typical "
@@ -7602,7 +7609,7 @@ def _aicb_build_campaign_from_brief(client, *, brief, camp_type, company="",
     steps, written exactly as given; profiles go only where they asked.
 
     `ai_profiles` (3-5, ThriveModal types only, None = 3): that many
-    AI-written candidate profiles, each with an hourly rate and 2-3 bullets,
+    AI-written candidate profiles, each with a monthly rate and 2-3 bullets,
     added to one email after the build (_tm_add_campaign_profiles). Ignored
     when real candidates were supplied."""
     roles = list(roles or [])
@@ -17411,21 +17418,24 @@ def _tm_ensure_offshore_and_monthly(campaign_data) -> None:
 
 # Mike, 2026-10-08 (Quick Intro walkthrough): the cost email wrote "$55,000
 # to $65,000 annually" and "another $60K desk" although the house style
-# allows no dollar amount but the hourly rates. Hourly figures ("$15/hr",
-# "$9 to $11 an hour") stay; a sentence carrying any other dollar figure
+# allows no dollar amount but the rate. The rate stays (monthly since
+# 2026-11-29, see below); a sentence carrying any other dollar figure
 # goes, sentence by sentence inside each <br>-separated line so the markup
 # around it survives. Backstop for the rule in _TM_EMAIL_OPENER_RULE.
+# Mike, 2026-11-29: monthly rates instead of hourly, so the one dollar
+# figure an email may carry is now a monthly one ("$1,950 a month"); an
+# hourly or annual figure takes its sentence with it.
 _TM_HOURLY_DOLLAR_RE = re.compile(
     r"\$\s?\d[\d,]*(?:\.\d+)?"
     r"(?:\s*(?:to|-|–|and)\s*\$?\s?\d[\d,]*(?:\.\d+)?)?"
-    r"\s*(?:/\s?(?:hr|hour)\b|per hour\b|an hour\b|hourly\b|/h\b)", re.I)
+    r"\s*(?:/\s?(?:mo|month)\b|(?:a|per|each) month\b|monthly\b)", re.I)
 _TM_ANY_DOLLAR_RE = re.compile(r"\$\s?\d")
 # Sentence ends: ". ", "? ", "! " but not after an initial ("U.S. hire").
 _TM_SENTENCE_SPLIT_RE = re.compile(r"(?<=[.?!])(?<![A-Z]\.)\s+")
 
 
 def _tm_hourly_dollars_only(body: str) -> str:
-    """Drop every sentence whose dollar figures are not all hourly."""
+    """Drop every sentence whose dollar figures are not all monthly rates."""
     if not body or "$" not in body:
         return body
     parts = re.split(r"(?i)(<br\s*/?>)", body)
@@ -30992,7 +31002,7 @@ _TM_CHOOSER_OBJECTIVES = [
         "icon": "⚡",
         "title": "Quick Intro",
         "use_when": "You have a big list and want to see who's interested, fast.",
-        "desc": ("Email only. Names the work, shows the cost by the hour, "
+        "desc": ("Email only. Names the work, shows the monthly cost, "
                  "says what happens after the candidate joins, then asks "
                  "for a one-word reply: now, later or no."),
         "border": "#EF4444",
@@ -46707,10 +46717,10 @@ def _tm_auto_cost_pdf_data(company: str, role: str, location: str,
     # Mike, 2026-11-05: our rate only, no U.S. cost on the page; the same
     # one-table layout as the five-role sheet. The worksheet stays on the
     # return for callers that read the numbers.
-    rate = _tm_our_hourly(float(bench["base"]) if bench else base, role)
+    rate = _tm_our_monthly(role)
     prof = _tm_role_profile(role) or ("", "", "")
     rows = [["Role", "Degree and Credentials", "Skills", "Software",
-             "Our Hourly Rate"],
+             "Our Monthly Rate"],
             [role[:1].upper() + role[1:], *prof, _tm_rate_text(rate)]]
     where = f" in {location}" if location else ""
     return {
@@ -46718,7 +46728,8 @@ def _tm_auto_cost_pdf_data(company: str, role: str, location: str,
         "badge": _TM_COST_BADGE,
         "intro": (f"One {role}{where} for {company}: who we recruit for the "
                   f"role, the skills and software they bring, and our "
-                  f"estimated all-inclusive hourly rate."),
+                  f"estimated all-inclusive monthly rate, which covers "
+                  f"{_TM_RATE_INCLUDES}."),
         "sections": _tm_with_standard([
             {"heading": "The Role and Our Rate", "type": "table",
              "items": rows, "keep": True,
@@ -46751,76 +46762,73 @@ def _tm_hourly(annual) -> int:
     return int(round(float(annual) / _TM_HOURS_PER_YEAR))
 
 
-# Our hourly rate for a role, the one figure every asset quotes. Mike,
-# 2026-11-05, after a look at what competitors publish (managed Philippine
-# seats at about $6-14/hr all-in, $1,200-2,200 a month; thrivemodal.com
-# itself says track and trace runs $8-14/hr): price by role group, at the
-# top of the market but not above it, and "add .25 and .60 and .35 to a
-# few to make it realistic". A percentage of the U.S. wage overpriced every
-# role that pays well in the U.S. (a staff accountant came to $27).
-# Then, from ThriveModal's actual numbers: "typical logistics coordinator is
-# $28k a year... lets use that as a starting point" ($28,000 / 2,080 hours =
-# $13.46), with every other band moved up by the same $2.11.
-# (group, low, high, title keywords), checked in order; the first group
-# whose keyword is in the title wins, and support is the default.
+# Our monthly rate for a role, the one figure every asset quotes. History:
+# hourly bands from the BLS wage (2026-11-05), then by role group, then
+# anchored on a $28k logistics coordinator. Mike, 2026-11-29: "instead of
+# hourly rates, it should be monthly rates between 1800 (lowest level) to
+# $2400 (engineer/autocad/specific job) - rest in between keep it around
+# $2k", and "make sure its mentioned that we pay for all the HR back
+# office/benefits/laptop internet etc" (_TM_RATE_INCLUDES).
+# (group, monthly rate, title keywords), checked in order; the first group
+# whose keyword is in the title wins, and entry is the default.
 _TM_RATE_GROUPS = (
-    ("professional", 17.35, 20.10,
-     ("accountant", "executive assistant", "estimat", "takeoff", "cad ",
-      "bim", "drafter", "tax ", "controller", "analyst", "engineer",
-      "developer")),
-    ("logistics", 13.46, 15.35,
+    ("specialist", 2400,
+     ("engineer", "autocad", "cad ", "cad/", "bim", "drafter", "drafting",
+      "estimat", "takeoff", "developer", "programmer", "architect",
+      "surveyor", "revit", "civil", "structural", "mep ")),
+    ("professional", 2100,
+     ("accountant", "executive assistant", "tax ", "controller", "analyst",
+      "auditor")),
+    ("finance", 2000,
+     ("bookkeep", "receivable", "payable", "biller", "billing", "coder",
+      "coding", "payroll", "collection", "insurance", "credential",
+      "claims", "prior auth", "audit", "recruit", "project coordinator",
+      "transaction coordinator", "hr ", "human resources", "marketing",
+      "talent acquisition", "surveyor", "estimating",
+      "paralegal", "designer")),
+    ("logistics", 1950,
      ("track", "trace", "dispatch", "freight", "carrier", "load ",
       "shipment", "export", "import", "customs", "logistics", "fleet",
       "documentation", "night and weekend")),
-    ("finance", 14.70, 16.45,
-     ("bookkeep", "receivable", "payable", "biller", "billing", "coder",
-      "coding", "payroll", "collection", "insurance", "credential",
-      "claims", "prior auth", "audit", "recruiter", "project coordinator",
-      "transaction coordinator")),
-    ("support", 12.35, 14.10, ()),
+    ("entry", 1800, ()),
 )
-# Within a group, a role that pays more in the U.S. sits higher in the band.
-_TM_RATE_BASE_SPAN = (38000.0, 75000.0)
-_TM_RATE_CENTS = (0.0, 0.25, 0.35, 0.60)
+_TM_RATE_FLOOR = 1800
+_TM_RATE_CEILING = 2400
+# What the monthly rate pays for, said wherever the rate is.
+_TM_RATE_INCLUDES = ("HR and back office, benefits, payroll, the laptop and "
+                     "the internet connection")
 
 
 def _tm_rate_group(role: str):
-    """(name, low, high) of the rate group a title belongs to."""
+    """(name, monthly rate) of the rate group a title belongs to."""
     low = f" {' '.join(str(role or '').lower().split())} "
-    for name, lo, hi, kws in _TM_RATE_GROUPS:
+    for name, rate, kws in _TM_RATE_GROUPS:
+        # An assistant to a specialist (surveyor assistant, estimating
+        # assistant) is priced with the rest, about $2,000, not at $2,400.
+        if name == "specialist" and " assistant " in low:
+            continue
         if not kws or any(k in low for k in kws):
-            return name, lo, hi
-    return _TM_RATE_GROUPS[-1][:3]
+            return name, rate
+    return _TM_RATE_GROUPS[-1][:2]
 
 
-def _tm_our_hourly(base, role: str = "") -> float:
-    """Our all-inclusive hourly rate for a role: its group's band, placed by
-    the role's U.S. median salary, whole dollars plus cents picked by the
-    title (same role, same rate, on every page), never outside the band."""
-    _name, lo, hi = _tm_rate_group(role)
-    b0, b1 = _TM_RATE_BASE_SPAN
-    try:
-        t = (float(base) - b0) / (b1 - b0)
-    except (TypeError, ValueError):
-        t = 0.5
-    t = min(max(t, 0.0), 1.0)
-    key = " ".join(str(role or "").lower().split()).encode()
-    cents = _TM_RATE_CENTS[hashlib.md5(key).digest()[0] % len(_TM_RATE_CENTS)]
-    rate = int(lo + t * (hi - lo)) + cents
-    return round(min(max(rate, lo), hi), 2)
+def _tm_our_monthly(role: str = "", base=None) -> int:
+    """Our all-inclusive monthly rate for a role (whole dollars). `base`
+    (the U.S. salary) is accepted for old callers and no longer used."""
+    return int(_tm_rate_group(role)[1])
 
 
 # Mike, 2026-11-05: "make the jobs specific to whatever company or industry
 # we are targeting". The prompts and model emails carry one generic rate
-# line ("most support staff under $15/hr"); after the build, every email
-# names the campaign's own lead job instead, with that job's own ceiling.
+# line ("most support staff at about $2,000 a month"); after the build,
+# every email names the campaign's own lead job instead, with its own rate.
 _TM_GENERIC_RATE_LINE_RE = re.compile(
-    r"\b(most) support staff((?:\s+(?:come|comes)\s+in)?\s+under\s+)"
-    r"\$\d+(?:\.\d+)?\s?/\s?hr", re.I)
+    r"\b(most) support staff((?:\s+(?:come|comes)\s+in)?\s+at\s+about\s+)"
+    r"\$[\d,]+\s+a\s+month", re.I)
 
 
 def _tm_target_rate_line(roles="", industry: str = "", company: str = ""):
-    """('dispatcher roles', '$15/hr') for the target's lead job: the
+    """('dispatcher roles', '$1,950 a month') for the target's lead job: the
     campaign's own role, else the industry's first job. None when there is
     no job to name."""
     try:
@@ -46831,13 +46839,12 @@ def _tm_target_rate_line(roles="", industry: str = "", company: str = ""):
     if not cands:
         return None
     job = cands[0].strip()
-    bench = _tm_benchmark(_tm_match_benchmark(job))
-    rate = _tm_our_hourly(float(bench["base"]) if bench else None, job)
+    rate = _tm_our_monthly(job)
     words = [w if (w.isupper() and len(w) > 1) else w.lower()
              for w in job.split()]
     noun = " ".join(words)
     noun = noun if noun.endswith(" roles") else f"{noun} roles"
-    return noun, f"${int(rate) + 1}/hr"
+    return noun, f"{_tm_rate_text(rate)} a month"
 
 
 def _tm_localize_rate_line(body: str, line) -> str:
@@ -46863,8 +46870,8 @@ def _tm_localize_campaign_rate_lines(campaign_data, roles="", industry="",
 
 
 def _tm_rate_text(rate) -> str:
-    """'$16.25' (always with cents, so a column lines up)."""
-    return f"${float(rate):,.2f}"
+    """'$1,950' (whole dollars, a monthly figure)."""
+    return f"${float(rate):,.0f}"
 
 
 # What we recruit for, in every cost sheet (approved services text).
@@ -47459,20 +47466,24 @@ def _tm_work_attributes_section() -> dict:
 
 def _tm_rate_covers_section(quote_line: bool = False) -> dict:
     """`quote_line`: the closing line that the rate is all-inclusive and
-    confirmed per role (the cost sheet's only word on how it is priced)."""
+    confirmed per role (the cost sheet's only word on how it is priced).
+    Mike, 2026-11-29: say we pay for the HR back office, benefits, laptop
+    and internet."""
     items = [
-        "Pay, benefits, HR, compliance and payroll. We are the "
-        "employer of record in the Philippines.",
+        "Pay, benefits, payroll, HR and the back office. We are the "
+        "employer of record in the Philippines and we pay for all of it.",
+        "The laptop and the internet connection, paid for by us, with the "
+        "workstation and IT set up before day one.",
         "A named account manager, monthly check-ins, quarterly "
         "reviews and monthly performance reports.",
         "No upfront or placement fees, month-to-month terms, no "
         "cancellation fee, and a lifetime free replacement.",
     ]
     if quote_line:
-        items.append("Our hourly rate is all-inclusive, billed as one monthly "
-                     "rate per professional, and your quote is confirmed for "
-                     "the specific role.")
-    return {"heading": "What the Hourly Rate Covers", "type": "bullets",
+        items.append("Our monthly rate is all-inclusive, one rate per "
+                     "professional, and your quote is confirmed for the "
+                     "specific role.")
+    return {"heading": "What the Monthly Rate Covers", "type": "bullets",
             "items": items}
 
 
@@ -47624,16 +47635,13 @@ def _tm_multi_cost_pdf_data(client, company: str, role: str, location: str,
     n = len(priced)
     # Mike, 2026-11-05: one table, the role's degree, skills and software
     # beside our rate; no U.S. cost anywhere on the page ("Dont worry about
-    # USA Costs, just include our cost"). The rate is _tm_our_hourly on the
-    # national median when there is one, so a profile card for the same role
-    # quotes the same figure.
+    # USA Costs, just include our cost"). The rate is _tm_our_monthly (the
+    # rate card), so a profile card for the same role quotes the same figure.
     for p in priced:
-        bench = _tm_benchmark(_tm_match_benchmark(p["role"]))
-        p["rate"] = _tm_our_hourly(float(bench["base"]) if bench else p["base"],
-                                   p["role"])
-        p["tm_hr"] = p["rate"]
+        p["rate"] = _tm_our_monthly(p["role"])
+        p["tm_mo"] = p["rate"]
     rows = [["Role", "Degree and Credentials", "Skills", "Software",
-             "Our Hourly Rate"]]
+             "Our Monthly Rate"]]
     for p in priced:
         prof = _tm_role_profile(p["role"]) or ("", "", "")
         rows.append([p["role"], *prof, _tm_rate_text(p["rate"])])
@@ -47650,7 +47658,8 @@ def _tm_multi_cost_pdf_data(client, company: str, role: str, location: str,
         "badge": _TM_COST_BADGE,
         "intro": (f"{lead} {who} would typically hire for{where}: who we "
                   f"recruit for each, the skills and software they bring, "
-                  f"and our estimated all-inclusive hourly rate."),
+                  f"and our estimated all-inclusive monthly rate, which "
+                  f"covers {_TM_RATE_INCLUDES}."),
         "sections": _tm_with_standard([
             # keep: the renderer's length trim never drops a row.
             {"heading": "The Roles and Our Rate", "type": "table",
@@ -64255,7 +64264,7 @@ def _render_newsletter_html(data: dict, show: dict = None) -> str:
                         f'{wc["role"]}<br>{wc["us_yr"]}/yr')
                 + '<td width="6" style="width:6px;"></td>'
                 + _cell("#84BF55", "#082139", "#082139",
-                        f'{wc.get("brand") or "Offshore"} hourly rate', wc["tm_hr"],
+                        f'{wc.get("brand") or "Offshore"} monthly rate', wc["tm_hr"],
                         f'{wc["role"]}<br>&#9660; {wc["pct"]} less, '
                         f'saves ~{wc["save_yr"]}/yr')
                 + '</tr>')
@@ -66048,7 +66057,7 @@ def _nl_sales_audience(sector: str, region: str, company: str,
 # A ThriveModal reader is a BUYER, so the same slot shows the kind of
 # dedicated offshore professional they could add for a role in their own
 # niche. Headed "Candidate Profiles" with no disclaimer line, each carrying
-# an estimated hourly rate computed from U.S. wage data (_tm_profile_rate),
+# an estimated monthly rate from the rate card (_tm_profile_rate),
 # per Mike 2026-09-19. The model never writes a pay figure itself.
 _TM_PROFILES_HEADING = "Candidate Profiles"
 
@@ -66078,8 +66087,8 @@ def _tm_profiles_rules(niche: str, n: int, recommendations: str = "") -> str:
         "real U.S. tools and software they use, and the U.S. work they have "
         "done. These are illustrative composites, NOT real people: no names, "
         "no photos, no employers named as current clients, no pay, salary, "
-        "rate or cost figure written by you (the hourly rate is added "
-        "afterwards from wage data), no performance metrics or "
+        "rate or cost figure written by you (the monthly rate is added "
+        "afterwards from the rate card), no performance metrics or "
         "percentages, no shift times, and no claims about nationality, "
         "English fluency or work ethic.")
 
@@ -66158,7 +66167,7 @@ _TM_PROFILE_ROUNDS = {
     ),
     # Mike, 2026-10-08: Quick Intro shows them once, on the cost email, so
     # the After the candidate joins email can point back at "my last email,
-    # with most support staff under $15/hr".
+    # with most support staff at about $2,000 a month".
     "tm_threebythree": (
         ("What would the role actually cost?", 2, _TM_PROFILES_LEAD, None),
     ),
@@ -66169,23 +66178,27 @@ _TM_PROFILE_ROUNDS = {
 # a live run put it on one email of four, so the round's line goes in by
 # code (after the cards, before the closing question) when the writer left
 # the figure out. One wording per round, so the four never read the same.
-_TM_WORTH_A_SHOT_FIGURE = "$15/hr"
+_TM_WORTH_A_SHOT_FIGURE = "$2,000 a month"
 # The line in any wording: generic, or already named for the target's job.
-_TM_ANY_RATE_LINE_RE = re.compile(r"\bunder \$\d+(?:\.\d+)?/hr", re.I)
+_TM_ANY_RATE_LINE_RE = re.compile(r"\babout \$[\d,]+ a month", re.I)
 _TM_WORTH_A_SHOT_LINES = {
     "tm_twelveweek": (
         "If you have not tried a role like this offshore, it is worth a "
-        "look: most support staff come in under $15/hr, and the companies "
-        "that start with one role have mostly kept adding.",
+        "look: most support staff come in at about $2,000 a month, with HR, "
+        "benefits, payroll, the laptop and internet all paid for by us, and "
+        "the companies that start with one role have mostly kept adding.",
         "One role is a reasonable way to see it for yourself. Most support "
-        "staff come in under $15/hr, and few companies stop at one once the "
-        "first is working.",
-        "It is worth trying one role. Most support staff come in under "
-        "$15/hr, and the companies that start there have mostly gone on to "
-        "add more.",
+        "staff come in at about $2,000 a month all-in, since we cover the HR "
+        "back office, benefits, laptop and internet, and few companies stop "
+        "at one once the first is working.",
+        "It is worth trying one role. Most support staff come in at about "
+        "$2,000 a month, and that covers everything behind them: HR, "
+        "benefits, payroll, the laptop and internet. The companies that "
+        "start there have mostly gone on to add more.",
         "One role is an easy way to find out: most support staff come in "
-        "under $15/hr, and the companies that start with one have mostly "
-        "kept adding.",
+        "at about $2,000 a month, with the HR back office, benefits, laptop "
+        "and internet on us, and the companies that start with one have "
+        "mostly kept adding.",
     ),
 }
 
@@ -66618,7 +66631,7 @@ def _tm_newsletter_plan(industry_text: str, year: int, month: int,
     }
 
 
-# Candidate Profiles carry an estimated hourly rate (Mike, 2026-09-19:
+# Candidate Profiles carry an estimated rate, monthly since 2026-11-29 (Mike, 2026-09-19:
 # "about 60% less than the typical rate, a range so we can work with it").
 # Computed here, never by the model: the U.S. national median wage for the
 # title, as an hourly figure, less 55% to 65%, rounded to whole dollars.
@@ -66655,46 +66668,33 @@ def _tm_wage_compare(client, positions: list, brand: str) -> dict:
         # recruiting), and our figure is the one every asset quotes.
         loaded = (base + round(base * _TM_BENCH_BURDEN_PCT / 10000.0) * 100
                   + _TM_BENCH_OVERHEAD + _TM_BENCH_HIRING)
-        us_hr = loaded / float(_TM_HOURS_PER_YEAR)
-        tm_hr = _tm_our_hourly(base, role)
+        # Monthly on both sides (Mike, 2026-11-29: monthly, not hourly).
+        us_mo = loaded / 12.0
+        tm_mo = float(_tm_our_monthly(role))
         return {
             "role": pos[:1].upper() + pos[1:],
             "brand": brand,
-            "us_hr": f"${us_hr:,.2f}/hr",
+            "us_hr": f"${us_mo:,.0f}/mo",
             "us_yr": f"${round(loaded, -2):,.0f}",
-            "tm_hr": f"${tm_hr:,.2f}/hr",
-            "pct": f"{1 - tm_hr / us_hr:.0%}",
-            "save_yr": f"${round((us_hr - tm_hr) * _TM_HOURS_PER_YEAR, -2):,.0f}",
+            "tm_hr": f"${tm_mo:,.0f}/mo",
+            "pct": f"{1 - tm_mo / us_mo:.0%}",
+            "save_yr": f"${round((us_mo - tm_mo) * 12, -2):,.0f}",
             "source": (f"U.S. cost: {src} median wage plus "
                        f"{_TM_BENCH_BURDEN_PCT:.0f}% payroll taxes and "
                        f"benefits, workspace and recruiting. {brand} rate is "
-                       f"all-inclusive; the actual figure is confirmed in a "
-                       f"quote"),
+                       f"all-inclusive and covers {_TM_RATE_INCLUDES}; the "
+                       f"actual figure is confirmed in a quote"),
         }
     return {}
 
 
 def _tm_profile_rate(client, title: str) -> str:
-    """'$14.70/hr' for a profile's job title, or "" when no U.S. wage
-    is found for it."""
+    """'$1,950/month' for a profile's job title (the cost sheet's own
+    figure, Mike 2026-11-29: monthly, not hourly), or "" with no title."""
     role = _tm_profile_role(title)
     if not role:
         return ""
-    base = None
-    bench = _tm_benchmark(_tm_match_benchmark(role))
-    if bench:
-        base = float(bench["base"])
-    else:
-        try:
-            found = _tm_lookup_local_salary(client, role, "")
-            base = float(found["salary"]) if found else None
-        except Exception:
-            base = None
-    if not base or base <= 0:
-        return ""
-    # One rate per role (Mike 2026-09-19: no ranges; 2026-11-05: "everything
-    # should be aligned with hourly rates"): the cost sheet's own figure.
-    return f"{_tm_rate_text(_tm_our_hourly(base, role))}/hr"
+    return f"{_tm_rate_text(_tm_our_monthly(role))}/month"
 
 
 def _tm_newsletter_cost_math(client, role: str, region: str) -> dict:
@@ -67099,7 +67099,7 @@ def _generate_jway_newsletter(client, camp: dict, nl_name: str, company: str,
         for _c in (d.get("candidates") or []):
             if isinstance(_c, dict):
                 _r = _tm_profile_rate(client, _c.get("role", ""))
-                _c["salary"] = f"Estimated rate: {_r}" if _r else ""
+                _c["salary"] = f"Estimated rate: {_r}, all-in" if _r else ""
         _rs = d.get("role_spotlight")
         if isinstance(_rs, dict) and _rs.get("role"):
             # Server-computed, like the profile rates: the model never
@@ -67133,7 +67133,7 @@ def _generate_jway_newsletter(client, camp: dict, nl_name: str, company: str,
         for _c in (d.get("candidates") or []):
             if isinstance(_c, dict):
                 _r = _tm_profile_rate(client, _c.get("role", ""))
-                _c["salary"] = f"Estimated rate: {_r}" if _r else ""
+                _c["salary"] = f"Estimated rate: {_r}, all-in" if _r else ""
     subject = (d.get("subject") or "").strip() or f"{(sector or 'Market').title()} Snapshot - {month_year}"
     # Sector label for the section headers (e.g. "Sector Strength (Manufacturing)").
     d.setdefault("sector", (niche or sector or "").strip().title())

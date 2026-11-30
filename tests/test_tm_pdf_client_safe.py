@@ -105,7 +105,7 @@ def test_cost_comparison_names_five_roles_lead_role_first(monkeypatch):
     rows = table["items"]
     assert table["heading"] == "The Roles and Our Rate"
     assert rows[0] == ["Role", "Degree and Credentials", "Skills", "Software",
-                       "Our Hourly Rate"]
+                       "Our Monthly Rate"]
     assert table["keep"] and "group" not in table
     roles = [r[0] for r in rows[1:]]
     assert len(roles) == 5 and roles[0] == "Project Coordinator"
@@ -117,9 +117,10 @@ def test_cost_comparison_names_five_roles_lead_role_first(monkeypatch):
         assert gone not in flat, gone
     money = lambda t: float(t.replace("USD", "").replace("$", "").replace(",", ""))
     for r in rows[1:]:
-        assert 5 < money(r[-1]) < 60                 # per hour, not per year
-        assert r[-1].count(".") == 1                 # always with cents
+        assert 1800 <= money(r[-1]) <= 2400          # per month, the card
+        assert "." not in r[-1]
     est = next(r for r in rows if r[0] == "Estimator")
+    assert est[-1] == "$2,400"                       # specialist
     assert "takeoffs" in est[2] and "Bluebeam" in est[3]
     assert len(est[2].split(",")) >= 6               # a full skill set
     # ...and how the person works, the attributes beside the skills.
@@ -127,7 +128,7 @@ def test_cost_comparison_names_five_roles_lead_role_first(monkeypatch):
     assert work["heading"] == "How Each Professional Works"
     assert any("fluent, professional English" in b for b in work["items"])
     assert d["badge"] == fa._TM_COST_BADGE and d["_worksheet"]
-    covers = next(s for s in d["sections"] if s["heading"] == "What the Hourly Rate Covers")
+    covers = next(s for s in d["sections"] if s["heading"] == "What the Monthly Rate Covers")
     assert "confirmed for the specific role" in covers["items"][-1]
     assert "Sources" not in [s["heading"] for s in d["sections"]]
     assert "Here's" not in json.dumps(d)
