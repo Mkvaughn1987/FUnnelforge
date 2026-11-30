@@ -37269,8 +37269,7 @@ def enroll_contacts_in_newsletter(contacts: list, nl: dict, start_step: int = No
             except Exception:
                 _qd = None
             if _qd and _nl_is_holiday(_qd):
-                parked.append(q.get("id"))
-                continue
+                parked.append(q)
         if st_q in ("pending", "sent"):
             live.add(em_q)
     new, again, seen = [], [], set()
@@ -37292,13 +37291,30 @@ def enroll_contacts_in_newsletter(contacts: list, nl: dict, start_step: int = No
         else:
             seen.add(em)
             new.append(dict(c, email=em))
-    if parked and _FUNNELFORGE_OK and _ffc is not None:
+    if parked:
+        # Re-plan in place (same id, new date): the queue's fallback writer
+        # skips a new item whose id is already there, even a cancelled one.
         try:
-            _ffc.cancel_queue_items([i for i in parked if i], _user_queue_path())
+            _pl = _nl_day_load()
+            for q in parked:
+                try:
+                    _d = datetime.fromisoformat(q["send_dt"]).date()
+                    _pl[_d] = max(0, _pl.get(_d, 0) - 1)
+                except Exception:
+                    pass
+            _pb = _nl_next_open_day(_nl_step_date(nl, int(parked[0].get("_step_idx", 0))))
+            _po = _nl_plan_offsets(_pb, [q.get("id") for q in parked], load=_pl)
+            for q in parked:
+                _nd = _nl_next_open_day(_add_business_days(_pb, _po[q.get("id")]))
+                _old = datetime.fromisoformat(q["send_dt"])
+                q["send_dt"] = datetime(_nd.year, _nd.month, _nd.day, _old.hour,
+                                        _old.minute).isoformat()
+                q["nl_offset"] = _po[q.get("id")]
+            _queue_write_back(_user_queue_path(), parked, _load_queue())
             _invalidate_queue_cache()
             _t("replanned_off_holiday", len(parked))
-        except Exception:
-            pass
+        except Exception as ex:
+            print(f"[NLEnroll] holiday re-plan failed: {ex}", flush=True)
     if not new and not again:
         return tally
     steps = nl.get("emails") or []

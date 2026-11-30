@@ -121,36 +121,36 @@ def test_enroll_requeues_lost_and_replans_holiday(monkeypatch):
     nl = _nl()
     nl["contacts"] = [{"email": "lost@x.com"}, {"email": "xmas@x.com"},
                       {"email": "ok@x.com"}]
-    cancelled, queued = [], []
+    queued, written = [], []
+    xmas = {"id": "x1", "campaign": nl["name"], "to": "xmas@x.com", "status": "pending",
+            "nl_rolling": True, "_step_idx": 0, "send_dt": "2026-12-25T09:10:00"}
     monkeypatch.setattr(fa, "is_on_dnc", lambda e: False)
     monkeypatch.setattr(fa, "_emails_mid_campaign", lambda: set())
     monkeypatch.setattr(fa, "save_campaign", lambda c: (_ for _ in ()).throw(AssertionError))
     monkeypatch.setattr(fa, "_user_today", lambda cfg=None: date(2026, 11, 30))
-    monkeypatch.setattr(fa, "_nl_day_load", lambda: {})
+    monkeypatch.setattr(fa, "_nl_day_load", lambda: {date(2026, 12, 25): 1})
+    monkeypatch.setattr(fa, "_nl_daily_cap", lambda: 100)
     monkeypatch.setattr(fa, "_invalidate_queue_cache", lambda: None)
+    monkeypatch.setattr(fa, "_user_queue_path", lambda: None)
+    monkeypatch.setattr(fa, "_queue_write_back",
+                        lambda qp, touched, fb: written.extend(dict(t) for t in touched))
     monkeypatch.setattr(fa, "_load_queue", lambda: [
-        {"id": "x1", "campaign": nl["name"], "to": "xmas@x.com", "status": "pending",
-         "nl_rolling": True, "send_dt": "2026-12-25T09:10:00"},
+        xmas,
         {"id": "x2", "campaign": nl["name"], "to": "ok@x.com", "status": "sent",
          "send_dt": "2026-12-01T09:10:00"},
         {"id": "x3", "campaign": nl["name"], "to": "lost@x.com", "status": "cancelled",
          "send_dt": "2026-12-01T09:10:00"}])
-
-    class _F:
-        @staticmethod
-        def cancel_queue_items(ids, path):
-            cancelled.extend(ids)
-            return len(ids)
-    monkeypatch.setattr(fa, "_FUNNELFORGE_OK", True)
-    monkeypatch.setattr(fa, "_ffc", _F)
-    monkeypatch.setattr(fa, "_user_queue_path", lambda: None)
     monkeypatch.setattr(fa, "queue_campaign_emails",
                         lambda camp, **k: queued.append(sorted(c["email"] for c in camp["contacts"]))
                         or len(camp["contacts"]))
     t = fa.enroll_contacts_in_newsletter(nl["contacts"], nl)
-    assert cancelled == ["x1"] and t["replanned_off_holiday"] == 1
-    assert queued == [["lost@x.com", "xmas@x.com"]] and t["requeued"] == 2
-    assert t["skipped_duplicate"] == 1 and "enrolled" not in t
+    # The Christmas send keeps its id and moves to Dec 1 (room there), same time.
+    assert [w["id"] for w in written] == ["x1"]
+    assert written[0]["send_dt"] == "2026-12-01T09:10:00"
+    assert t["replanned_off_holiday"] == 1
+    # Only the lost one is queued again; xmas and ok are live.
+    assert queued == [["lost@x.com"]] and t["requeued"] == 1
+    assert t["skipped_duplicate"] == 2 and "enrolled" not in t
 
 
 def test_holidays():
