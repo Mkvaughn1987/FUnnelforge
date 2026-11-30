@@ -65981,7 +65981,9 @@ def _jway_render(d: dict, contact_name: str) -> str:
             f"<li style='{_LI}'><strong style='color:#082139;'>{_esc(a)}</strong> "
             f"{_esc(b.replace('{co}', _co))}</li>" for a, b in _TM_NL_FINE_PRINT)
         out.append(_head(_TM_NL_FINE_PRINT_HEADING)
-                   + f"<ol style='margin:0 0 6px 0;padding:0 0 0 22px;'>{_steps}</ol>")
+                   + f"<ol style='margin:0 0 6px 0;padding:0 0 0 22px;'>{_steps}</ol>"
+                   + f"<p style='{_PH}margin-top:8px;font-weight:bold;"
+                   f"color:#082139;'>{_esc(_TM_NL_FINE_PRINT_CLOSE)}</p>")
         if d.get("candidates"):
             out.append(_head(_TM_NL_CANDIDATES_HEADING))
             for c in d.get("candidates") or []:
@@ -66958,6 +66960,8 @@ _TM_NL_FINE_PRINT = (   # Mike's five steps, 2026-11-30
     ("We handle the rest.", "{co} takes care of payroll, HR, insurance, PTO, "
      "the laptop and the internet connection."),
 )
+_TM_NL_FINE_PRINT_CLOSE = ("You pay nothing until you decide to hire one of our "
+                           "candidates. It is 100% free, with nothing to lose.")
 _TM_NL_CANDIDATES_HEADING = "Candidates on the market"
 # Two monthly levels in the newsletter (Mike, 2026-11-29): the rate card's
 # upper roles (engineers, CAD/BIM, estimators, developers, accountants,
