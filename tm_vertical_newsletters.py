@@ -51,6 +51,12 @@ VERTICALS = (
 
 KEYS = tuple(v[0] for v in VERTICALS)
 NAMES = {v[0]: v[1] for v in VERTICALS}
+# How an issue names the industry: "Why hire for Construction in the
+# Philippines now".
+LABELS = {"recruitment": "Staffing & Recruiting", "construction": "Construction",
+          "engineering": "Engineering", "logistics": "Logistics",
+          "property_management": "Property Management",
+          "home_care": "Home Healthcare"}
 
 # A graduate's first issue is at least this many days after their last
 # outbound email, so the newsletter never lands on the heels of email 5.

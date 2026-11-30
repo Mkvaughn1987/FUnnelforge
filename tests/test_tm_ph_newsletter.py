@@ -1,47 +1,57 @@
 """ThriveModal's Organic newsletter is about the Philippines offshore market,
-with the logo block top right instead of Arena's full-width banner, and never
+with a ThriveModal header across the top instead of Arena's full-width banner, and never
 says "nonfarm" (Mike, 2026-10-16). Arena's Organic render is unchanged."""
 import flowdrip_app as fa
 
 PH = {
-    "ph": True, "company": "Thrivemodal", "month_year": "November 2026",
+    "ph": True, "company": "ThriveModal", "month_year": "November 2026",
+    "industry": "Construction",
     "intro": "More U.S. firms are hiring in the Philippines.",
-    "ph_numbers": ["IT-BPM employed **1.8M** people in 2025"],
+    "why_hire": ["Contractors face a **1.8M** worker gap in 2026",
+                 "U.S. payrolls added 29,000 jobs"],
     "ph_source_url": "https://example.org/ibpap",
     "movers": ["**A freight broker** opened a Cebu desk"],
-    "role_spotlight": {"role": "AP Clerk", "what": "Processes invoices.",
-                       "bullets": ["Tools: QuickBooks"], "us_wage": "$23/hr (BLS)",
-                       "ph_rate": "$9-$11/hr"},
-    "why_now": ["U.S. nonfarm payrolls added **29,000** jobs"],
     "quick_answer": {"question": "Is my data safe?", "answer": "Yes, with controls."},
-    "candidates": [],
+    "candidates": [{"role": "Project Coordinator",
+                    "bullets": ["Experience: 5+ years", "- Tools: Procore"],
+                    "salary": "$1,855 a month"}],
 }
 
 
-def test_ph_render_has_corner_logo_and_sections(monkeypatch):
+def test_ph_render_layout(monkeypatch):
+    """Mike, 2026-11-29: header across the top, Why hire for <industry>,
+    no Philippines by the Numbers / Role Spotlight / Why Now, Candidates on
+    the market as a title plus real bullets with monthly pay."""
     monkeypatch.setattr(fa, "_SALES_MODE", True)
     html = fa._jway_render(dict(PH), "Mike")
-    assert "thrivemodal_logo_email.png" in html and "align='right'" in html
-    assert "jway_banner.png" not in html
-    assert "MARKET NOTE &middot; NOVEMBER 2026" in html and "white-space:nowrap" in html
-    assert "Thrivemodal places dedicated, full-time Filipino professionals" in html
-    assert ("Inside:</strong> Philippines by the Numbers &middot; Who's Moving Offshore"
-            " &middot; Role Spotlight &middot; Why Now &middot; Quick Answer") in html
-    assert html.index("align='right'") < html.index("Hi {FirstName},")
-    assert "Role Spotlight</p>" in html and ">AP Clerk</p>" in html
-    assert "With Thrivemodal" in html
-    # Mike, 2026-11-29: no underlined or bolded copy, rates monthly.
+    assert "thrivemodal_logo_email.png" in html and "align='right'" not in html
+    assert html.index("thrivemodal_logo_email.png") < html.index("Hi {FirstName},")
+    assert "MARKET NOTE &middot; NOVEMBER 2026" in html
+    assert "Why hire for Construction in the Philippines now" in html
+    for gone in ("Philippines by the Numbers", "Role Spotlight", "Why Now",
+                 "Inside:", "Candidate Profiles", "Profile A", "Estimated rate"):
+        assert gone not in html, gone
+    assert "Candidates on the market" in html and ">Project Coordinator</p>" in html
+    assert "<li" in html and ">Tools: Procore</li>" in html and "- Tools" not in html
+    assert "Monthly pay: $1,855 a month, all-in" in html and "laptop" in html
     assert "text-decoration:underline" not in html and "<u>" not in html
-    assert "1.8M" in html and "<strong>1.8M</strong>" not in html
-    assert "$3,987 a month" in html                 # $23/hr U.S. median
-    assert "laptop" in html and "internet" in html
-    assert "nonfarm" not in html.lower() and "U.S. payrolls added" in html
+    assert "<strong>1.8M</strong>" not in html and "1.8M" in html
+    # Every list item carries the same font as the paragraphs.
+    assert html.count("<li style='margin:0 0 6px 0;padding:0;font-family:Arial") == html.count("<li")
+    assert "nonfarm" not in html.lower()
 
 
-def test_inside_line_lists_only_present_sections(monkeypatch):
-    monkeypatch.setattr(fa, "_SALES_MODE", True)
-    html = fa._jway_render(dict(PH, movers=[], why_now=[]), "Mike")
-    assert "Who's Moving Offshore" not in html and "Why Now" not in html
+def test_monthly_pay_levels(monkeypatch):
+    monkeypatch.setattr(fa, "_tm_our_monthly", lambda r="", base=None:
+                        2400 if "CAD" in r else 2000)
+    assert fa._tm_nl_monthly_pay("CAD Drafter") == "$2,376 a month"
+    assert fa._tm_nl_monthly_pay("AP Clerk") == "$1,855 a month"
+
+
+def test_industry_label():
+    assert fa._tm_nl_industry("General Contractors", "", "ThriveModal Construction Note")         == "Construction"
+    assert fa._tm_nl_industry("staffing", "Staffing Agencies", "x") == "Staffing & Recruiting"
+    assert fa._tm_nl_industry("Insurance Agencies", "", "Insure Note") == "Insurance Agencies"
 
 
 def test_ph_prompt_is_about_the_philippines_and_keeps_the_rules(monkeypatch):
@@ -51,7 +61,8 @@ def test_ph_prompt_is_about_the_philippines_and_keeps_the_rules(monkeypatch):
                            plan, 0, "", "", "PLAYBOOK TEXT")
     assert "PHILIPPINES OFFSHORE MARKET" in p and "NOT written for staffing firms" in p
     assert "small and mid-sized U.S. businesses" in p
-    assert plan["role"] in p and plan["objection"] in p
+    assert plan["objection"] in p and "ROLE SPOTLIGHT" not in p
+    assert '"why_hire"' in p and '"ph_numbers"' not in p and '"why_now"' not in p
     assert "up to 60-70%" in p and "retention" in p and "PLAYBOOK TEXT" in p
     assert 'Never write the word "nonfarm"' in p
     assert '"candidates":[]' in p
@@ -89,9 +100,9 @@ def test_generator_strips_cite_tags(monkeypatch):
     monkeypatch.setattr(fa, "_SALES_MODE", True)
     monkeypatch.setattr(fa, "_is_thrivemodal", lambda cfg=None: True)
     monkeypatch.setattr(fa, "_thrivemodal_playbook_text", lambda cfg=None: "")
-    monkeypatch.setattr(fa, "_tm_profile_rate", lambda client, t: "$2,000/month")
+    monkeypatch.setattr(fa, "_tm_our_monthly", lambda r="", base=None: 2000)
     reply = dict(PH, ph=None, company=None, month_year=None, subject="Big year",
-                 ph_numbers=['Workforce hit <cite index="10-1">1.9 million in 2025</cite>.'],
+                 why_hire=['Workforce hit <cite index="10-1">1.9 million in 2025</cite>.'],
                  candidates=[{"label": "Profile A", "role": "AP Clerk", "bullets": []}])
     msg = types.SimpleNamespace(content=[types.SimpleNamespace(text=json.dumps(reply))])
     monkeypatch.setattr(fa, "_claude_create_with_retry", lambda *a, **k: msg)
@@ -99,5 +110,5 @@ def test_generator_strips_cite_tags(monkeypatch):
         None, {}, "Market Note", "Thrivemodal", "Offshore Staffing", "", "",
         "November 2026", "Mike", 0, "", year=2026, month=11, step_idx=1)
     assert "cite" not in html and "1.9 million in 2025" in html
-    assert ">Estimated rate</td>" in html and "$2,000 a month, all-in" in html
-    assert "MARKET NOTE &middot; NOVEMBER 2026" in html and ">With Thrivemodal</td>" in html
+    assert "Monthly pay: $1,855 a month, all-in" in html
+    assert "MARKET NOTE &middot; NOVEMBER 2026" in html and "AP Clerk" in html

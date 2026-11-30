@@ -65916,43 +65916,22 @@ def _jway_render(d: dict, contact_name: str) -> str:
         return _no_nonfarm(html) if _SALES_MODE else html
 
     if d.get("ph"):
-        # ThriveModal: logo block floated top right beside the greeting (a
-        # right-aligned table wraps in Outlook too), then the Philippines
-        # market sections. No full-width banner.
-        _co = d.get("company") or "Thrivemodal"
-        _has = [lbl for key, lbl in _TM_PH_SECTIONS if d.get(key)]
-        if d.get("candidates"):
-            _has.append(_TM_PROFILES_HEADING)
-        _S = "font-family:Arial,Helvetica,sans-serif;"
-        out = [
-            "<table align='right' role='presentation' cellpadding='0' cellspacing='0' "
-            "border='0' width='240' style='width:240px;margin:0 0 12px 20px;"
-            "border-collapse:collapse;'><tr><td style='padding:2px 0 0 0;'>"
-            f"<img src='{_TM_PH_LOGO_URL}' width='200' alt='{_esc(_co)}' "
-            "style='display:block;width:200px;height:auto;border:0;margin:0 0 8px 0;' />"
-            f"<p style='margin:0 0 4px 0;{_S}font-size:10px;font-weight:bold;"
-            "letter-spacing:1px;white-space:nowrap;color:#082139;'>MARKET NOTE &middot; "
-            f"{_esc((d.get('month_year') or '').upper())}</p>"
-            f"<p style='margin:0 0 6px 0;{_S}font-size:12px;line-height:1.45;color:#555;'>"
-            f"{_esc(_co)} places dedicated, full-time Filipino professionals with "
-            "U.S. companies to run back-office, operations and customer support work.</p>"
-            + (f"<p style='margin:0;{_S}font-size:12px;line-height:1.55;color:#555;'>"
-               "<strong style='color:#082139;'>Inside:</strong> "
-               + " &middot; ".join(_esc(x) for x in _has) + "</p>" if _has else "")
-            + "</td></tr></table>",
-            f"<p style='{P}'>Hi {{FirstName}},</p>",
-        ]
-        # Mike, 2026-11-29: "this looks so disorganized and ugly. The
-        # bolding underlining everything". One text size, headings as small
-        # navy capitals over a thin rule (no underline), no **bold** inside
-        # the copy, the spotlight and the profiles as tidy label/value
-        # tables, and rates monthly with what the rate covers.
-        _PH = ("margin:0 0 12px 0;font-family:Arial,Helvetica,sans-serif;"
-               "font-size:14px;line-height:1.6;color:#333;")
+        # ThriveModal Market Note (Mike, 2026-11-29): one ThriveModal header
+        # across the top (no side box), one font and size for every line,
+        # headings as small navy capitals over a thin rule (no underline),
+        # no **bold** inside the copy. Sections: Why hire for <industry> in
+        # the Philippines now (2 bullets), Who's Moving Offshore, Quick
+        # Answer, Candidates on the market (title, then real bullets, with
+        # one of two monthly pay levels).
+        _co = d.get("company") or "ThriveModal"
+        _F = "font-family:Arial,Helvetica,sans-serif;"
+        _PH = f"margin:0 0 12px 0;{_F}font-size:14px;line-height:1.6;color:#333;"
         _HD = ("clear:both;margin:26px 0 10px 0;padding:0 0 6px 0;"
-               "border-bottom:1px solid #E3E8EF;font-family:Arial,Helvetica,"
-               "sans-serif;font-size:11px;font-weight:bold;letter-spacing:1.2px;"
-               "text-transform:uppercase;color:#005EB8;")
+               f"border-bottom:1px solid #E3E8EF;{_F}font-size:11px;"
+               "font-weight:bold;letter-spacing:1.2px;text-transform:uppercase;"
+               "color:#005EB8;")
+        _LI = (f"margin:0 0 6px 0;padding:0;{_F}font-size:14px;line-height:1.6;"
+               "color:#333;")
 
         def _txt(x):
             return _esc(re.sub(r"\*\*(.+?)\*\*", r"\1", str(x or "")))
@@ -65960,88 +65939,42 @@ def _jway_render(d: dict, contact_name: str) -> str:
         def _head(label):
             return f"<p style='{_HD}'>{_esc(label)}</p>"
 
-        def _list(items):
-            lis = "".join(
-                f"<li style='margin:0 0 8px 0;padding:0;font-family:Arial,"
-                f"Helvetica,sans-serif;font-size:14px;line-height:1.6;"
-                f"color:#333;'>{_txt(x)}</li>" for x in (items or []) if x)
+        def _list(items, raw=False):
+            lis = "".join(f"<li style='{_LI}'>{x if raw else _txt(x)}</li>"
+                          for x in (items or []) if x)
             return (f"<ul style='margin:0 0 6px 0;padding:0 0 0 20px;'>{lis}</ul>"
                     if lis else "")
 
-        def _rows(pairs):
-            trs = "".join(
-                "<tr><td valign='top' width='130' style='width:130px;padding:5px "
-                "12px 5px 0;font-family:Arial,Helvetica,sans-serif;font-size:12px;"
-                "line-height:1.5;color:#6B7785;'>" + _esc(k) + "</td>"
-                "<td valign='top' style='padding:5px 0;font-family:Arial,"
-                "Helvetica,sans-serif;font-size:14px;line-height:1.5;color:#333;'>"
-                + v + "</td></tr>" for k, v in pairs if v)
-            return ("<table role='presentation' cellpadding='0' cellspacing='0' "
-                    "border='0' width='100%' style='border-collapse:collapse;'>"
-                    + trs + "</table>") if trs else ""
-
-        def _pairs(lines):
-            out_p = []
-            for ln in lines or []:
-                t = str(ln or "").strip().lstrip("-").strip()
-                if not t:
-                    continue
-                if ":" in t:
-                    k, _, v = t.partition(":")
-                    v = v.strip()
-                    out_p.append((k.strip(), _txt(v[:1].upper() + v[1:])))
-                else:
-                    out_p.append(("", _txt(t)))
-            return out_p
-
-        def _monthly(text):
-            # "$22.86/hr" -> "$3,962 a month" (2,080 hours a year).
-            def _m(mm):
-                v = float(mm.group(1).replace(",", "")) * _TM_HOURS_PER_YEAR / 12
-                return f"${v:,.0f} a month"
-            return re.sub(r"\$\s?([\d,]+(?:\.\d+)?)\s*(?:/\s?hr|per hour|an hour)",
-                          _m, str(text or ""))
-
-        def _rate(text):
-            t = str(text or "").strip()
-            t = re.sub(r"(?i)^estimated rate:\s*", "", t)
-            t = re.sub(r"/month\b", " a month", t)
-            if t and "all-in" not in t:
-                t += ", all-in"
-            return t
-
-        _cov = (f"<br><span style='font-size:12px;color:#6B7785;'>Covers "
-                f"{_esc(_TM_RATE_INCLUDES)}.</span>")
+        out = [
+            "<table role='presentation' cellpadding='0' cellspacing='0' "
+            "border='0' width='100%' style='border-collapse:collapse;"
+            "margin:0 0 18px 0;'><tr><td style='padding:0 0 12px 0;"
+            "border-bottom:2px solid #082139;'>"
+            f"<img src='{_TM_PH_LOGO_URL}' width='190' alt='{_esc(_co)}' "
+            "style='display:block;width:190px;height:auto;border:0;"
+            "margin:0 0 8px 0;' />"
+            f"<p style='margin:0;{_F}font-size:11px;font-weight:bold;"
+            "letter-spacing:1.2px;color:#082139;'>MARKET NOTE &middot; "
+            f"{_esc((d.get('month_year') or '').upper())}</p>"
+            "</td></tr></table>",
+            f"<p style='{_PH}'>Hi {{FirstName}},</p>",
+        ]
         if d.get("intro"):
             out.append(f"<p style='{_PH}'>{_txt(d['intro'])}</p>")
         out.append(f"<p style='{_PH}'>If I missed anything or you want to dig "
                    f"into something further, just let me know. Happy to "
                    f"discuss.</p>")
-        if d.get("ph_numbers"):
-            out.append(_head("Philippines by the Numbers") + _list(d["ph_numbers"]))
+        if d.get("why_hire"):
+            _ind = (d.get("industry") or "").strip()
+            out.append(_head(f"Why hire for {_ind} in the Philippines now"
+                             if _ind else "Why hire in the Philippines now")
+                       + _list(d["why_hire"]))
             if (d.get("ph_source_url") or "").strip().startswith("http"):
                 out.append(f"<p style='{_PH}font-size:12px;color:#6B7785;'>"
                            f"Source: <a href='{_esc(d['ph_source_url'])}' "
                            f"style='color:#005EB8;'>read the article</a></p>")
         if d.get("movers"):
             out.append(_head("Who's Moving Offshore") + _list(d["movers"]))
-        rs = d.get("role_spotlight")
-        if isinstance(rs, dict) and rs.get("role"):
-            out.append(_head("Role Spotlight"))
-            out.append(f"<p style='{_PH}margin-bottom:4px;font-size:16px;"
-                       f"font-weight:bold;color:#082139;'>{_esc(rs['role'])}</p>")
-            if rs.get("what"):
-                out.append(f"<p style='{_PH}'>{_txt(rs['what'])}</p>")
-            _rp = _pairs(rs.get("bullets"))
-            if (rs.get("us_wage") or "").strip():
-                _rp.append(("U.S. median pay", _txt(re.sub(
-                    r"(a month) median", r"", _monthly(rs["us_wage"].strip())))))
-            if (rs.get("ph_rate") or "").strip():
-                _rp.append((f"With {_co}", "<strong style='color:#082139;'>"
-                            + _esc(_rate(rs["ph_rate"])) + "</strong>" + _cov))
-            out.append(_rows(_rp))
-        if d.get("why_now"):
-            out.append(_head("Why Now") + _list(d["why_now"]))
         qa = d.get("quick_answer")
         if isinstance(qa, dict) and qa.get("answer"):
             out.append(_head("Quick Answer"))
@@ -66050,23 +65983,28 @@ def _jway_render(d: dict, contact_name: str) -> str:
                            f"color:#082139;'>{_esc(qa['question'])}</p>")
             out.append(f"<p style='{_PH}'>{_txt(qa['answer'])}</p>")
         if d.get("candidates"):
-            out.append(_head(_TM_PROFILES_HEADING))
+            out.append(_head(_TM_NL_CANDIDATES_HEADING))
             for c in d.get("candidates") or []:
-                _t = " &middot; ".join(_esc(x) for x in
-                                       (c.get("label"), c.get("role")) if x)
-                _cp = _pairs(c.get("bullets"))
+                _title = (c.get("role") or c.get("label") or "").strip()
+                if not _title:
+                    continue
+                _b = []
+                for ln in c.get("bullets") or []:
+                    t = str(ln or "").strip().lstrip("-#*").strip()
+                    if not t:
+                        continue
+                    if ":" in t:
+                        k, _, v = t.partition(":")
+                        v = v.strip()
+                        _b.append(f"{_esc(k.strip())}: {_txt(v[:1].upper() + v[1:])}")
+                    else:
+                        _b.append(_txt(t))
                 if (c.get("salary") or "").strip():
-                    _cp.append(("Estimated rate", "<strong style='color:#082139;'>"
-                                + _esc(_rate(c["salary"])) + "</strong>" + _cov))
-                out.append(
-                    "<table role='presentation' cellpadding='0' cellspacing='0' "
-                    "border='0' width='100%' style='border-collapse:separate;"
-                    "margin:0 0 12px 0;background:#F7F9FC;border:1px solid "
-                    "#E3E8EF;border-radius:8px;'><tr><td style='padding:14px "
-                    "16px;'>"
-                    f"<p style='margin:0 0 6px 0;font-family:Arial,Helvetica,"
-                    f"sans-serif;font-size:15px;font-weight:bold;color:#082139;'>"
-                    f"{_t}</p>" + _rows(_cp) + "</td></tr></table>")
+                    _b.append(f"Monthly pay: {_esc(c['salary'].strip())}, all-in "
+                              f"(covers {_esc(_TM_RATE_INCLUDES)})")
+                out.append(f"<p style='{_PH}margin:16px 0 4px 0;font-weight:bold;"
+                           f"color:#082139;'>{_esc(_title)}</p>"
+                           + _list(_b, raw=True))
         return _close(out)
 
     _sector = (d.get("sector") or "").strip()
@@ -66997,11 +66935,43 @@ def _jway_sales_prompt(sector: str, niche: str, region: str, month_year: str,
 # (Mike, 2026-10-16): the BLS jobs-report layout read as a staffing-industry
 # market update. U.S. labor data survives only as the two "Why Now" bullets.
 _TM_PH_LOGO_URL = f"{_PUBLIC_ORIGIN}/static/thrivemodal_logo_email.png"
-_TM_PH_SECTIONS = (("ph_numbers", "Philippines by the Numbers"),
+# Mike, 2026-11-29: no Philippines by the Numbers, Role Spotlight or Why
+# Now. The issue opens on "Why hire for <industry> in the Philippines now"
+# (2 bullets), then Who's Moving Offshore, Quick Answer and Candidates on
+# the market.
+_TM_PH_SECTIONS = (("why_hire", "Why Hire Now"),
                    ("movers", "Who's Moving Offshore"),
-                   ("role_spotlight", "Role Spotlight"),
-                   ("why_now", "Why Now"),
                    ("quick_answer", "Quick Answer"))
+_TM_NL_CANDIDATES_HEADING = "Candidates on the market"
+# Two monthly levels in the newsletter (Mike, 2026-11-29): the rate card's
+# upper roles (engineers, CAD/BIM, estimators, developers, accountants,
+# analysts, EAs: $2,100+) show the higher figure, everyone else the lower.
+_TM_NL_PAY_LOW = 1855
+_TM_NL_PAY_HIGH = 2376
+
+
+def _tm_nl_monthly_pay(role: str) -> str:
+    """'$1,855 a month' or '$2,376 a month' for a newsletter candidate."""
+    try:
+        high = _tm_our_monthly(role or "") >= 2100
+    except Exception:
+        high = False
+    return f"${(_TM_NL_PAY_HIGH if high else _TM_NL_PAY_LOW):,} a month"
+
+
+def _tm_nl_industry(sector: str, niche: str = "", name: str = "") -> str:
+    """The industry a ThriveModal issue is for, as its heading names it:
+    the vertical's own label when the newsletter is one of them, else the
+    niche or sector as written."""
+    try:
+        import tm_vertical_newsletters as tvn
+        for txt in (name, niche, sector):
+            k = tvn.resolve(txt)
+            if k:
+                return tvn.LABELS[k]
+    except Exception:
+        pass
+    return (niche or sector or "your industry").strip()
 
 
 def _tm_ph_reader(sector: str) -> str:
@@ -67016,17 +66986,18 @@ def _tm_ph_reader(sector: str) -> str:
 
 def _jway_ph_prompt(company: str, sector: str, month_year: str, plan: dict,
                     n_profiles: int, recommendations: str, topic: str,
-                    playbook: str) -> str:
+                    playbook: str, industry: str = "") -> str:
     """The ThriveModal Organic issue: the Philippines offshore market, sourced
     by web search, in the JSON shape _jway_render_ph reads."""
     reader = _tm_ph_reader(sector)
+    industry = (industry or sector or "their industry").strip()
     if n_profiles > 0:
         _cands = (
             '"candidates":['
             + ",".join(
-                f'{{"label":"Profile {chr(65 + i)}","role":"specific job title",'
+                f'{{"role":"specific job title",'
                 f'"bullets":["Experience: N+ years ...","Tools: (real U.S. software) ...",'
-                f'"Handles: ...","Schedule: U.S. business hours"],"salary":""}}'
+                f'"Handles: ..."],"salary":""}}'
                 for i in range(n_profiles))
             + '],')
         _cand_rule = "\n" + _tm_profiles_rules(reader, n_profiles, recommendations) + "\n"
@@ -67056,7 +67027,6 @@ def _jway_ph_prompt(company: str, sector: str, month_year: str, plan: dict,
         f"Prefer figures from the last 12 months and say which year each "
         f"covers. NEVER invent a number, company or announcement; if one is "
         f"not found, drop that bullet.\n"
-        f"ROLE SPOTLIGHT this month: {plan['role']}.\n"
         f"QUICK ANSWER this month: \"{plan['objection']}\" "
         f"{_TM_NL_ANSWER_HINTS.get(plan['objection'], '')}\n\n"
         f"Follow the playbook below for every claim about {company} or its "
@@ -67081,11 +67051,9 @@ def _jway_ph_prompt(company: str, sector: str, month_year: str, plan: dict,
         f"Return ONLY valid JSON:\n{{"
         f'"subject":"specific subject about the Philippines market this month, no month name",'
         f'"intro":"2 short, warm first-person sentences tied to {month_year} leading into what is in this issue. Do NOT greet by name; a Hi {{FirstName}}, line is added automatically",'
-        f'"ph_numbers":["EXACTLY 4 bullets, each a REAL recent figure on the Philippines outsourcing INDUSTRY AS A WHOLE (workforce size, revenue, growth, new seats, which service lines are growing, share of the economy), with the year it covers and why it matters. No individual company here; companies belong in movers. **bold** the key number"],'
-        f'"ph_source_url":"the real URL of the main source for those figures, or empty string",'
+        f'"why_hire":["EXACTLY 2 bullets on why {industry} companies are hiring in the Philippines NOW: each one a REAL, recent, sourced reason specific to {industry} (a U.S. hiring shortage or cost pressure in {industry} roles, or Philippine talent and growth in the work {industry} companies send offshore), with the year it covers. No individual company here; companies belong in movers"],'
+        f'"ph_source_url":"the real URL of the main source for those reasons, or empty string",'
         f'"movers":["EXACTLY 3 bullets on REAL, recent moves: a named U.S. company or industry that opened, grew or announced a Philippines team, what roles, and when; **bold** the company or industry"],'
-        f'"role_spotlight":{{"role":"{plan["role"]}","what":"2 sentences on what this person handles day to day for a U.S. company","bullets":["Tools: real U.S. software this role uses","What to look for: ...","Why it moves offshore well: ..."],"us_wage":"REAL U.S. median hourly wage for this role with its source, e.g. $23.10/hr (BLS, May 2025), or empty string"}},'
-        f'"why_now":["EXACTLY 2 bullets of REAL recent U.S. labor-market figures (wages, openings or hiring difficulty for office and operations roles) and why they push companies to look offshore; **bold** the key number"],'
         f'"quick_answer":{{"question":"{plan["objection"]}","answer":"2-3 plain, honest sentences"}},'
         + _cands +
         f'"signoff":"Thank you, and I hope this was helpful!"}}\n'
@@ -67157,10 +67125,12 @@ def _generate_jway_newsletter(client, camp: dict, nl_name: str, company: str,
             year, month = _t.year, _t.month
         plan = _tm_newsletter_plan(" ".join([sector, niche, nl_name]),
                                    year, month, step_idx)
+        _industry = _tm_nl_industry(sector, niche, nl_name)
         prompt = _jway_ph_prompt(company, (niche or sector).strip(), month_year,
                                  plan, 3 if spot_n > 0 else 0, spot_recs,
                                  camp.get("newsletter_topic") or "",
-                                 _thrivemodal_playbook_text())
+                                 _thrivemodal_playbook_text(),
+                                 industry=_industry)
         d = None
         for _attempt in range(2):
             try:
@@ -67190,14 +67160,12 @@ def _generate_jway_newsletter(client, camp: dict, nl_name: str, company: str,
         d = _uncite(d)
         for _c in (d.get("candidates") or []):
             if isinstance(_c, dict):
-                _r = _tm_profile_rate(client, _c.get("role", ""))
-                _c["salary"] = f"Estimated rate: {_r}, all-in" if _r else ""
-        _rs = d.get("role_spotlight")
-        if isinstance(_rs, dict) and _rs.get("role"):
-            # Server-computed, like the profile rates: the model never
-            # quotes ThriveModal's own rate.
-            _r = _tm_profile_rate(client, _rs["role"])
-            _rs["ph_rate"] = _r if _r else ""
+                # Server-set, never the model's: two monthly levels.
+                _c["salary"] = (_tm_nl_monthly_pay(_c.get("role", ""))
+                                if _c.get("role") else "")
+        for _k in ("role_spotlight", "why_now", "ph_numbers"):
+            d.pop(_k, None)
+        d["industry"] = _industry
         d["ph"] = True
         d["month_year"] = month_year
         d["company"] = company
