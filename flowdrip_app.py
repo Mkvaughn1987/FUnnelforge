@@ -18316,8 +18316,9 @@ def queue_campaign_emails(camp: dict, start_step: int = 0) -> int:
                 is_html = True
 
             # Append signature  -  always treated as HTML at this point.
-            # A Working Sequence ends on Mike's own "Mike" line with nothing
-            # after it (his brief, 2026-11-27), so it carries no signature.
+            # A Working Sequence gets its signature later, when an email is
+            # approved into the send queue (tm_working.queue_item), so the
+            # To Approve copy and saved edits never hold it.
             if signature and not camp.get("tm_working"):
                 sig_html = signature.replace("\n", "<br>")
                 full_body = body + "<br><br>" + sig_html.lstrip("<br>")

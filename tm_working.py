@@ -848,6 +848,26 @@ def _local_now(tz_name: str) -> datetime:
         return datetime.now()
 
 
+def signature_html() -> str:
+    """The user's saved signature (Settings) as HTML, or ""."""
+    try:
+        sig = (_ff()._load_signature_text() or "").strip()
+    except Exception:
+        sig = ""
+    return "<br>".join(html.escape(s.strip()) for s in sig.splitlines())
+
+
+def with_signature(body: str) -> str:
+    """The email under "Mike" gets the user's signature (Mike, 2026-11-29).
+    Added only as an approved email enters the send queue, so the To Approve
+    copy, step edits and emails saved for future runs never hold it, and an
+    email approved twice never gets it twice."""
+    sig = signature_html()
+    if not sig or sig in body:
+        return body
+    return body + "<br><br>" + sig
+
+
 def queue_item(row: dict) -> dict:
     """The send-queue item an approved row becomes. Its scheduled time
     stands; one already past goes out in the next minute."""
@@ -861,6 +881,7 @@ def queue_item(row: dict) -> dict:
     if when < now:
         when = now + timedelta(minutes=1)
     item["send_dt"] = when.replace(microsecond=0).isoformat()
+    item["body"] = with_signature(item.get("body") or "")
     item["status"] = "pending"
     item["approved_at"] = datetime.now().isoformat()
     return item

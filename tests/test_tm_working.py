@@ -332,7 +332,7 @@ def test_rendered_emails_are_the_script_word_for_word_plus_one_line(
         body = tw.html_to_text(r["body"])
         assert body == _expected(st, "Dana", "Summit Builders", ln)
         assert r["subject"] == st["subject"]
-        assert body.endswith("\n\nMike")          # no signature after it
+        assert body.endswith("\n\nMike")          # To Approve copy: no signature
         assert "—" not in body and "$" not in body
     assert "headhunt 3 candidates" in tw.html_to_text(rows[0]["body"])
     assert tw.LINE_TOKEN not in rows[0]["body"]
@@ -972,3 +972,21 @@ def test_step_edit_is_saved_for_the_next_run_of_the_sequence(
     assert new[0]["subject"] == "Let's solve your backlog"
     assert tw.html_to_text(new[0]["body"]).startswith("Hi Lee,\n\nMy own opener.")
     assert new[1]["tw_line"] == tw.LINE_PENDING
+
+
+def test_approved_email_gets_the_signature_under_mike_once(monkeypatch):
+    """Mike 2026-11-29: the signature goes under "Mike" on every Working
+    Sequence email, added only as it is approved into the send queue."""
+    fa = tw._ff()
+    monkeypatch.setattr(fa, "_load_signature_text", lambda:
+                        "\n\nMichael Vaughn\nAccount Executive & Offshore Partner\nThriveModal Inc")
+    row = {"id": "x", "body": "Hi Dana,<br><br>Worth a look?<br><br>Mike",
+           "send_dt": "2030-01-01T09:00:00", "send_tz": "", "tw_line": "none"}
+    item = tw.queue_item(row)
+    sig = ("Michael Vaughn<br>Account Executive &amp; Offshore Partner"
+           "<br>ThriveModal Inc")
+    assert item["body"] == row["body"] + "<br><br>" + sig
+    assert row["body"].endswith("Mike")              # To Approve copy untouched
+    assert tw.queue_item(dict(row, body=item["body"]))["body"] == item["body"]
+    monkeypatch.setattr(fa, "_load_signature_text", lambda: "")
+    assert tw.queue_item(row)["body"] == row["body"]
