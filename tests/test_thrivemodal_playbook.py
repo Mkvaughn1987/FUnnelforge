@@ -1074,7 +1074,7 @@ def test_auto_worksheet_is_a_flat_65_percent_saving():
     assert "How Every Candidate Is Vetted" in headings
     # Mike, 2026-11-05: our rate only, one table, no U.S. cost on the page.
     assert "estimated all-inclusive monthly rate" in d["intro"]
-    assert "laptop" in d["intro"] and "benefits" in d["intro"]
+    assert "laptop" in d["intro"] and "benefits" not in d["intro"]  # we do not do benefits (Mike, 2026-12-03)
     assert "Here's" not in repr(d)
     table = next(s for s in d["sections"] if s["heading"] == "The Role and Our Rate")
     assert table["items"][0] == ["Role", "Degree and Credentials", "Skills",
@@ -1155,9 +1155,10 @@ def test_cost_extras_only_repeat_approved_playbook_lines():
     assert "That consistency allows our leadership team" in quote
     assert quote.split('" Kristy')[0].strip('"') in fa._TM_DEF_PROOF.replace("\n", " ")
     covers = " ".join(secs["What the Monthly Rate Covers"]["items"])
-    for word in ("HR", "back office", "benefits", "payroll", "laptop",
+    for word in ("HR", "back office", "payroll", "laptop",
                  "internet", "paid for by us"):
         assert word in covers, word
+    assert "benefits" not in covers  # Mike, 2026-12-03: we do not do benefits
     for b in (secs["What the Monthly Rate Covers"]["items"]
               + secs["How Every Candidate Is Vetted"]["items"]
               + secs["How Each Professional Works"]["items"]):

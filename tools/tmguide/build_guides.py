@@ -24,7 +24,7 @@ assert _m, "rate rule not found in flowdrip_app.py"
 _ns = {}
 exec(_m.group(0), _ns)
 monthly = lambda title: _ns["_tm_rate_group"](title)[1]
-INCLUDES = _ns.get("_TM_RATE_INCLUDES", "HR and back office, benefits, payroll, the laptop and the internet connection")
+INCLUDES = _ns.get("_TM_RATE_INCLUDES", "HR and back office, payroll, the laptop and the internet connection")
 
 E = lambda s: html.escape(s, quote=False)
 def b64(p): return "data:image/png;base64," + base64.b64encode((HERE / p).read_bytes()).decode()

@@ -311,7 +311,7 @@ def test_long_term_nurture_card_emails_say_one_role_is_worth_a_shot():
     assert len(lines) == 4 and len(set(lines)) == 4
     for l in lines:
         assert "$2,000 a month" in l and "cheap" not in l.lower() and "$750" not in l
-        assert "laptop" in l and "internet" in l and "benefits" in l
+        assert "laptop" in l and "internet" in l and "benefits" not in l
     emails = [{"name": f"Step {n} - x", "subject": "",
                "body": "Hi {FirstName},<br><br>Para one.<br><br>Worth a call?",
                "step_type": "email_auto"} for n in range(1, 13)]

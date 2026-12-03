@@ -190,8 +190,10 @@ def test_our_monthly_rate_card():
     assert fa._tm_profile_rate(None, "Bookkeeper, 7 years") == "$2,000/month"
     # Mike, 2026-11-29: say we pay for HR back office, benefits, laptop,
     # internet.
-    for w in ("HR", "back office", "benefits", "laptop", "internet"):
+    # 2026-12-03: "we dont do benefits remove from everything".
+    for w in ("HR", "back office", "laptop", "internet"):
         assert w in fa._TM_RATE_INCLUDES
+    assert "benefits" not in fa._TM_RATE_INCLUDES
 
 
 def test_bls_lookup_asks_for_the_median_only(monkeypatch):

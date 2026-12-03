@@ -544,8 +544,8 @@ client can watch before deciding who to interview.
 The client interviews and chooses the person they want.
 
 Once selected, ThriveModal employs the professional on the client's behalf.
-ThriveModal is the employer of record and handles HR, compliance, payroll,
-benefits and administration in the Philippines. The workstation and IT are
+ThriveModal is the employer of record and handles HR, compliance, payroll
+and administration in the Philippines. The workstation and IT are
 set up before the first day. The person works directly within the client's
 business, using the client's systems, processes and communication tools, on
 the client's schedule in any U.S. time zone, and reports to the client's
@@ -714,7 +714,7 @@ responsibilities, software, industry experience and required skills. A
 biller is recruited as a biller, a bookkeeper as a bookkeeper.
 
 The employment burden is ours. ThriveModal employs the professional and
-handles HR, compliance, payroll, benefits and administration in the
+handles HR, compliance, payroll and administration in the
 Philippines. The client gets one all-inclusive monthly rate and manages the
 work, not the employment.
 
@@ -843,7 +843,7 @@ These terms are published by ThriveModal and may be stated plainly:
 - No cancellation fee.
 - A lifetime free replacement if the placement does not work out.
 - One all-inclusive monthly rate per dedicated professional, invoiced
-  bi-weekly, which covers the person's compensation, benefits, HR,
+  bi-weekly, which covers the person's compensation, HR,
   compliance, payroll administration and ongoing support from our team.
 - ThriveModal is the employer of record for the professional and handles
   Philippine employment compliance.
@@ -5871,7 +5871,7 @@ AICB_CAMPAIGN_TYPES = [
      "Economics) - The cost email, and the only one that states the saving. "
      "Dollar figures in this email are MONTHLY ONLY: state the one approved "
      "figure, most support staff at about $2,000 a month, beside the 'up to' "
-     "percentage, and say that rate covers the HR back office, benefits, "
+     "percentage, and say that rate covers the HR back office, "
      "payroll, the laptop and internet. Never an hourly rate, an annual "
      "salary, a '$60K' figure or any other dollar amount; the candidate "
      "profiles the system adds carry the monthly rates.\n"
@@ -5948,7 +5948,7 @@ AICB_CAMPAIGN_TYPES = [
      "sentence, before the closing question, saying one role is worth "
      "trying: most support staff come in at about $2,000 a month (the "
      "monthly rates on the candidate profiles; the one dollar figure "
-     "approved for this sequence), with HR, benefits, payroll, the laptop "
+     "approved for this sequence), with HR, payroll, the laptop "
      "and internet paid for by us, and the companies that start with one role have mostly "
      "kept adding. Word it differently each time, no hype, never 'cheap'.\n"
      "Step 1 - LinkedIn Connect (delay_days:0, step_type:linkedin) - Week 1. "
@@ -7357,7 +7357,7 @@ _TM_MODEL_EMAILS = [
         "present holds an accredited degree and communicates clearly in "
         "English.",
         "That is one monthly rate, and we pay for everything behind it: the "
-        "HR back office, benefits, payroll, the laptop and the internet.",
+        "HR back office, payroll, the laptop and the internet.",
         "If you haven't tried a Philippines-based hire yet, one role is a "
         "low-cost way to start. Want me to run the numbers on one?")),
     ("Role scope", "A clearer scope for the role", (
@@ -7485,7 +7485,7 @@ _TM_EMAIL_OPENER_RULE = (
     "- THE ONE APPROVED DOLLAR FIGURE is 'most support staff at about "
     "$2,000 a month', the monthly rates on the candidate profiles. It is a "
     "monthly figure, never an hourly one. Wherever it appears, say the "
-    "rate covers the HR back office, benefits, payroll, the laptop and "
+    "rate covers the HR back office, payroll, the laptop and "
     "internet, all paid for by us. Model 4 uses it, and a step line may "
     "ask for it elsewhere; nothing else states a dollar amount.\n"
     "- THE ONBOARDING EMAIL (Model 4, After the candidate joins) is the "
@@ -47744,7 +47744,7 @@ _TM_RATE_GROUPS = (
 _TM_RATE_FLOOR = 1800
 _TM_RATE_CEILING = 2400
 # What the monthly rate pays for, said wherever the rate is.
-_TM_RATE_INCLUDES = ("HR and back office, benefits, payroll, the laptop and "
+_TM_RATE_INCLUDES = ("HR and back office, payroll, the laptop and "
                      "the internet connection")
 
 
@@ -48416,10 +48416,11 @@ def _tm_work_attributes_section() -> dict:
 def _tm_rate_covers_section(quote_line: bool = False) -> dict:
     """`quote_line`: the closing line that the rate is all-inclusive and
     confirmed per role (the cost sheet's only word on how it is priced).
-    Mike, 2026-11-29: say we pay for the HR back office, benefits, laptop
+    Mike, 2026-11-29: say we pay for the HR back office, laptop (benefits
+    dropped 2026-12-03: "we dont do benefits")
     and internet."""
     items = [
-        "Pay, benefits, payroll, HR and the back office. We are the "
+        "Pay, payroll, HR and the back office. We are the "
         "employer of record in the Philippines and we pay for all of it.",
         "The laptop and the internet connection, paid for by us, with the "
         "workstation and IT set up before day one.",
@@ -58363,7 +58364,7 @@ _TM_CUSTOM_PDF_GALLERY = [
     ("What If It Doesn't Work Out?",
      "Plain answers on commitment: no upfront or placement fee, month-to-month, no cancellation fee, lifetime free replacement."),
     ("We Handle the Employment",
-     "We are the employer of record: HR, payroll, benefits, and Philippine compliance. You manage the work, not the paperwork."),
+     "We are the employer of record: HR, payroll and Philippine compliance. You manage the work, not the paperwork."),
     ("Your Hours, Your Time Zone",
      "Your professional works your schedule in any US time zone. How after-hours and overnight shifts work, and why one person is one shift."),
     ("Offshore Myths vs Reality",
@@ -67192,18 +67193,18 @@ _TM_WORTH_A_SHOT_LINES = {
     "tm_twelveweek": (
         "If you have not tried a role like this offshore, it is worth a "
         "look: most support staff come in at about $2,000 a month, with HR, "
-        "benefits, payroll, the laptop and internet all paid for by us, and "
+        "payroll, the laptop and internet all paid for by us, and "
         "the companies that start with one role have mostly kept adding.",
         "One role is a reasonable way to see it for yourself. Most support "
         "staff come in at about $2,000 a month all-in, since we cover the HR "
-        "back office, benefits, laptop and internet, and few companies stop "
+        "back office, laptop and internet, and few companies stop "
         "at one once the first is working.",
         "It is worth trying one role. Most support staff come in at about "
         "$2,000 a month, and that covers everything behind them: HR, "
-        "benefits, payroll, the laptop and internet. The companies that "
+        "payroll, the laptop and internet. The companies that "
         "start there have mostly gone on to add more.",
         "One role is an easy way to find out: most support staff come in "
-        "at about $2,000 a month, with the HR back office, benefits, laptop "
+        "at about $2,000 a month, with the HR back office, laptop "
         "and internet on us, and the companies that start with one have "
         "mostly kept adding.",
     ),

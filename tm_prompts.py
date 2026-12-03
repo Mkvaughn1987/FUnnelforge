@@ -1740,7 +1740,7 @@ SEQUENCE_INFO = {
              "The cost email, the only one that states the saving. Monthly "
              "dollars only: most support staff at about $2,000 a month beside "
              "the 'up to' percentage, and that the rate covers the HR back "
-             "office, benefits, payroll, the laptop and internet. Never an "
+             "office, payroll, the laptop and internet. Never an "
              "hourly or annual figure. Three candidate profiles go in before "
              "the closing question.",
              _COST_PDF),
@@ -1830,7 +1830,7 @@ SEQUENCE_INFO = {
                   "candidate profiles, so each week shows a different reason "
                   "to talk. Profiles go on emails 3, 6 and 9, and two of "
                   "them on the close, each with a worth-a-shot line (most "
-                  "support staff at about $2,000 a month, HR, benefits, "
+                  "support staff at about $2,000 a month, HR, "
                   "laptop and internet included)."),
         "best": "Accounts you want to stay in front of for months, not "
                 "weeks.",
@@ -1946,7 +1946,7 @@ CUSTOM_ANGLES = {
          "keeps. Asks them to confirm or correct it. No pricing."),
         ("The cost email", "The only email that states the saving: the "
          "monthly cost of a U.S. hire beside a dedicated professional in the "
-         "Philippines for the same role, whose rate covers HR, benefits, "
+         "Philippines for the same role, whose rate covers HR, "
          "payroll, the laptop and internet."),
         ("How it works", "How an engagement runs, from defining the role "
          "through their interviews and onboarding."),
