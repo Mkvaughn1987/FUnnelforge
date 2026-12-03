@@ -25,7 +25,7 @@ def _all_pages():
 
 def test_every_page_serves(client):
     pages = _all_pages()
-    assert len(pages) == 17
+    assert len(pages) == 41
     for p in pages:
         rel = p.parent.relative_to(PAGES).as_posix()
         url = "/ThriveModal/" if rel == "." else "/ThriveModal/" + rel + "/"
@@ -52,6 +52,16 @@ def test_folder_without_slash_and_lowercase_redirect(client):
     r = client.get("/thrivemodal/construction/estimator/", follow_redirects=False)
     assert r.headers["location"] == "/ThriveModal/Construction/estimator/"
     assert client.get("/thrivemodal/nope", follow_redirects=False).status_code == 404
+    for low, real in (("logistics", "Logistics"), ("accounting", "Accounting"),
+                      ("healthcare", "Healthcare"),
+                      ("property-management", "PropertyManagement")):
+        r = client.get("/thrivemodal/" + low, follow_redirects=False)
+        assert r.headers["location"] == "/ThriveModal/%s/" % real
+
+
+def test_no_page_links_back_to_claude_artifacts():
+    for p in _all_pages():
+        assert "claude.ai/artifact" not in p.read_text(encoding="utf-8"), p
 
 
 def test_review_route_not_swallowed(client):

@@ -78348,9 +78348,13 @@ try:
     from starlette.staticfiles import StaticFiles as _TMStaticFiles
     _TM_PAGES_DIR = _APP_DIR / "static" / "ThriveModal"
     _TM_PAGE_SECTIONS = {"construction": "Construction", "hr": "HR",
+                         "logistics": "Logistics", "accounting": "Accounting",
+                         "propertymanagement": "PropertyManagement",
+                         "property-management": "PropertyManagement",
+                         "healthcare": "Healthcare",
                          "why": "Why", "guides": "Guides",
                          "calculator": "Calculator", "careers": "Careers"}
-    for _tm_section in _TM_PAGE_SECTIONS.values():
+    for _tm_section in dict.fromkeys(_TM_PAGE_SECTIONS.values()):
         if (_TM_PAGES_DIR / _tm_section).is_dir():
             app.mount(f"/ThriveModal/{_tm_section}",
                       _TMStaticFiles(directory=str(_TM_PAGES_DIR / _tm_section), html=True),
