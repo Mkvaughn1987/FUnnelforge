@@ -112,10 +112,6 @@ FEES = {
     'Marketing & Listing Coordinator': 2758,  # filled n=4
 }
 
-def fee_range(mo):
-    lo = round((mo - 50) / 10) * 10
-    return f"${lo:,} to", f"${lo + 100:,}"
-
 def hdr(t):
     return f'''<div style="height:56px;background:#001D38;color:#fff;padding:0 56px;display:flex;align-items:center;justify-content:space-between;flex-shrink:0"><div style="display:flex;align-items:center;gap:10px"><img src="{MARK}" alt="" style="width:35px;height:26px"><div style="font-size:13px;font-weight:700;letter-spacing:3px">THRIVEMODAL</div></div><div style="font-size:12px;color:#D6E2EE">{E(t)}</div></div>'''
 def ftr(n):
@@ -128,7 +124,7 @@ def card(i, r, extra=""):
     return (f'<div class="card" id="role-{i:02d}"{extra}><div class="main"><div class="num">ROLE {i:02d}</div><h2>{E(title)}</h2>'
             f'<p class="story">{E(story)}</p><ul>{lis}</ul></div>'
             f'<div class="side"><div class="save">AVG MONTHLY FEE</div>'
-            f'<div class="amt" style="font-size:22px;line-height:1.15">{fee_range(mo)[0]}<br>{fee_range(mo)[1]}</div><div class="per">per seat, all in</div></div></div>')
+            f'<div class="amt">{money(mo)}</div><div class="per">per seat, all in</div></div></div>')
 
 def build(key):
     v = V[key]; name = v["name"]; title = f"Top 10 Offshore Roles in {name}"
