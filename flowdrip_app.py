@@ -1169,6 +1169,7 @@ _STATIC_ALLOWLIST = {
     "jway_banner.png",
     "thrivemodal_logo_email.png",
     "inc5000_171_badge.png",
+    "twilio_voice.min.js",  # ix_dialer: vendored @twilio/voice-sdk (Apache-2.0)
 }
 
 # A white-label instance points DRIPDROP_BRAND_LOGO at its own artwork, so its
@@ -1244,6 +1245,9 @@ async def _security_headers_middleware(request, call_next):
         "font-src 'self' https://fonts.gstatic.com data:",
         "img-src 'self' data: blob: https:",
         "connect-src 'self' wss: https:",
+        # ix_dialer: the Twilio Voice SDK plays its ring/hangup sounds from
+        # sdk.twilio.com and the call audio through a blob/MediaStream.
+        "media-src 'self' blob: https://sdk.twilio.com",
         # Block all <iframe> embeds  -  we never use them and any injected
         # iframe would be an attack vector.
         "frame-src 'none'",
@@ -1257,7 +1261,9 @@ async def _security_headers_middleware(request, call_next):
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
     response.headers["Permissions-Policy"] = (
-        "geolocation=(), microphone=(), camera=(), payment=()"
+        # microphone=(self): the browser dialer (ix_dialer) needs the mic.
+        # Only this origin may ask, and the browser still prompts the user.
+        "geolocation=(), microphone=(self), camera=(), payment=()"
     )
     # Override NiceGUI's immutable JS cache for component files. NiceGUI
     # sets `max-age=31536000, immutable` on /_nicegui/.../components/*.js
@@ -8686,6 +8692,68 @@ def _tm_patch_pending(camp_name, step_name, old_subject, subject, body):
     if n:
         _invalidate_queue_cache()
     return n
+
+
+# ── Dialer (ix_dialer): Twilio webhooks + recording playback ─────────────
+# Twilio calls these with form posts signed by the user's Auth Token; the
+# user is found from the dialer identity (From / ?i=), never from a cookie.
+async def _dialer_webhook(request: Request, handler):
+    import ix_dialer as _ixd
+    form = await request.form()
+    params = {k: str(v) for k, v in form.items()}
+    code, body = await asyncio.to_thread(
+        handler, params, request.url.path, request.url.query,
+        request.headers.get("x-twilio-signature", ""))
+    if code == 403:
+        print(f"[Dialer] refused webhook {request.url.path}", flush=True)
+    return Response(body, status_code=code, media_type="text/xml" if body else None)
+
+
+@app.post("/dialer/twilio/voice")
+async def _dialer_voice(request: Request):
+    import ix_dialer as _ixd
+    return await _dialer_webhook(request, _ixd.handle_voice)
+
+
+@app.post("/dialer/twilio/dial-done")
+async def _dialer_dial_done(request: Request):
+    import ix_dialer as _ixd
+    return await _dialer_webhook(request, _ixd.handle_dial_done)
+
+
+@app.post("/dialer/twilio/recording")
+async def _dialer_recording(request: Request):
+    import ix_dialer as _ixd
+    return await _dialer_webhook(request, _ixd.handle_recording)
+
+
+@app.get("/dialer/recording/{rec_sid}.mp3")
+async def _dialer_recording_play(rec_sid: str, request: Request):
+    """Plays a call recording for the signed-in user who made the call.
+    Streams from Twilio with that user's credentials."""
+    import ix_dialer as _ixd
+    email = ""
+    try:
+        email = (app.storage.user.get("email") or "").strip()
+    except Exception:
+        pass
+    if not email:
+        try:
+            u = request.session.get("user", {}) if hasattr(request, "session") else {}
+            email = (u.get("email") if isinstance(u, dict) else "") or ""
+        except Exception:
+            email = ""
+    if not email:
+        return Response(status_code=401)
+    ud = _resolve_user_root(email)
+    if not _ixd.recording_owner_ok(ud, rec_sid):
+        return Response(status_code=404)
+    cfg = _ixd.read_config(ud)
+    code, data = await asyncio.to_thread(_ixd.fetch_recording, cfg, rec_sid)
+    if code != 200:
+        return Response(status_code=404)
+    return Response(data, media_type="audio/mpeg",
+                    headers={"Cache-Control": "private, max-age=3600"})
 
 
 @app.get("/api/v1/tm/hubspot")
@@ -63711,6 +63779,14 @@ def p_ai_settings(s, rf):
             _ixh.render_card(s, rf)
         except Exception as _ixh_ex:
             print(f"[HubSpot] card failed: {_ixh_ex}", flush=True)
+
+    # ── Dialer (ThriveModal) ─────────────────────────────────────────────
+    if _is_thrivemodal():
+        try:
+            import ix_dialer as _ixd
+            _ixd.render_card(s, rf)
+        except Exception as _ixd_ex:
+            print(f"[Dialer] card failed: {_ixd_ex}", flush=True)
 
     # ── Restore page guides ──────────────────────────────────────────────
     # Compact link that replaces the old full-width "Page guides" card. Only

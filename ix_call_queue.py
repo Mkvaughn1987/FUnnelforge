@@ -86,18 +86,23 @@ def order_calls(tasks, done_ids=()) -> list:
     return out
 
 
-def outcome_record(result: str, note: str = "", now=None) -> dict:
+def outcome_record(result: str, note: str = "", now=None, extra=None) -> dict:
+    """`extra` carries the dialer's call fields (call_sid, call_seconds,
+    call_status, recording_sid) when the call went through ix_dialer."""
     now = now or datetime.now()
     rec = {"result": result, "date": now.date().isoformat(),
            "at": now.replace(microsecond=0).isoformat(), "channel": "call"}
     note = (note or "").strip()
     if note:
         rec["note"] = note
+    for k, v in (extra or {}).items():
+        if k in ("call_sid", "call_seconds", "call_status", "recording_sid") and v not in (None, ""):
+            rec[k] = v
     return rec
 
 
 def record_call_outcome(task, result, note="", *, outcomes=None, save=None,
-                        now=None) -> dict:
+                        now=None, extra=None) -> dict:
     """Save one call's outcome to the outcomes file and run the hooks.
     `outcomes`/`save` default to the app's load_outcomes/save_outcomes;
     the page passes its in-memory s.outcomes so My Day sees it at once."""
@@ -117,7 +122,7 @@ def record_call_outcome(task, result, note="", *, outcomes=None, save=None,
             now = datetime.now(_ff()._user_tz()).replace(tzinfo=None)
         except Exception:
             now = datetime.now()
-    rec = outcome_record(result, note, now)
+    rec = outcome_record(result, note, now, extra)
     outcomes[task["id"]] = rec
     save(outcomes)
     for hook in list(_call_outcome_hooks):
@@ -141,7 +146,11 @@ def _hubspot_call_hook(task, rec):
     if not email:
         return
     import ix_hubspot
-    ix_hubspot.log_call(email, rec.get("result", ""), rec.get("note", ""),
+    note = rec.get("note", "")
+    if rec.get("call_seconds"):
+        secs = int(rec["call_seconds"])
+        note = (note + "\n\n" if note else "") + f"Dialed from inboxslide, {secs // 60}:{secs % 60:02d}."
+    ix_hubspot.log_call(email, rec.get("result", ""), note,
                         task_id=task.get("id", ""),
                         campaign=task.get("sequence") or task.get("campaign") or "")
 
@@ -314,11 +323,31 @@ def render_session(s, rf):
         sess["idx"] = max(0, min(n, sess["idx"] + delta))
         rf()
 
+    import ix_dialer
+    try:
+        dcfg = ff.load_config()
+        dial_on = ix_dialer.ready(dcfg)
+    except Exception:
+        dcfg, dial_on = {}, False
+
+    def _first_dialable(task):
+        for ph in task.get("phones") or []:
+            num = ix_dialer.normalize_number(ph.get("number"))
+            if num:
+                return num
+        return ""
+
     def _log(result):
         note = sess["notes"].get(tid, "")
+        extra = {}
+        if dial_on:
+            try:
+                extra = ix_dialer.call_extra_for_task(ff._user_dir(), tid)
+            except Exception:
+                extra = {}
         try:
             record_call_outcome(t, result, note, outcomes=s.outcomes,
-                                save=ff.save_outcomes)
+                                save=ff.save_outcomes, extra=extra)
         except Exception as ex:
             ui.notify(f"Could not save: {ex}", type="negative")
             return
@@ -332,6 +361,15 @@ def render_session(s, rf):
                 ui.notify(f"Logged, but could not stop the campaign: {ex}",
                           type="warning")
         _go(1)
+        # Power dial: the next person's first number rings once this call
+        # is over (right away if it already is).
+        if dial_on and sess.get("auto_dial") and sess["idx"] < n:
+            nt = tasks[sess["idx"]]
+            num = _first_dialable(nt)
+            if num:
+                ui.run_javascript(ix_dialer.dial_js(
+                    num, nt["id"], nt.get("name") or ix_dialer.pretty_number(num),
+                    when_free=True))
 
     # ── Header: title, progress, End ──
     with ui.element("div").style(wrap):
@@ -353,6 +391,8 @@ def render_session(s, rf):
         with ui.element("div").classes("fd-progress").style("margin-bottom:16px;"):
             ui.element("div").classes("fd-progress-fill").style(
                 f"width:{round(i / n * 100) if n else 0}%")
+        if dial_on:
+            ix_dialer.render_bar(s, dcfg)
 
         with ui.element("div").style(
                 "display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));"
@@ -379,6 +419,16 @@ def render_session(s, rf):
                     ui.label("Logged: " + CALL_RESULT_LABEL.get(prev, prev)).classes(
                         "fd-tag").style(
                         f"background:{C['teal_dim']};color:{C['teal']};margin-top:6px;")
+                orec = s.outcomes.get(tid) if isinstance(s.outcomes.get(tid), dict) else {}
+                if orec.get("call_seconds") is not None or orec.get("recording_sid"):
+                    secs = int(orec.get("call_seconds") or 0)
+                    bits = [f"Call {secs // 60}:{secs % 60:02d}"]
+                    if orec.get("recording_sid"):
+                        bits.append(f'<a href="/dialer/recording/{esc(orec["recording_sid"])}.mp3" '
+                                    f'target="_blank" style="color:{C["indigo"]};font-weight:600;'
+                                    f'text-decoration:none;">▶ Recording</a>')
+                    ui.html(" &nbsp;·&nbsp; ".join(bits)).style(
+                        f"font-size:12px;color:{C['muted']};margin-top:4px;")
 
                 # Numbers
                 with ui.element("div").style(
@@ -386,6 +436,24 @@ def render_session(s, rf):
                     phones = t.get("phones") or []
                     for ph in phones:
                         lbl = (ph.get("label") or "").strip()
+                        e164 = ix_dialer.normalize_number(ph.get("number")) if dial_on else ""
+                        if e164:
+                            who = t.get("name") or ix_dialer.pretty_number(e164)
+                            with ui.element("button").style(
+                                    f"display:inline-flex;align-items:center;gap:6px;"
+                                    f"padding:9px 16px;border-radius:8px;font-size:15px;"
+                                    f"font-weight:700;cursor:pointer;font-family:inherit;"
+                                    f"background:{tint(C['call_col'], '18')};color:{C['call_col']};"
+                                    f"border:1px solid {tint(C['call_col'], '55')};"
+                                    ).props('type="button"').on(
+                                    "click", lambda _n=e164, _w=who: ui.run_javascript(
+                                        ix_dialer.dial_js(_n, tid, _w))):
+                                ui.label("☎ Call " + ph["number"]).style("pointer-events:none;")
+                                if lbl:
+                                    ui.label(lbl).style(
+                                        "pointer-events:none;font-size:11px;font-weight:600;"
+                                        "opacity:.8;")
+                            continue
                         ui.html(
                             f'<a href="tel:{esc(ph["number"])}" style="display:inline-flex;'
                             f'align-items:center;gap:6px;padding:9px 16px;border-radius:8px;'
@@ -465,6 +533,13 @@ def render_session(s, rf):
                             "Meeting booked", value=bool(sess.get("stop_camp")),
                             on_change=_stop_changed).style(
                     f"font-size:12px;color:{C['muted']};margin-top:8px;")
+                if dial_on:
+                    def _auto_changed(e):
+                        sess["auto_dial"] = bool(e.value)
+                    ui.checkbox("Dial the next person when I log an outcome",
+                                value=bool(sess.get("auto_dial")),
+                                on_change=_auto_changed).style(
+                        f"font-size:12px;color:{C['muted']};")
                 ui.label("Keys 1-6 log an outcome. ← and → move between people.").style(
                     f"font-size:11px;color:{C['muted']};margin-top:2px;")
 
