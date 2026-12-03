@@ -45,8 +45,71 @@ CSS = ("@page{size:816px 1056px;margin:0}html,body{margin:0}*{-webkit-print-colo
          ".pg .card .amt{font-size:24px}.pg .card .per{font-size:11px}.pg .card .pct{margin-top:6px;font-size:12px;padding:4px 7px}")
 FONT = '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap">'
 money = lambda n: f"${n:,}"
-# Role cards show one fee range, not a per-role figure (Mike, 2026-12-03).
-FEE_RANGE = "$2,000 to $2,800"
+# Average monthly fee per role: median of ThriveModal HubSpot deal amounts
+# (annual / 12) for matching titles, deals created 2024-12-03 to 2026-12-03
+# (629 priced deals), rounded to $50. Roles with under 3 matching deals are
+# estimates: Insurance Verification & Authorization Specialist, Medical Coder, BIM Modeler, Submittals & RFI Coordinator, Document Controller, Sourcer, Tax Preparer, Application Screening Specialist.
+# Mike, 2026-12-03: "make an average ... i want some difference".
+FEES = {
+    'Logistics Coordinator': 2200,
+    'Dispatcher': 2350,
+    'Track & Trace Specialist': 2250,
+    'Customer Service Representative': 2400,
+    'Carrier Operations Specialist': 2350,
+    'POD / Document Retrieval Specialist': 2000,
+    'Compliance & Driver Safety Coordinator': 2300,
+    'Freight Billing Specialist': 2250,
+    'AR / Collections Specialist': 2400,
+    'AP / Carrier Payables Specialist': 2350,
+    'Intake & Referral Coordinator': 2200,
+    'Scheduling Coordinator': 2550,
+    'Insurance Verification & Authorization Specialist': 2300,
+    'Home Health Biller': 2250,
+    'Medical Coder': 2500,
+    'EVV & Visit Compliance Specialist': 2300,
+    'Caregiver Recruiting Coordinator': 2700,
+    'Credentialing & Onboarding Coordinator': 1900,
+    'Payroll Specialist': 2450,
+    'After-Hours Client Care Representative': 2200,
+    'Estimator': 3000,
+    'CAD Drafter': 2850,
+    'BIM Modeler': 2850,
+    'Project Coordinator': 2850,
+    'Submittals & RFI Coordinator': 2600,
+    'Project Scheduler': 2300,
+    'Document Controller': 2450,
+    'Procurement & Purchasing Coordinator': 2900,
+    'Construction Accounting Specialist': 3050,
+    'Service Dispatcher': 2350,
+    'Recruiter': 2650,
+    'Sourcer': 2650,
+    'Recruiting Coordinator': 2750,
+    'Business Development Representative': 2850,
+    'Onboarding & Compliance Specialist': 2300,
+    'Payroll & Timekeeping Specialist': 2450,
+    'ATS & CRM Data Administrator': 2050,
+    'Candidate Marketing & Job Posting Specialist': 2700,
+    'Billing & Collections Specialist': 2250,
+    'Recruiter Assistant': 2550,
+    'Bookkeeper': 2650,
+    'Accounts Payable Specialist': 2350,
+    'Accounts Receivable Specialist': 2400,
+    'Collections Specialist': 2150,
+    'Staff Accountant': 3250,
+    'Tax Preparer': 3100,
+    'Audit Associate': 2350,
+    'Financial Analyst': 3450,
+    'Client Services Administrator': 2700,
+    'Leasing Coordinator': 2500,
+    'Application Screening Specialist': 2300,
+    'Lease Administrator': 2500,
+    'Resident Services Representative': 2450,
+    'Maintenance Coordinator': 2400,
+    'Assistant Property Manager': 2500,
+    'Rent Collections Specialist': 2400,
+    'Property Accountant': 3600,
+    'Marketing & Listing Coordinator': 2650,
+}
 
 def hdr(t):
     return f'''<div style="height:56px;background:#001D38;color:#fff;padding:0 56px;display:flex;align-items:center;justify-content:space-between;flex-shrink:0"><div style="display:flex;align-items:center;gap:10px"><img src="{MARK}" alt="" style="width:35px;height:26px"><div style="font-size:13px;font-weight:700;letter-spacing:3px">THRIVEMODAL</div></div><div style="font-size:12px;color:#D6E2EE">{E(t)}</div></div>'''
@@ -59,13 +122,13 @@ def card(i, r, extra=""):
     lis = "".join(f"<li>{E(b)}</li>" for b in bul)
     return (f'<div class="card" id="role-{i:02d}"{extra}><div class="main"><div class="num">ROLE {i:02d}</div><h2>{E(title)}</h2>'
             f'<p class="story">{E(story)}</p><ul>{lis}</ul></div>'
-            f'<div class="side"><div class="save">AVG MONTHLY FEE FOR THESE POSITIONS</div>'
-            f'<div class="amt" style="font-size:21px;line-height:1.15">{FEE_RANGE}</div><div class="per">per seat, all in</div></div></div>')
+            f'<div class="side"><div class="save">AVG MONTHLY FEE</div>'
+            f'<div class="amt">{money(mo)}</div><div class="per">per seat, all in</div></div></div>')
 
 def build(key):
     v = V[key]; name = v["name"]; title = f"Top 10 Offshore Roles in {name}"
     # (title, wage key, MONTHLY rate, story, bullets, annual US cost)
-    roles = [(r[0], r[1], monthly(r[0]), r[3], r[4], round(1.3 * sum(W[r[1]]) / 2 / 100) * 100) for r in v["roles"]]
+    roles = [(r[0], r[1], FEES.get(r[0]) or monthly(r[0]), r[3], r[4], round(1.3 * sum(W[r[1]]) / 2 / 100) * 100) for r in v["roles"]]
     aus = round(sum(r[5] for r in roles) / 10 / 50) * 50
     amo = round(statistics.mean(r[2] for r in roles) / 50) * 50
     aoff = amo * 12
@@ -77,7 +140,7 @@ def build(key):
     P = "margin:0;font-size:16px;line-height:1.55;text-wrap:pretty"; H = "margin:0;font-size:18px;font-weight:700;color:#005EB8"
     intro = f'''<section class="pg">{hdr(title)}<div style="flex-grow:1;padding:44px 56px 0 56px;display:flex;flex-direction:column;gap:20px"><div style="font-size:12px;font-weight:700;letter-spacing:2.5px;color:#005EB8">THE CASE</div><h1 style="margin:0;font-size:36px;line-height:1.12;font-weight:800;letter-spacing:-0.6px;color:#001D38;text-wrap:balance">Why {E(v['audience'])} are building offshore teams</h1><p style="{P}">{E(v['lead'])}</p><div style="display:flex;flex-direction:column;gap:6px"><h2 style="{H}">{E(v['h1'])}</h2><p style="{P}">{E(v['p1'])}</p></div><div style="display:flex;flex-direction:column;gap:6px"><h2 style="{H}">Same expectations, about {about}% less cost</h2><p style="{P}">{E(v['p2'])}</p></div><div style="display:flex;flex-direction:column;gap:6px"><h2 style="{H}">What it looks like</h2><p style="{P}">Start with one seat or build a full team across several roles. You choose the people, set the priorities and run the day to day. An experienced partner handles everything behind it: recruiting, employment, payroll, equipment, IT, onboarding and ongoing performance support.</p></div><div style="margin-top:8px;background:#F1F6FB;border-top:4px solid #84BF55;padding:22px 26px;display:flex;flex-direction:column;gap:6px"><div style="font-size:22px;line-height:1.3;font-weight:800;color:#001D38">You manage the work. Your partner manages everything behind it.</div><div style="font-size:14px;line-height:1.45;color:#40505F">The next pages show the ten roles {E(v['audience'])} move offshore first, what each one does and what each one costs.</div></div></div>{ftr(2)}</section>'''
     rows = "".join(f'<tr><td class="l"><a href="#role-{i:02d}">{i}. {E(r[0])}</a></td><td>{money(r[5])}</td><td>{money(r[2]*12)}</td><td class="s">{money(r[5]-r[2]*12)} ({round((r[5]-r[2]*12)/r[5]*100)}%)</td></tr>' for i, r in enumerate(roles, 1))
-    costs = f'''<section class="pg pg-costs">{hdr(title)}<div style="flex-grow:1;padding:40px 56px 0 56px;display:flex;flex-direction:column;gap:16px"><div style="font-size:12px;font-weight:700;letter-spacing:2.5px;color:#005EB8">THE NUMBERS</div><h1 style="margin:0;font-size:32px;line-height:1.12;font-weight:800;letter-spacing:-0.5px;color:#001D38">What the top 10 roles cost</h1><p style="margin:0;font-size:16px;line-height:1.5">Across these ten roles a US employee costs {money(aus)} a year on average. The same seat offshore runs {money(aoff)} a year on average, all in. That is {money(asv)} saved per seat, or {apct}%.</p><table><thead><tr><th class="l">Role</th><th>Annual US Employee Cost</th><th>Annual Cost Offshore</th><th>Annual Savings</th></tr></thead><tbody>{rows}</tbody></table><p style="margin:0;font-size:12px;line-height:1.5;color:#40505F">US employee cost is the average market salary for the role plus 30% for payroll taxes, insurance, benefits and paid leave. The offshore figure is our all-in monthly rate for a mid-level hire in 2026, times twelve: the salary plus {E(INCLUDES)}, with nothing added on top. Salary data: US Bureau of Labor Statistics, May 2025{E(v['note_extra'])}.</p><div style="margin-top:4px;background:#005EB8;color:#fff;padding:22px 26px;display:flex;align-items:center;justify-content:space-between;gap:24px"><div style="display:flex;flex-direction:column;gap:6px"><div style="font-size:20px;font-weight:800">Do not see your exact roles?</div><div style="font-size:14px;line-height:1.45;color:#E3EEF9">Tell us the seat you cannot fill or cannot afford. We will show you what it looks like offshore, with a real number attached.</div></div><a href="{LINK}" style="flex-shrink:0;background:#84BF55;color:#001D38;font-size:14px;font-weight:800;text-decoration:none;padding:14px 18px">Book a no-risk consultation</a></div></div>{ftr(3)}</section>'''
+    costs = f'''<section class="pg pg-costs">{hdr(title)}<div style="flex-grow:1;padding:40px 56px 0 56px;display:flex;flex-direction:column;gap:16px"><div style="font-size:12px;font-weight:700;letter-spacing:2.5px;color:#005EB8">THE NUMBERS</div><h1 style="margin:0;font-size:32px;line-height:1.12;font-weight:800;letter-spacing:-0.5px;color:#001D38">What the top 10 roles cost</h1><p style="margin:0;font-size:16px;line-height:1.5">Across these ten roles a US employee costs {money(aus)} a year on average. The same seat offshore runs {money(aoff)} a year on average, all in. That is {money(asv)} saved per seat, or {apct}%.</p><table><thead><tr><th class="l">Role</th><th>Annual US Employee Cost</th><th>Annual Cost Offshore</th><th>Annual Savings</th></tr></thead><tbody>{rows}</tbody></table><p style="margin:0;font-size:12px;line-height:1.5;color:#40505F">US employee cost is the average market salary for the role plus 30% for payroll taxes, insurance, benefits and paid leave. The offshore figure is twelve months of the average monthly fee clients paid us for the role over the last two years. It is all in: the salary plus {E(INCLUDES)}, with nothing added on top. Salary data: US Bureau of Labor Statistics, May 2025{E(v['note_extra'])}.</p><div style="margin-top:4px;background:#005EB8;color:#fff;padding:22px 26px;display:flex;align-items:center;justify-content:space-between;gap:24px"><div style="display:flex;flex-direction:column;gap:6px"><div style="font-size:20px;font-weight:800">Do not see your exact roles?</div><div style="font-size:14px;line-height:1.45;color:#E3EEF9">Tell us the seat you cannot fill or cannot afford. We will show you what it looks like offshore, with a real number attached.</div></div><a href="{LINK}" style="flex-shrink:0;background:#84BF55;color:#001D38;font-size:14px;font-weight:800;text-decoration:none;padding:14px 18px">Book a no-risk consultation</a></div></div>{ftr(3)}</section>'''
     def rp(ids, n):
         return f'''<section class="pg">{hdr(title)}<div style="flex-grow:1;min-height:0;padding:18px 56px 14px 56px;display:flex;flex-direction:column;gap:10px">{"".join(card(i, roles[i-1]) for i in ids)}</div>{ftr(n)}</section>'''
     step = lambda wk, t, d, c="#005EB8", tc="#005EB8": f'<div style="border-top:4px solid {c};background:#F1F6FB;padding:14px;display:flex;flex-direction:column;gap:6px"><div style="font-size:11px;font-weight:700;letter-spacing:1.5px;color:{tc}">{wk}</div><div style="font-size:15px;font-weight:800;color:#001D38">{t}</div><div style="font-size:12.5px;line-height:1.45;color:#40505F">{d}</div></div>'
