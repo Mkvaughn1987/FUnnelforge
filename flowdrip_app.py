@@ -1168,6 +1168,7 @@ _STATIC_ALLOWLIST = {
     "dripdrop_logo.png",
     "jway_banner.png",
     "thrivemodal_logo_email.png",
+    "inc5000_171_badge.png",
 }
 
 # A white-label instance points DRIPDROP_BRAND_LOGO at its own artwork, so its
@@ -66832,9 +66833,20 @@ def _jway_render(d: dict, contact_name: str) -> str:
             "border='0' width='100%' style='border-collapse:collapse;"
             "margin:0 0 18px 0;'><tr><td style='padding:0 0 12px 0;"
             "border-bottom:2px solid #082139;'>"
+            # Logo left, Inc. 5000 No. 171 badge on the far right, same row
+            # (Mike, 2026-12-03). Hosted PNG, not a data URI: Gmail strips those.
+            "<table role='presentation' cellpadding='0' cellspacing='0' "
+            "border='0' width='100%' style='border-collapse:collapse;"
+            "margin:0 0 8px 0;'><tr>"
+            "<td valign='middle' align='left' style='padding:0;'>"
             f"<img src='{_TM_PH_LOGO_URL}' width='190' alt='{_esc(_co)}' "
-            "style='display:block;width:190px;height:auto;border:0;"
-            "margin:0 0 8px 0;' />"
+            "style='display:block;width:190px;height:auto;border:0;' /></td>"
+            "<td valign='middle' align='right' style='padding:0;'>"
+            f"<img src='{_TM_INC5000_BADGE_URL}' width='96' "
+            "alt='No. 171 on the 2026 Inc. 5000' "
+            "style='display:block;width:96px;height:auto;border:0;"
+            "margin:0 0 0 auto;' /></td>"
+            "</tr></table>"
             f"<p style='margin:0;{_F}font-size:11px;font-weight:bold;"
             "letter-spacing:1.2px;color:#082139;'>MARKET NOTE &middot; "
             f"{_esc((d.get('month_year') or '').upper())}</p>"
@@ -67820,6 +67832,7 @@ def _jway_sales_prompt(sector: str, niche: str, region: str, month_year: str,
 # (Mike, 2026-10-16): the BLS jobs-report layout read as a staffing-industry
 # market update. U.S. labor data survives only as the two "Why Now" bullets.
 _TM_PH_LOGO_URL = f"{_PUBLIC_ORIGIN}/static/thrivemodal_logo_email.png"
+_TM_INC5000_BADGE_URL = f"{_PUBLIC_ORIGIN}/static/inc5000_171_badge.png"
 # Mike, 2026-11-29: no Philippines by the Numbers, Role Spotlight or Why
 # Now. The issue opens on "Why hire for <industry> in the Philippines now"
 # (2 bullets), then Who's Moving Offshore, Quick Answer and Candidates on

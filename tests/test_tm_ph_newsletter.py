@@ -24,8 +24,17 @@ def test_ph_render_layout(monkeypatch):
     the market as a title plus real bullets with monthly pay."""
     monkeypatch.setattr(fa, "_SALES_MODE", True)
     html = fa._jway_render(dict(PH), "Mike")
-    assert "thrivemodal_logo_email.png" in html and "align='right'" not in html
+    assert "thrivemodal_logo_email.png" in html
     assert html.index("thrivemodal_logo_email.png") < html.index("Hi {FirstName},")
+    # Inc. 5000 No. 171 badge on the far right of the logo row (2026-12-03),
+    # the only right-aligned cell, as a hosted PNG (no data URI).
+    assert html.count("align='right'") == 1
+    assert (html.index("thrivemodal_logo_email.png")
+            < html.index("/static/inc5000_171_badge.png")
+            < html.index("MARKET NOTE &middot;"))
+    assert "data:image" not in html
+    assert "inc5000_171_badge.png" in fa._STATIC_ALLOWLIST
+    assert (fa._APP_DIR / "inc5000_171_badge.png").is_file()
     assert "MARKET NOTE &middot; NOVEMBER 2026" in html
     assert "Why hire for Construction in the Philippines now" in html
     for gone in ("Philippines by the Numbers", "Role Spotlight", "Why Now",
