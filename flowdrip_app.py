@@ -8766,7 +8766,11 @@ async def api_tm_hubspot_action(request: Request):
                                               in ("1", "true", "on", "yes")) else None})
         return JSONResponse(_hs.status(ud))
     if action == "outbox":
-        res = await asyncio.to_thread(_hs.outbox, ud, body.get("limit") or 50)
+        kinds = body.get("kinds")
+        if kinds is not None and not isinstance(kinds, list):
+            return JSONResponse({"error": "kinds must be a list of email, reply, "
+                                 "call, linkedin"}, status_code=400)
+        res = await asyncio.to_thread(_hs.outbox, ud, body.get("limit") or 50, kinds)
         return JSONResponse(res, status_code=400 if res.get("error") else 200)
     if action == "ack":
         res = await asyncio.to_thread(_hs.ack, ud, body.get("results"))

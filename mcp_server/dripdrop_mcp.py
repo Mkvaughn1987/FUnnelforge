@@ -1093,7 +1093,8 @@ async def tm_working_sequence(action: str = "list", industry: str = "",
     "forgets the token. "
     "CLAUDE AS THE GO-BETWEEN (no token; use with your HubSpot connector): "
     "action='via_claude' (on=true/false) turns it on. action='outbox' "
-    "(optional limit, default 50) lists inboxslide activity not yet in "
+    "(optional limit, default 50; optional kinds=['call', ...] to list only "
+    "those kinds) lists inboxslide activity not yet in "
     "HubSpot, oldest first: each item has key, kind (email|reply|call|"
     "linkedin), the contact email, when, subject/body or result/note, "
     "hubspot_type and a ready one-line text. Log each on the HubSpot contact "
@@ -1111,14 +1112,17 @@ async def tm_hubspot(action: str = "status", token: str = "", owner: str = "",
                      log_replies: bool | None = None, log_calls: bool | None = None,
                      log_linkedin: bool | None = None,
                      create_missing: bool | None = None, on: bool = True,
-                     results: list | None = None) -> dict:
+                     results: list | None = None, kinds: list | None = None) -> dict:
     if action == "status":
         return await _tm_call("tm_hubspot", None)
     body: dict = {"action": action}
     if action == "via_claude":
         body["on"] = bool(on)
-    elif action == "outbox" and limit:
-        body["limit"] = limit
+    elif action == "outbox":
+        if limit:
+            body["limit"] = limit
+        if kinds:
+            body["kinds"] = list(kinds)
     elif action == "ack":
         body["results"] = results or []
     if action == "connect":

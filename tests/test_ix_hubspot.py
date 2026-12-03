@@ -497,3 +497,12 @@ def test_outbox_carries_contact_details_and_create_flag(fake, cud):
     (cud / "dripdrop_config.json").write_text(json.dumps(cfg))
     ob = hs.outbox(cud)
     assert ob["create_missing_contacts"] is True and "CREATE it first" in ob["how"]
+
+
+def test_outbox_kinds_filter(fake, cud):
+    _sent(cud, [{"id": "q1", "status": "sent", "sent_at": datetime.now().isoformat(),
+                 "to": "a@x.com", "subject": "Hi", "body": "x"}])
+    hs.log_call("a@x.com", "connected", task_id="t9", user_dir=cud)
+    assert hs.outbox(cud)["waiting_total"] == 2
+    ob = hs.outbox(cud, kinds=["call"])
+    assert [i["kind"] for i in ob["items"]] == ["call"] and ob["waiting_total"] == 1

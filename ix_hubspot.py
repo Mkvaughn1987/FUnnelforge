@@ -954,7 +954,7 @@ def contact_details(user_dir, emails) -> dict:
     return out
 
 
-def outbox(user_dir, limit=50) -> dict:
+def outbox(user_dir, limit=50, kinds=None) -> dict:
     """What still needs to go on HubSpot timelines, oldest first. Each item
     has a `key` to ack, `kind` (email | reply | call | linkedin), the
     contact `email`, `when`, and subject/body (emails, replies), result/
@@ -974,6 +974,9 @@ def outbox(user_dir, limit=50) -> dict:
                 timespec="seconds")
             save_state(user_dir, st)
         items = collect_activity(user_dir, st, cfg)
+    if kinds:
+        want = {str(k).strip().lower() for k in kinds if str(k).strip()}
+        items = [it for it in items if it.get("kind") in want]
     create = settings_from(cfg)["create_missing"]
     details = contact_details(user_dir, [it.get("email") for it in items[:limit]])
     out = []
