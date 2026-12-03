@@ -27,6 +27,7 @@ __main__ and importing it would execute the whole app again (see _ff()).
 """
 from __future__ import annotations
 
+import csv
 import html as _html
 import json
 import re
@@ -913,6 +914,46 @@ def _plain(text):
     return re.sub(r"\n\s*\n+", "\n\n", t).strip()
 
 
+_DETAIL_COLS = {
+    "first_name": ("first_name", "FirstName", "First Name"),
+    "last_name": ("last_name", "LastName", "Last Name"),
+    "company": ("company", "Company"),
+    "title": ("title", "JobTitle", "Job Title"),
+    "phone": ("phone_office", "WorkPhone", "phone_mobile", "MobilePhone", "phone"),
+    "linkedin": ("linkedin", "LinkedInPage", "linkedin_url"),
+}
+
+
+def contact_details(user_dir, emails) -> dict:
+    """Name, company, title, phone and LinkedIn for each email, from the
+    user's saved contact lists (first list with a value wins per field), so
+    Claude can create a missing HubSpot contact filled in, not bare."""
+    want = {str(e or "").strip().lower() for e in emails if e}
+    out = {e: {} for e in want}
+    d = Path(user_dir) / "Contacts"
+    if not want or not d.exists():
+        return out
+    for f in sorted(d.glob("*.csv")):
+        try:
+            with open(f, encoding="utf-8-sig", newline="") as fh:
+                for row in csv.DictReader(fh):
+                    em = str(row.get("email") or row.get("Email") or "").strip().lower()
+                    if em not in want:
+                        continue
+                    cur = out[em]
+                    for field, cols in _DETAIL_COLS.items():
+                        if cur.get(field):
+                            continue
+                        for col in cols:
+                            v = str(row.get(col) or "").strip()
+                            if v:
+                                cur[field] = v
+                                break
+        except Exception as ex:
+            print(f"[HubSpot] could not read {f.name}: {ex}", flush=True)
+    return out
+
+
 def outbox(user_dir, limit=50) -> dict:
     """What still needs to go on HubSpot timelines, oldest first. Each item
     has a `key` to ack, `kind` (email | reply | call | linkedin), the
@@ -933,9 +974,12 @@ def outbox(user_dir, limit=50) -> dict:
                 timespec="seconds")
             save_state(user_dir, st)
         items = collect_activity(user_dir, st, cfg)
+    create = settings_from(cfg)["create_missing"]
+    details = contact_details(user_dir, [it.get("email") for it in items[:limit]])
     out = []
     for it in items[:limit]:
         x = {k: it.get(k) for k in ("key", "kind", "email", "when", "campaign")}
+        x["contact"] = details.get(str(it.get("email") or "").lower()) or {}
         kind = it.get("kind")
         if kind in ("email", "reply"):
             body = _plain(it.get("body"))
@@ -958,11 +1002,18 @@ def outbox(user_dir, limit=50) -> dict:
         if x.get("campaign"):
             x["text"] += f" (inboxslide campaign: {x['campaign']})"
         out.append(x)
+    if create:
+        how = ("Log each item on the HubSpot contact with that email. If there is no "
+               "such contact, CREATE it first from `contact` (email, first and last "
+               "name, company, job title, phone, LinkedIn where given), then log. "
+               "Then call ack with every key: logged (with hubspot_id if you have "
+               "one) or failed (it comes back next time).")
+    else:
+        how = ("Log each item on the HubSpot contact with that email; do NOT create "
+               "contacts. Then call ack with every key: logged (with hubspot_id if "
+               "you have one), not_in_hubspot, or failed (it comes back next time).")
     return {"items": out, "count": len(out), "waiting_total": len(items),
-            "how": "Log each item on the HubSpot contact with that email (skip if no "
-                   "contact), then call ack with every key: logged (with hubspot_id "
-                   "if you have one), not_in_hubspot, or failed (it comes back next "
-                   "time)."}
+            "create_missing_contacts": create, "how": how}
 
 
 def ack(user_dir, results) -> dict:

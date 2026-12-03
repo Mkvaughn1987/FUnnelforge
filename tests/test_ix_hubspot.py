@@ -477,3 +477,23 @@ def test_api_via_claude_outbox_ack(api, fake):
                   json={"action": "ack", "results": []}).status_code == 400
     r = c.post("/api/v1/tm/hubspot", headers=h, json={"action": "via_claude", "on": False})
     assert r.json()["via_claude"] is False
+
+
+def test_outbox_carries_contact_details_and_create_flag(fake, cud):
+    (cud / "Contacts").mkdir()
+    (cud / "Contacts" / "TM - Construction.csv").write_text(
+        "Email,FirstName,LastName,Company,JobTitle,MobilePhone,WorkPhone,LinkedInPage\n"
+        "a@x.com,Ann,Lee,Acme,COO,,555-1,https://linkedin.com/in/ann\n", encoding="utf-8")
+    _sent(cud, [{"id": "q1", "status": "sent", "sent_at": datetime.now().isoformat(),
+                 "to": "A@x.com", "subject": "Hi", "body": "x"}])
+    ob = hs.outbox(cud)
+    assert ob["create_missing_contacts"] is False and "do NOT create" in ob["how"]
+    assert ob["items"][0]["contact"] == {"first_name": "Ann", "last_name": "Lee",
+                                         "company": "Acme", "title": "COO",
+                                         "phone": "555-1",
+                                         "linkedin": "https://linkedin.com/in/ann"}
+    cfg = json.loads((cud / "dripdrop_config.json").read_text())
+    cfg[hs.K_CREATE] = True
+    (cud / "dripdrop_config.json").write_text(json.dumps(cfg))
+    ob = hs.outbox(cud)
+    assert ob["create_missing_contacts"] is True and "CREATE it first" in ob["how"]
