@@ -45,6 +45,8 @@ CSS = ("@page{size:816px 1056px;margin:0}html,body{margin:0}*{-webkit-print-colo
          ".pg .card .amt{font-size:24px}.pg .card .per{font-size:11px}.pg .card .pct{margin-top:6px;font-size:12px;padding:4px 7px}")
 FONT = '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap">'
 money = lambda n: f"${n:,}"
+# Role cards show one fee range, not a per-role figure (Mike, 2026-12-03).
+FEE_RANGE = "$2,000 to $2,800"
 
 def hdr(t):
     return f'''<div style="height:56px;background:#001D38;color:#fff;padding:0 56px;display:flex;align-items:center;justify-content:space-between;flex-shrink:0"><div style="display:flex;align-items:center;gap:10px"><img src="{MARK}" alt="" style="width:35px;height:26px"><div style="font-size:13px;font-weight:700;letter-spacing:3px">THRIVEMODAL</div></div><div style="font-size:12px;color:#D6E2EE">{E(t)}</div></div>'''
@@ -57,8 +59,8 @@ def card(i, r, extra=""):
     lis = "".join(f"<li>{E(b)}</li>" for b in bul)
     return (f'<div class="card" id="role-{i:02d}"{extra}><div class="main"><div class="num">ROLE {i:02d}</div><h2>{E(title)}</h2>'
             f'<p class="story">{E(story)}</p><ul>{lis}</ul></div>'
-            f'<div class="side"><div class="save">AVERAGE MONTHLY COST</div><div class="amt">{money(mo)}</div>'
-            f'<div class="per">per seat, all in</div><div class="pct">{pct}% less</div></div></div>')
+            f'<div class="side"><div class="save">AVG MONTHLY FEE FOR THESE POSITIONS</div>'
+            f'<div class="amt" style="font-size:21px;line-height:1.15">{FEE_RANGE}</div><div class="per">per seat, all in</div></div></div>')
 
 def build(key):
     v = V[key]; name = v["name"]; title = f"Top 10 Offshore Roles in {name}"
