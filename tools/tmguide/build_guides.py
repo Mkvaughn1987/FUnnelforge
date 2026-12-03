@@ -127,7 +127,12 @@ def card(i, r, extra=""):
             f'<div class="amt">{money(mo)}</div><div class="per">per seat, all in</div></div></div>')
 
 # Guide titles: Mike 2026-12-03 wants a consultative name, not "Top 10". Guides not listed keep the old title until he picks one.
-TITLES = {"Recruiting": "The Offshore Staff Augmentation Guide"}
+TITLES = {"Recruiting": "The Offshore Staff Augmentation Guide",  # Mike's pick
+          "Logistics": "Scaling Freight Without Adding Desks",  # the rest picked by Claude at Mike's request, kept distinct
+          "Accounting": "Capacity Without Overtime",
+          "Construction": "Bid More, Hire Less",
+          "Home_Healthcare": "Keep Nurses on Visits",
+          "Property_Management": "More Doors, Same Team"}
 
 def build(key):
     v = V[key]; name = v["name"]; title = TITLES.get(key, f"Top 10 Offshore Roles in {name}")
