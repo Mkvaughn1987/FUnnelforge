@@ -45,71 +45,76 @@ CSS = ("@page{size:816px 1056px;margin:0}html,body{margin:0}*{-webkit-print-colo
          ".pg .card .amt{font-size:24px}.pg .card .per{font-size:11px}.pg .card .pct{margin-top:6px;font-size:12px;padding:4px 7px}")
 FONT = '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap">'
 money = lambda n: f"${n:,}"
-# Average monthly fee per role: median of ThriveModal HubSpot deal amounts
-# (annual / 12) for matching titles, deals created 2024-12-03 to 2026-12-03
-# (629 priced deals), rounded to $50. Roles with under 3 matching deals are
-# estimates: Insurance Verification & Authorization Specialist, Medical Coder, BIM Modeler, Submittals & RFI Coordinator, Document Controller, Sourcer, Tax Preparer, Application Screening Specialist.
-# Mike, 2026-12-03: "make an average ... i want some difference".
+# Average monthly fee per role, per seat: median of ThriveModal HubSpot deal
+# amounts / 12 (all priced deals in HubSpot, 2024-03 to 2026-12, 666 rows).
+# Filled (closed-won) deals first; a role with under 2 filled deals uses the
+# quoted median. Multi-seat deals are split when the amount is an exact
+# multiple of a same-role single seat. Source per role in the comment.
+# Cards show FEE_RANGE: a $100 band around the median (Mike, 2026-12-03).
 FEES = {
-    'Logistics Coordinator': 2200,
-    'Dispatcher': 2350,
-    'Track & Trace Specialist': 2250,
-    'Customer Service Representative': 2400,
-    'Carrier Operations Specialist': 2350,
-    'POD / Document Retrieval Specialist': 2000,
-    'Compliance & Driver Safety Coordinator': 2300,
-    'Freight Billing Specialist': 2250,
-    'AR / Collections Specialist': 2400,
-    'AP / Carrier Payables Specialist': 2350,
-    'Intake & Referral Coordinator': 2200,
-    'Scheduling Coordinator': 2550,
-    'Insurance Verification & Authorization Specialist': 2300,
-    'Home Health Biller': 2250,
-    'Medical Coder': 2500,
-    'EVV & Visit Compliance Specialist': 2300,
-    'Caregiver Recruiting Coordinator': 2700,
-    'Credentialing & Onboarding Coordinator': 1900,
-    'Payroll Specialist': 2450,
-    'After-Hours Client Care Representative': 2200,
-    'Estimator': 3000,
-    'CAD Drafter': 2850,
-    'BIM Modeler': 2850,
-    'Project Coordinator': 2850,
-    'Submittals & RFI Coordinator': 2600,
-    'Project Scheduler': 2300,
-    'Document Controller': 2450,
-    'Procurement & Purchasing Coordinator': 2900,
-    'Construction Accounting Specialist': 3050,
-    'Service Dispatcher': 2350,
-    'Recruiter': 2650,
-    'Sourcer': 2650,
-    'Recruiting Coordinator': 2750,
-    'Business Development Representative': 2850,
-    'Onboarding & Compliance Specialist': 2300,
-    'Payroll & Timekeeping Specialist': 2450,
-    'ATS & CRM Data Administrator': 2050,
-    'Candidate Marketing & Job Posting Specialist': 2700,
-    'Billing & Collections Specialist': 2250,
-    'Recruiter Assistant': 2550,
-    'Bookkeeper': 2650,
-    'Accounts Payable Specialist': 2350,
-    'Accounts Receivable Specialist': 2400,
-    'Collections Specialist': 2150,
-    'Staff Accountant': 3250,
-    'Tax Preparer': 3100,
-    'Audit Associate': 2350,
-    'Financial Analyst': 3450,
-    'Client Services Administrator': 2700,
-    'Leasing Coordinator': 2500,
-    'Application Screening Specialist': 2300,
-    'Lease Administrator': 2500,
-    'Resident Services Representative': 2450,
-    'Maintenance Coordinator': 2400,
-    'Assistant Property Manager': 2500,
-    'Rent Collections Specialist': 2400,
-    'Property Accountant': 3600,
-    'Marketing & Listing Coordinator': 2650,
+    'Logistics Coordinator': 1906,  # filled n=21
+    'Dispatcher': 2000,  # filled n=4
+    'Track & Trace Specialist': 2031,  # filled n=13
+    'Customer Service Representative': 2137,  # filled n=8
+    'Carrier Operations Specialist': 2371,  # filled n=6
+    'POD / Document Retrieval Specialist': 1620,  # filled n=2
+    'Compliance & Driver Safety Coordinator': 2315,  # filled n=3
+    'Freight Billing Specialist': 2282,  # filled n=4
+    'AR / Collections Specialist': 2388,  # filled n=7
+    'AP / Carrier Payables Specialist': 2333,  # filled n=7
+    'Intake & Referral Coordinator': 2215,  # filled n=2
+    'Scheduling Coordinator': 2150,  # filled n=6
+    'Insurance Verification & Authorization Specialist': 2177,  # est: filled home health biller median
+    'Home Health Biller': 2177,  # filled n=3
+    'Medical Coder': 3042,  # quoted n=2 (filled 1)
+    'EVV & Visit Compliance Specialist': 2315,  # filled n=3
+    'Caregiver Recruiting Coordinator': 2480,  # filled n=3
+    'Credentialing & Onboarding Coordinator': 1827,  # filled n=4
+    'Payroll Specialist': 2474,  # quoted n=4 (filled 1)
+    'After-Hours Client Care Representative': 1989,  # filled n=5
+    'Estimator': 2982,  # quoted n=10 (filled 1)
+    'CAD Drafter': 2828,  # quoted n=4 (filled 1)
+    'BIM Modeler': 2828,  # quoted n=3 (filled 1)
+    'Project Coordinator': 2832,  # quoted n=4 (filled 0)
+    'Submittals & RFI Coordinator': 2817,  # quoted n=3 (filled 0)
+    'Project Scheduler': 2312,  # filled n=5
+    'Document Controller': 2268,  # quoted n=4 (filled 0)
+    'Procurement & Purchasing Coordinator': 2830,  # quoted n=4 (filled 1)
+    'Construction Accounting Specialist': 2856,  # filled n=7
+    'Service Dispatcher': 2000,  # filled n=4
+    'Recruiter': 2480,  # filled n=3
+    'Sourcer': 2614,  # filled n=2
+    'Recruiting Coordinator': 2878,  # quoted n=1 (filled 0)
+    'Business Development Representative': 2739,  # filled n=11
+    'Onboarding & Compliance Specialist': 1890,  # filled n=6
+    'Payroll & Timekeeping Specialist': 2474,  # quoted n=4 (filled 1)
+    'ATS & CRM Data Administrator': 1740,  # filled n=3
+    'Candidate Marketing & Job Posting Specialist': 2370,  # filled n=11
+    'Billing & Collections Specialist': 2175,  # filled n=8
+    'Recruiter Assistant': 2451,  # filled n=6
+    'Bookkeeper': 2615,  # filled n=5
+    'Accounts Payable Specialist': 2333,  # filled n=7
+    'Accounts Receivable Specialist': 2388,  # filled n=8
+    'Collections Specialist': 2000,  # filled n=3
+    'Staff Accountant': 3058,  # filled n=7
+    'Tax Preparer': 2917,  # quoted "Tax Prep" deal (senior tax deals excluded)
+    'Audit Associate': 2294,  # filled n=2
+    'Financial Analyst': 2977,  # filled n=2
+    'Client Services Administrator': 2679,  # filled n=7
+    'Leasing Coordinator': 2489,  # filled n=4
+    'Application Screening Specialist': 3102,  # filled n=2
+    'Lease Administrator': 2489,  # filled n=4
+    'Resident Services Representative': 2137,  # filled n=8
+    'Maintenance Coordinator': 2274,  # filled n=2
+    'Assistant Property Manager': 2489,  # filled n=4
+    'Rent Collections Specialist': 2194,  # filled n=4
+    'Property Accountant': 3602,  # filled n=4
+    'Marketing & Listing Coordinator': 2758,  # filled n=4
 }
+
+def fee_range(mo):
+    lo = round((mo - 50) / 10) * 10
+    return f"${lo:,} to", f"${lo + 100:,}"
 
 def hdr(t):
     return f'''<div style="height:56px;background:#001D38;color:#fff;padding:0 56px;display:flex;align-items:center;justify-content:space-between;flex-shrink:0"><div style="display:flex;align-items:center;gap:10px"><img src="{MARK}" alt="" style="width:35px;height:26px"><div style="font-size:13px;font-weight:700;letter-spacing:3px">THRIVEMODAL</div></div><div style="font-size:12px;color:#D6E2EE">{E(t)}</div></div>'''
@@ -123,14 +128,14 @@ def card(i, r, extra=""):
     return (f'<div class="card" id="role-{i:02d}"{extra}><div class="main"><div class="num">ROLE {i:02d}</div><h2>{E(title)}</h2>'
             f'<p class="story">{E(story)}</p><ul>{lis}</ul></div>'
             f'<div class="side"><div class="save">AVG MONTHLY FEE</div>'
-            f'<div class="amt">{money(mo)}</div><div class="per">per seat, all in</div></div></div>')
+            f'<div class="amt" style="font-size:22px;line-height:1.15">{fee_range(mo)[0]}<br>{fee_range(mo)[1]}</div><div class="per">per seat, all in</div></div></div>')
 
 def build(key):
     v = V[key]; name = v["name"]; title = f"Top 10 Offshore Roles in {name}"
     # (title, wage key, MONTHLY rate, story, bullets, annual US cost)
     roles = [(r[0], r[1], FEES.get(r[0]) or monthly(r[0]), r[3], r[4], round(1.3 * sum(W[r[1]]) / 2 / 100) * 100) for r in v["roles"]]
     aus = round(sum(r[5] for r in roles) / 10 / 50) * 50
-    amo = round(statistics.mean(r[2] for r in roles) / 50) * 50
+    amo = round(statistics.mean(r[2] for r in roles) / 10) * 10
     aoff = amo * 12
     asv = aus - aoff; apct = round(asv / aus * 100); about = apct // 5 * 5
     flat = len(set(r[2] for r in roles)) == 1
