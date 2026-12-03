@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex,nofollow">
+<style>*,*::before,*::after{box-sizing:border-box}body{margin:0}img{max-width:100%}</style>
+<title>ThriveModal Site Walkthrough</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
+<style>
+/* Layout: a single 1080px reading column, tour order top to bottom: site, industries, guides, review list */
+:root{
+  --bg:#F4F6F9; --surface:#FFFFFF; --ink:#0F1B28; --muted:#55657A; --line:#DCE2EA;
+  --navy:#001D38; --blue:#005EB8; --green:#7DBE4E; --green-ink:#3E7A1A; --chip:#E8F0F9;
+  --display:"Inter",system-ui,-apple-system,"Segoe UI",Arial,sans-serif;
+  --body:"Inter",system-ui,-apple-system,"Segoe UI",Arial,sans-serif;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0B1320; --surface:#121D2C; --ink:#E7EDF4; --muted:#9AAABD; --line:#24344A;
+  --navy:#06182C; --blue:#5AA5F0; --green:#8ACB5B; --green-ink:#9FD872; --chip:#1A2B42; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0B1320; --surface:#121D2C; --ink:#E7EDF4; --muted:#9AAABD; --line:#24344A;
+  --navy:#06182C; --blue:#5AA5F0; --green:#8ACB5B; --green-ink:#9FD872; --chip:#1A2B42; color-scheme:dark}
+body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:16px;line-height:1.55}
+.wrap{max-width:1080px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+a{color:var(--blue)} a:focus-visible{outline:2px solid var(--blue);outline-offset:2px;border-radius:4px}
+h1,h2,h3{font-family:var(--display);text-wrap:balance;margin:0}
+.hero{background:#001D38;color:#fff;margin-top:calc(-1*env(safe-area-inset-top,0px));padding-top:calc(env(safe-area-inset-top,0px) + 56px);padding-bottom:56px}
+.kick{font-size:12px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:#8ACB5B}
+.hero h1{font-size:clamp(32px,5vw,52px);font-weight:800;letter-spacing:-.02em;line-height:1.08;margin-top:12px;max-width:18ch}
+.hero p{color:#C9D6E4;max-width:62ch;font-size:18px;margin:18px 0 0}
+.cta{display:flex;flex-wrap:wrap;gap:12px;margin-top:28px}
+.btn{display:inline-block;padding:12px 20px;border-radius:6px;font-weight:700;text-decoration:none;font-size:15px}
+.btn.primary{background:#7DBE4E;color:#001D38} .btn.ghost{color:#fff;border:1px solid #3A5574}
+.facts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:40px}
+.fact{border-top:2px solid #2C4A6B;padding-top:12px}
+.fact b{display:block;font-size:30px;font-weight:800;color:#fff;font-variant-numeric:tabular-nums}
+.fact span{font-size:13px;color:#9FB3C8}
+section{padding-block:56px;border-bottom:1px solid var(--line)}
+.sh{display:flex;flex-direction:column;gap:8px;margin-bottom:28px;max-width:68ch}
+.sh .kick{color:var(--blue)}
+.sh h2{font-size:30px;font-weight:800;letter-spacing:-.01em}
+.sh p{margin:0;color:var(--muted)}
+.grid{display:grid;gap:20px}
+.g2{grid-template-columns:repeat(2,minmax(0,1fr))} .g3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.shot{display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--line);border-radius:8px;overflow:hidden;text-decoration:none;color:inherit;min-width:0}
+.shot .frame{aspect-ratio:16/11;overflow:hidden;border-bottom:1px solid var(--line);background:#fff}
+.shot img{width:100%;display:block}
+.shot .cap{padding:14px 16px 16px;display:flex;flex-direction:column;gap:4px}
+.shot .cap b{font-size:17px}
+.shot .cap span{font-size:14px;color:var(--muted)}
+.shot .cap i{font-style:normal;font-size:13px;font-weight:600;color:var(--blue);margin-top:4px}
+.shot:hover{border-color:var(--blue)}
+.ind .frame{aspect-ratio:16/10}
+.covers{grid-template-columns:repeat(3,minmax(0,1fr))}
+.cover .frame{aspect-ratio:816/1056;background:#001D38}
+.strip{display:flex;gap:14px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:10px;margin-top:8px}
+.strip figure{margin:0;flex:0 0 200px;scroll-snap-align:start}
+.strip img{border:1px solid var(--line);border-radius:4px;display:block}
+.strip figcaption{font-size:13px;color:var(--muted);margin-top:6px}
+.sub{font-size:20px;font-weight:700;margin:40px 0 4px}
+.note{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:20px 22px;margin-top:28px;max-width:760px}
+.note h3{font-size:17px;margin-bottom:8px}
+.note p,.note li{color:var(--muted);font-size:15px}
+.note ul{margin:8px 0 0;padding-left:20px}
+table{border-collapse:collapse;width:100%;font-size:15px;font-variant-numeric:tabular-nums}
+.tbl{overflow-x:auto;margin-top:12px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line)}
+th{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:600}
+td.n{text-align:right}
+.review{counter-reset:r;display:grid;gap:14px;max-width:760px;padding:0;list-style:none;margin:0}
+.review li{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:16px 18px 16px 56px;position:relative}
+.review li::before{counter-increment:r;content:counter(r);position:absolute;left:18px;top:16px;width:26px;height:26px;border-radius:50%;background:var(--chip);color:var(--blue);font-weight:700;font-size:14px;display:grid;place-items:center}
+.review b{display:block}
+.review span{color:var(--muted);font-size:15px}
+footer{padding-block:36px 56px;color:var(--muted);font-size:14px}
+@media (max-width:820px){.g3,.covers{grid-template-columns:repeat(2,minmax(0,1fr))}.facts{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:560px){.g2,.g3,.covers{grid-template-columns:minmax(0,1fr)}.hero{padding-bottom:40px}}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
+</style>
+</head><body>
+
+<header class="hero"><div class="wrap">
+  <p style="margin:0;max-width:62ch;font-size:18px;font-weight:600;color:#8ACB5B;line-height:1.45">Kyle, below is a quick snippet of what I would like our site to look like. I have the autonomy to change everything at any time.</p>
+  <h1>The new ThriveModal website and industry guides</h1>
+  <p>A full proposed site for ThriveModal, plus six downloadable industry guides priced from our real HubSpot deals. It is live as a private preview so you can click through every page. Below is a quick tour and the few things I need your call on.</p>
+  <div class="cta">
+    <a class="btn primary" href="/ThriveModal/" target="_blank" rel="noopener">Open the live preview site</a>
+    <a class="btn ghost" href="/ThriveModal/Guides/" target="_blank" rel="noopener">See the six guides</a>
+  </div>
+  <div class="facts">
+    <div class="fact"><b>41</b><span>pages, all linked and working</span></div>
+    <div class="fact"><b>6</b><span>industries, each with its own landing page</span></div>
+    <div class="fact"><b>30</b><span>role pages with duties and pricing</span></div>
+    <div class="fact"><b>6</b><span>guide PDFs, 7 pages each</span></div>
+  </div>
+</div></header>
+
+<main>
+<section><div class="wrap">
+  <div class="sh"><div class="kick">Part 1 · The core pages</div><h2>Start on the home page and follow the top menu</h2>
+  <p>The core pages share one menu: Home, Why ThriveModal, Industries, Calculator, Guides, Careers and a Consultation button. Click any screenshot to open the real page.</p></div>
+  <div class="grid g2">
+    <a class="shot" href="/ThriveModal/" target="_blank" rel="noopener"><div class="frame"><img src="img/home.jpg" alt="Home page" loading="lazy"></div><div class="cap"><b>Home</b><span>The pitch in one screen: 87% retention, 75% repeat clients, hired in 3 weeks, one monthly rate. Then the 10/10 Placement Process, ThriveCore and the Zero Risk Model.</span><i>Open Home →</i></div></a>
+    <a class="shot" href="/ThriveModal/Why/" target="_blank" rel="noopener"><div class="frame"><img src="img/why.jpg" alt="Why ThriveModal page" loading="lazy"></div><div class="cap"><b>Why ThriveModal</b><span>The longer case for buyers who are skeptical of offshore. Opens with an on-this-page index, then the 10/10 Placement Process, ThriveCore, the Zero Risk Model, and how we compare to recruiters and outsourcers.</span><i>Open Why →</i></div></a>
+    <a class="shot" href="/ThriveModal/Calculator/" target="_blank" rel="noopener"><div class="frame"><img src="img/calculator.jpg" alt="Savings calculator" loading="lazy"></div><div class="cap"><b>Savings Calculator</b><span>Pick a role and see our all-in yearly cost first, the US cost next to it, and the savings underneath. A mid-level hire is priced at that role's average client fee.</span><i>Open Calculator →</i></div></a>
+    <a class="shot" href="/ThriveModal/Careers/" target="_blank" rel="noopener"><div class="frame"><img src="img/careers.jpg" alt="Careers page" loading="lazy"></div><div class="cap"><b>Careers</b><span>Ten real openings from our careers report, for candidates in the Philippines. The "Apply now" button is a placeholder for now.</span><i>Open Careers →</i></div></a>
+  </div>
+</div></section>
+
+<section><div class="wrap">
+  <div class="sh"><div class="kick">Part 2 · Industries</div><h2>Six industry sites, each with its own role pages</h2>
+  <p>Each industry has a landing page written for that buyer, then a page per role with what the person does and what the seat costs compared to a US hire. These pages use the industry-site layout, with their own menu linking back to the core pages.</p></div>
+  <div class="grid g3 ind">
+    <a class="shot" href="/ThriveModal/Logistics/" target="_blank" rel="noopener"><div class="frame"><img src="img/logistics.jpg" alt="Logistics landing page" loading="lazy"></div><div class="cap"><b>Logistics</b><span>5 roles: Dispatcher, Logistics Coordinator, Track &amp; Trace, Freight Billing, Freight Forwarding</span></div></a>
+    <a class="shot" href="/ThriveModal/Construction/" target="_blank" rel="noopener"><div class="frame"><img src="img/construction.jpg" alt="Construction landing page" loading="lazy"></div><div class="cap"><b>Construction</b><span>6 roles: Estimator, CAD/BIM, Civil/Structural Engineer, Project Coordinator, Admin, Surveyor Assistant</span></div></a>
+    <a class="shot" href="/ThriveModal/Accounting/" target="_blank" rel="noopener"><div class="frame"><img src="img/accounting.jpg" alt="Accounting landing page" loading="lazy"></div><div class="cap"><b>Accounting</b><span>5 roles: Staff Accountant, Bookkeeper, AP/AR, Payroll, FP&amp;A Analyst</span></div></a>
+    <a class="shot" href="/ThriveModal/Healthcare/" target="_blank" rel="noopener"><div class="frame"><img src="img/healthcare.jpg" alt="Healthcare landing page" loading="lazy"></div><div class="cap"><b>Healthcare</b><span>5 roles: Medical Billing, Medical Coder, Patient Access, Intake &amp; Scheduling, Healthcare IT</span></div></a>
+    <a class="shot" href="/ThriveModal/PropertyManagement/" target="_blank" rel="noopener"><div class="frame"><img src="img/property.jpg" alt="Property Management landing page" loading="lazy"></div><div class="cap"><b>Property Management</b><span>5 roles: Assistant PM, Leasing, Maintenance Coordinator, Property Accountant, Resident Services</span></div></a>
+    <a class="shot" href="/ThriveModal/HR/" target="_blank" rel="noopener"><div class="frame"><img src="img/hr.jpg" alt="HR landing page" loading="lazy"></div><div class="cap"><b>HR &amp; Recruiting</b><span>4 roles: HR Generalist, HR/Payroll Admin, Recruitment Specialist, TA Coordinator</span></div></a>
+  </div>
+  <div class="grid g2" style="margin-top:20px">
+    <a class="shot" href="/ThriveModal/Logistics/dispatcher/" target="_blank" rel="noopener"><div class="frame"><img src="img/dispatcher.jpg" alt="Dispatcher role page" loading="lazy"></div><div class="cap"><b>Example role page: Dispatcher</b><span>Every role page follows this layout: a Filipino vs. US cost comparison per year, why companies hire the role offshore, what the person handles, and a Zero Risk Consultation button.</span><i>Open Dispatcher →</i></div></a>
+  </div>
+</div></section>
+
+<section><div class="wrap">
+  <div class="sh"><div class="kick">Part 3 · Guides</div><h2>Six industry guides, written to start a conversation</h2>
+  <p>Downloadable PDFs for prospects. Each one opens with a cover written for that buyer, makes the case, asks five fit questions ("three or more yes answers?"), shows the numbers, and walks through ten roles cheapest first. Click a cover to open the PDF.</p></div>
+  <div class="grid covers">
+    <a class="shot cover" href="/ThriveModal/Guides/top-10-offshore-roles-logistics.pdf?v=20261203p" target="_blank" rel="noopener"><div class="frame"><img src="img/g-Logistics.jpg" alt="Logistics guide cover" loading="lazy"></div><div class="cap"><b>Scaling Freight Without Adding Desks</b><span>Freight, Logistics &amp; 3PL</span></div></a>
+    <a class="shot cover" href="/ThriveModal/Guides/top-10-offshore-roles-construction.pdf?v=20261203p" target="_blank" rel="noopener"><div class="frame"><img src="img/g-Construction.jpg" alt="Construction guide cover" loading="lazy"></div><div class="cap"><b>Bid More, Hire Less</b><span>Construction &amp; Engineering</span></div></a>
+    <a class="shot cover" href="/ThriveModal/Guides/top-10-offshore-roles-accounting.pdf?v=20261203p" target="_blank" rel="noopener"><div class="frame"><img src="img/g-Accounting.jpg" alt="Accounting guide cover" loading="lazy"></div><div class="cap"><b>Capacity Without Overtime</b><span>Accounting &amp; Finance</span></div></a>
+    <a class="shot cover" href="/ThriveModal/Guides/top-10-offshore-roles-home-healthcare.pdf?v=20261203p" target="_blank" rel="noopener"><div class="frame"><img src="img/g-Home_Healthcare.jpg" alt="Home Healthcare guide cover" loading="lazy"></div><div class="cap"><b>Keep Nurses on Visits</b><span>Home Healthcare Agencies</span></div></a>
+    <a class="shot cover" href="/ThriveModal/Guides/top-10-offshore-roles-property-management.pdf?v=20261203p" target="_blank" rel="noopener"><div class="frame"><img src="img/g-Property_Management.jpg" alt="Property Management guide cover" loading="lazy"></div><div class="cap"><b>More Doors, Same Team</b><span>Property Management</span></div></a>
+    <a class="shot cover" href="/ThriveModal/Guides/top-10-offshore-roles-recruiting.pdf?v=20261203p" target="_blank" rel="noopener"><div class="frame"><img src="img/g-Recruiting.jpg" alt="Recruiting guide cover" loading="lazy"></div><div class="cap"><b>The Offshore Staff Augmentation Guide</b><span>Recruiting &amp; Staffing</span></div></a>
+  </div>
+
+  <h3 class="sub">Inside a guide: all seven Logistics pages</h3>
+  <p style="margin:0;color:var(--muted)">Scroll sideways to page through.</p>
+  <div class="strip" tabindex="0" aria-label="Logistics guide pages">
+    <figure><img src="img/g-Logistics.jpg" alt="Page 1"><figcaption>1 · Cover</figcaption></figure>
+    <figure><img src="img/g-Logistics-p2.jpg" alt="Page 2"><figcaption>2 · The case</figcaption></figure>
+    <figure><img src="img/g-Logistics-p3.jpg" alt="Page 3"><figcaption>3 · Is it a fit? Five questions</figcaption></figure>
+    <figure><img src="img/g-Logistics-p4.jpg" alt="Page 4"><figcaption>4 · The numbers, per year</figcaption></figure>
+    <figure><img src="img/g-Logistics-p5.jpg" alt="Page 5"><figcaption>5 · Roles 1 to 5</figcaption></figure>
+    <figure><img src="img/g-Logistics-p6.jpg" alt="Page 6"><figcaption>6 · Roles 6 to 10</figcaption></figure>
+    <figure><img src="img/g-Logistics-p7.jpg" alt="Page 7"><figcaption>7 · Next steps, three weeks</figcaption></figure>
+  </div>
+
+  <div class="note">
+    <h3>Where the guide prices come from</h3>
+    <p>Each role's monthly fee is the median of what clients actually paid us for that role, taken from closed-won deals in HubSpot (priced deals go back to March 2024). Multi-seat deals were split into single seats. Roles with fewer than two filled deals use the median of what we quoted. The guides list one figure per role, no ranges.</p>
+    <div class="tbl"><table>
+      <thead><tr><th>Logistics role</th><th style="text-align:right">Avg monthly fee</th></tr></thead>
+      <tbody>
+        <tr><td>POD / Document Retrieval Specialist</td><td class="n">$1,620</td></tr>
+        <tr><td>Logistics Coordinator</td><td class="n">$1,906</td></tr>
+        <tr><td>Dispatcher</td><td class="n">$2,000</td></tr>
+        <tr><td>Track &amp; Trace Specialist</td><td class="n">$2,031</td></tr>
+        <tr><td>Customer Service Representative</td><td class="n">$2,137</td></tr>
+      </tbody>
+    </table></div>
+  </div>
+</div></section>
+
+<section><div class="wrap">
+  <div class="sh"><div class="kick">Part 4 · Your call</div><h2>What I need from you</h2>
+  <p>The core pages carry a "Proposed site preview" bar and are hidden from search engines until we sign off.</p></div>
+  <ol class="review">
+    <li><b>Prices</b><span>The site, the Calculator and the guides now all show the same thing: the average monthly fee our clients have paid for each role over the last two years, from $1,620 to $3,602 depending on the role. Are you comfortable publishing these?</span></li>
+    <li><b>The home page numbers</b><span>87% retention, 75% repeat clients and hired in 3 weeks. Are these right to publish?</span></li>
+    <li><b>What the rate covers</b><span>Everywhere now says HR and back office, payroll, laptop and internet. Benefits have been removed from all pages. Anything to add?</span></li>
+    <li><b>Careers "Apply now"</b><span>Where should applications go: a form, an email address, or our existing careers system?</span></li>
+    <li><b>Guide titles</b><span>Each guide has its own title (above). Keep them or swap any?</span></li>
+    <li><b>Moving it to thrivemodal.com</b><span>When we're happy, the whole site moves to our own domain.</span></li>
+  </ol>
+</div></section>
+</main>
+
+<footer><div class="wrap">Preview site: app.inboxslide.ai/ThriveModal · Screenshots taken December 3, 2026.</div></footer>
+
+</body></html>

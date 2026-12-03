@@ -78447,7 +78447,8 @@ try:
                          "property-management": "PropertyManagement",
                          "healthcare": "Healthcare",
                          "why": "Why", "guides": "Guides",
-                         "calculator": "Calculator", "careers": "Careers"}
+                         "calculator": "Calculator", "careers": "Careers",
+                         "walkthrough": "Walkthrough"}  # site tour page, unlinked + noindex
     class _TMGuideFiles(_TMStaticFiles):
         """The Top 10 guide PDFs are rebuilt in place (tools/tmguide), so
         tell Cloudflare not to hold them: a rebuilt guide kept serving the
