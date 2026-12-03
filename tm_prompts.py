@@ -2856,6 +2856,10 @@ STANDING_RULES = [
     "list and never attach numbers to them.",
     "Say nothing about Filipino workers as a group beyond what the website "
     "says. No lines about accents, work ethic or cost of living.",
+    "Never mention a referral reward, bonus, gift card, finder's fee or "
+    "commission in anything you write, and never ask anyone to refer "
+    "someone for a reward. ThriveModal thanks a good referral privately, "
+    "after the fact; it is never offered.",
     "Disqualify before you rank: union shops, work that must be on site, "
     "licensed or physical roles, companies under ten people, and companies "
     "past about a thousand people that already run a captive offshore team "

@@ -571,6 +571,66 @@
           "body": "Hi {{first_name}},\n\nBefore I stop reaching out, one last question.\n\nIs this a timing thing, or is offshore support just not something you'd consider for {{company_name}}?\n\nEither answer helps. I won't keep following up if it's not a fit.\n\nMike"
         }
       ]
+    },
+    {
+      "key": "referral",
+      "label": "Referral warm intro",
+      "draft": true,
+      "hidden": true,
+      "sequence": "Referral Warm Intro",
+      "source": "Drafted by Claude 2026-12-03 for Mike to read; started only from the Referrals page",
+      "sender": "Mike Vaughn, ThriveModal",
+      "audience": "Someone a client or contact referred to ThriveModal",
+      "send_mode": "All emails are manual: drafted, then reviewed before sending",
+      "placeholders": {
+        "fixed_templates": "{{first_name}}, {{company_name}} are merge fields; {ReferredBy} is the referrer's first name, filled in when the campaign is made"
+      },
+      "steps": [
+        {
+          "step": 1,
+          "type": "email",
+          "day": 0,
+          "delay_minutes": 0,
+          "name": "Email 1 - warm intro",
+          "mode": "fixed_template",
+          "subject": "{ReferredBy} suggested I reach out",
+          "body": "Hi {{first_name}},\n\n{ReferredBy} suggested I reach out, so I wanted to introduce myself.\n\nI'm Mike with ThriveModal. We place experienced professionals from the Philippines in seats that have become hard and expensive to fill here. They work full time for your team only, on your hours, and it's month to month.\n\nWould you be open to a quick call this week? Happy to work around your schedule.\n\nMike"
+        },
+        {
+          "step": 2,
+          "type": "call",
+          "day": 1,
+          "delay_minutes": 1440,
+          "name": "Call 1"
+        },
+        {
+          "step": 3,
+          "type": "email",
+          "day": 3,
+          "delay_minutes": 2880,
+          "name": "Email 2 - the seat",
+          "mode": "fixed_template",
+          "subject": "Re: {ReferredBy} suggested I reach out",
+          "body": "Hi {{first_name}},\n\nFollowing up on my note. If there's a seat at {{company_name}} that's been hard to fill or expensive to keep, tell me which one. We'll learn the job and headhunt three candidates for you to interview, with no placement fee.\n\nWorth a quick call?\n\nMike"
+        },
+        {
+          "step": 4,
+          "type": "call",
+          "day": 4,
+          "delay_minutes": 1440,
+          "name": "Call 2"
+        },
+        {
+          "step": 5,
+          "type": "email",
+          "day": 7,
+          "delay_minutes": 4320,
+          "name": "Email 3 - close the loop",
+          "mode": "fixed_template",
+          "subject": "Closing the loop",
+          "body": "Hi {{first_name}},\n\nI don't want to be a pest. If now isn't the time, no problem at all.\n\nIf it would help to see a few candidates for a seat you're thinking about, just reply and I'll send them over.\n\nMike"
+        }
+      ]
     }
   ]
 }

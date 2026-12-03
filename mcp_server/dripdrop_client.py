@@ -341,6 +341,9 @@ class DripDropClient:
     async def tm_task_done(self, body: dict) -> dict:
         return await self._tm_post("tasks/done", body)
 
+    async def tm_call_stats(self) -> dict:
+        return await self._tm_get("calls/stats", {})
+
     async def tm_replies(self, action: str = "list", email: str = "") -> dict:
         if action == "list":
             return await self._tm_get("replies")
@@ -413,6 +416,18 @@ class DripDropClient:
             return await self._tm_get("working")
         # Starting creates the campaign and holds every email for approval.
         return await self._tm_post("working", body, timeout=180.0)
+
+    async def tm_hubspot(self, body: dict | None = None) -> dict:
+        if not body:
+            return await self._tm_get("hubspot")
+        # An import of a big HubSpot portal pages through every contact.
+        return await self._tm_post("hubspot", body, timeout=600.0)
+
+    async def tm_referrals(self, body: dict | None = None, status: str = "") -> dict:
+        if not body:
+            return await self._tm_get("referrals", {"status": status})
+        # intro creates and launches a campaign; give it time.
+        return await self._tm_post("referrals", body, timeout=120.0)
 
     async def tm_dnc(self, body: dict | None = None, q: str = "") -> dict:
         if not body:

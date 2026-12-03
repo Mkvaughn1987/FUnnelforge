@@ -1602,6 +1602,54 @@ def _row_meta(r) -> str:
     return " · ".join(bits)
 
 
+def _calls_section(s, rf, C, only_if_any=False):
+    """Calls: dials, connects, connect rate and meetings booked for today,
+    this week and 30 days, from My Day's outcomes (ix_call_queue)."""
+    ff = _ff()
+    try:
+        import ix_call_queue as cq
+        st = cq.call_stats(ff.load_outcomes(), ff._user_today())
+    except Exception as ex:
+        print(f"[SalesDashboard] call stats failed: {ex}", flush=True)
+        return
+    if only_if_any and not st["30_days"]["dials"]:
+        return
+    _section_title(C, "Calls")
+    with ui.element("div").style(
+            f"background:{C['card']};border:1px solid {C['border']};"
+            f"border-radius:10px;padding:6px 18px 10px;overflow-x:auto;"):
+        cols = "minmax(90px,1fr) repeat(4,minmax(70px,90px))"
+        with ui.element("div").style(
+                f"display:grid;grid-template-columns:{cols};gap:8px;"
+                f"padding:8px 0;border-bottom:1px solid {C['border']};"):
+            for h in ("", "Dials", "Connects", "Connect rate", "Meetings"):
+                ui.label(h).style(
+                    f"font-size:11px;font-weight:700;letter-spacing:.04em;"
+                    f"text-transform:uppercase;color:{C['muted']};text-align:right;"
+                    if h else "")
+        for key, lbl in (("today", "Today"), ("week", "This week"),
+                         ("30_days", "Last 30 days")):
+            r = st[key]
+            rate = r["connect_rate"]
+            with ui.element("div").style(
+                    f"display:grid;grid-template-columns:{cols};gap:8px;"
+                    f"padding:8px 0;align-items:baseline;"):
+                ui.label(lbl).style(
+                    f"font-size:13px;font-weight:600;color:{C['text_l']};")
+                for val, col in ((r["dials"], C["call_col"]),
+                                 (r["connects"], C["teal"]),
+                                 ("—" if rate is None else f"{rate * 100:.0f}%", C["teal"]),
+                                 (r["meetings"], C["good"])):
+                    zero = str(val) in ("0", "—")
+                    ui.label(str(val)).style(
+                        f"font-size:16px;font-weight:800;text-align:right;"
+                        f"color:{C['muted'] if zero else col};")
+    ui.label("From the outcomes you log on My Day (Start calling, or a call "
+             "card's buttons). A connect is Connected or Meeting booked. "
+             "\"Mark all done\" clears are not counted as dials.").style(
+        f"font-size:11px;color:{C['muted']};margin:6px 0 4px;")
+
+
 def p_sales_dashboard(s, rf):
     ff = _ff()
     C = ff.C
@@ -1639,6 +1687,7 @@ def p_sales_dashboard(s, rf):
                     "Companies show up here once a campaign has touched them. "
                     "Launch one, or set a stage by hand on Companies.",
                     "Go to Companies", lambda: _go(s, rf, "companies"))
+        _calls_section(s, rf, C, only_if_any=True)
         return
 
     # ── Funnel ──
@@ -1738,6 +1787,8 @@ def p_sales_dashboard(s, rf):
             if len(rows) > 40:
                 ui.label(f"+{len(rows) - 40} more on Companies").style(
                     f"font-size:11px;color:{C['muted']};padding:6px 0;")
+
+    _calls_section(s, rf, C)
 
     # ── Needs a hand ──
     _section_title(C, "Needs a hand")

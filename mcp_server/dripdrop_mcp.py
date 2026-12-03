@@ -725,8 +725,10 @@ async def tm_my_day(date: str = "") -> dict:
 @mcp.tool(description=(
     "Mark My Day tasks done, exactly like the buttons in the app. One task: "
     "task_id; several: task_ids. result: 'done' (a task), 'connected' "
-    "(spoke to them / LinkedIn sent), 'vm' (left a voicemail) or 'skipped' "
-    "(default 'done'). undo=true puts them back. The page's bulk buttons: "
+    "(spoke to them / LinkedIn sent), 'vm' (left a voicemail), 'skipped', "
+    "or for calls also 'meeting' (meeting booked), 'no_answer' or "
+    "'wrong_number' (default 'done'); note='...' is saved with a call's "
+    "outcome. undo=true puts them back. The page's bulk buttons: "
     "all_overdue=true ('Mark all overdue done'), or campaign='<name or "
     "campaign_id>' and/or channel='call'|'li'|'task' ('Mark all N done', "
     "'All LinkedIn done'), for today unless date=YYYY-MM-DD. Bulk marks "
@@ -736,13 +738,25 @@ async def tm_my_day(date: str = "") -> dict:
 async def tm_task_done(task_id: str = "", result: str = "", undo: bool = False,
                        task_ids: list | None = None, all_overdue: bool = False,
                        campaign: str = "", channel: str = "",
-                       date: str = "") -> dict:
+                       date: str = "", note: str = "") -> dict:
     body: dict = {"task_id": task_id, "result": result, "undo": undo,
                   "all_overdue": all_overdue, "campaign": campaign,
                   "channel": channel, "date": date}
     if task_ids:
         body["task_ids"] = task_ids
+    if note:
+        body["note"] = note
     return await _tm_call("tm_task_done", body)
+
+
+@mcp.tool(description=(
+    "Call numbers from My Day's Call Queue: dials, connects, connect rate, "
+    "meetings booked, voicemails, no answers and wrong numbers for today, "
+    "this week (from Monday) and the last 30 days. 'Mark all done' clears "
+    "are not counted as dials."
+))
+async def tm_call_stats() -> dict:
+    return await _tm_call("tm_call_stats")
 
 
 @mcp.tool(description=(
@@ -1063,6 +1077,95 @@ async def tm_working_sequence(action: str = "list", industry: str = "",
     elif list_name:
         body["list"] = list_name
     return await _tm_call("tm_working_sequence", body)
+
+
+@mcp.tool(description=(
+    "HubSpot connection. action='status' (default): connected or not, what "
+    "gets logged, last import and sync, recent problems (the token is never "
+    "shown). action='connect' with token (a HubSpot private-app token) tests "
+    "and saves it. action='import' (optional owner = HubSpot owner id, email "
+    "or name; optional limit) pulls HubSpot contacts into the saved list "
+    "'HubSpot - <owner|All>' (merged, deduped, Do Not Contact left out). "
+    "action='sync' logs sent emails, replies, call outcomes and LinkedIn "
+    "touches onto HubSpot contact timelines now (it also runs every 5 "
+    "minutes). action='settings' with any of log_emails, log_replies, "
+    "log_calls, log_linkedin, create_missing (booleans). action='disconnect' "
+    "forgets the token."
+))
+async def tm_hubspot(action: str = "status", token: str = "", owner: str = "",
+                     limit: int = 0, log_emails: bool | None = None,
+                     log_replies: bool | None = None, log_calls: bool | None = None,
+                     log_linkedin: bool | None = None,
+                     create_missing: bool | None = None) -> dict:
+    if action == "status":
+        return await _tm_call("tm_hubspot", None)
+    body: dict = {"action": action}
+    if action == "connect":
+        body["token"] = token
+    elif action == "import":
+        if owner:
+            body["owner"] = owner
+        if limit:
+            body["limit"] = limit
+    elif action == "settings":
+        for k, v in (("log_emails", log_emails), ("log_replies", log_replies),
+                     ("log_calls", log_calls), ("log_linkedin", log_linkedin),
+                     ("create_missing", create_missing)):
+            if v is not None:
+                body[k] = bool(v)
+    return await _tm_call("tm_hubspot", body)
+
+
+@mcp.tool(description=(
+    "Referrals (ThriveModal): who referred whom, where each stands (new, "
+    "talking, meeting, client, not_fit), and the thank-you. ThriveModal "
+    "never offers a reward up front: when a good referral comes in, the "
+    "user thanks the person personally with a $200 gift card. Never write "
+    "a referral reward, bonus or gift card into outreach. "
+    "action='list' (optional status, or status='owed' for thank-yous not "
+    "sent). action='add' with referrer={name, company, email} and "
+    "prospect={name, title, company, email, phone, linkedin}, optional "
+    "note, date, status, good=true; the prospect is filed on the "
+    "'Referrals' contact list. action='update' with id and status / good / "
+    "note. A good one, a meeting or a new client puts 'Thank <referrer> + "
+    "send the $200 gift card' on My Day. action='thank' with id records "
+    "the thank-you as sent (optional sent_on, amount, how; undo=true "
+    "reverses). action='intro' with id starts the warm-intro campaign "
+    "('<Referrer> suggested I reach out'); every email waits on To "
+    "Approve. action='delete' with id and confirm=true."
+))
+async def tm_referrals(action: str = "list", id: str = "", status: str = "",
+                       referrer: dict | None = None, prospect: dict | None = None,
+                       note: str = "", date: str = "", good: bool | None = None,
+                       sent_on: str = "", amount: int | None = None, how: str = "",
+                       undo: bool = False, start_date: str = "",
+                       confirm: bool = False) -> dict:
+    if action == "list":
+        return await _tm_call("tm_referrals", None, status)
+    body: dict = {"action": action, "id": id}
+    if action == "add":
+        body.update(referrer=referrer or {}, prospect=prospect or {}, note=note,
+                    date=date, status=status or "new", good=bool(good))
+    elif action == "update":
+        if status:
+            body["status"] = status
+        if good is not None:
+            body["good"] = good
+        if note:
+            body["note"] = note
+        if referrer:
+            body["referrer"] = referrer
+        if prospect:
+            body["prospect"] = prospect
+    elif action == "thank":
+        body.update(sent_on=sent_on, amount=amount, how=how, undo=undo)
+    elif action == "intro":
+        body["start_date"] = start_date
+    elif action == "delete":
+        body["confirm"] = confirm
+    else:
+        return {"error": "action must be list, add, update, thank, intro or delete"}
+    return await _tm_call("tm_referrals", body)
 
 
 # ── connector group A (2026-09-21) begin ──

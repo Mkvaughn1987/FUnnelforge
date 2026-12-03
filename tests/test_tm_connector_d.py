@@ -205,7 +205,8 @@ def test_all_linkedin_done_for_one_campaign(api, outcomes):
     r = api["call"]("post", "/api/v1/tm/tasks/done",
                     {"campaign": "Acme_Outreach", "channel": "li"})
     assert r.json()["task_ids"] == ["l1"]  # not the overdue one, not Other Camp
-    assert outcomes == {"l1": {"result": "connected",
+    # Bulk marks carry bulk + channel so Call Queue stats skip them.
+    assert outcomes == {"l1": {"result": "connected", "bulk": True, "channel": "li",
                                "date": date.today().isoformat()}}
 
 

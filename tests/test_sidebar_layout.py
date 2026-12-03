@@ -46,7 +46,8 @@ def test_sections_are_home_campaigns_content_crm_performance():
         "HOME", "CAMPAIGNS", "CONTENT", "CRM", "PERFORMANCE"]
     rows = dict(fa.SIDEBAR_NAV)
     # Clients is a view on Companies since 2026-11-17, not a row.
-    assert [r[1] for r in rows["CRM"]] == ["Companies", "Contacts"]
+    # Referrals (2026-12-03) is ThriveModal only.
+    assert [r[1] for r in rows["CRM"]] == ["Companies", "Contacts", "Referrals"]
     assert fa.SIDEBAR_PAGE_ROW["active_clients"] == "companies"
     import sales_pages as sp
     assert ("clients", "Clients") in sp.VIEWS

@@ -178,7 +178,10 @@ def test_task_done_writes_the_outcome_the_page_writes(api, monkeypatch):
     r = api["call"]("post", "/api/v1/tm/tasks/done",
                     {"task_id": _TASK["id"], "result": "vm"})
     assert r.status_code == 200
-    assert store[_TASK["id"]] == {"result": "vm", "date": date.today().isoformat()}
+    rec = store[_TASK["id"]]
+    # Dated on the user's clock, the day call_stats counts as "Today".
+    assert rec["result"] == "vm" and rec["date"] == fa._user_today().isoformat()
+    assert rec["channel"] == "call"  # a logged call (ix_call_queue)
     r = api["call"]("post", "/api/v1/tm/tasks/done", {"task_id": _TASK["id"], "undo": True})
     assert r.status_code == 200 and _TASK["id"] not in store
 

@@ -1047,6 +1047,11 @@ workstations and a secure VPN are practices, not certifications.
 Never claim background checks are performed unless ThriveModal actually
 performs them.
 
+Never mention a referral reward, referral bonus, gift card, finder's fee,
+commission or any payment for an introduction, and never ask the reader to
+refer someone for a reward. ThriveModal thanks a good referral privately,
+after the fact; it is never offered.
+
 Never promise native English. You may describe communication requirements
 that ThriveModal screens for, but never make nationality-based assumptions
 about language ability, work ethic or culture.
@@ -8682,7 +8687,101 @@ def _tm_patch_pending(camp_name, step_name, old_subject, subject, body):
     return n
 
 
-_TM_TASK_RESULTS = ("done", "connected", "vm", "skipped")
+@app.get("/api/v1/tm/hubspot")
+async def api_tm_hubspot(request: Request):
+    """HubSpot connection status: connected or not, a masked token hint,
+    what gets logged, the last import and sync, and recent problems. The
+    token itself is never returned."""
+    from starlette.responses import JSONResponse
+
+    owner = _tm_api_owner(request)
+    if not owner:
+        return JSONResponse({"error": "invalid or missing API key"}, status_code=401)
+    _tm_api_bind(owner)
+    if not _is_thrivemodal():
+        return JSONResponse({"error": "not found"}, status_code=404)
+    import ix_hubspot as _hs
+    return JSONResponse(_hs.status(_user_dir()))
+
+
+@app.post("/api/v1/tm/hubspot")
+async def api_tm_hubspot_action(request: Request):
+    """Body {"action": ...}:
+    connect {"token"}: test the private-app token, save it if it works;
+    import {"owner"?: id|email|name, "limit"?}: pull HubSpot contacts into
+      the "HubSpot - <owner|All>" saved list (merged, DNC left out);
+    sync: log sent emails / replies / calls / LinkedIn to HubSpot now;
+    settings {"log_emails"?, "log_replies"?, "log_calls"?, "log_linkedin"?,
+      "create_missing"?}: booleans;
+    disconnect: forget the token."""
+    import asyncio
+    from starlette.responses import JSONResponse
+
+    owner = _tm_api_owner(request)
+    if not owner:
+        return JSONResponse({"error": "invalid or missing API key"}, status_code=401)
+    _tm_api_bind(owner)
+    if not _is_thrivemodal():
+        return JSONResponse({"error": "not found"}, status_code=404)
+    body = await _tm_api_body(request)
+    if body is None:
+        return JSONResponse({"error": "body must be a JSON object"}, status_code=400)
+    import ix_hubspot as _hs
+    ud = _user_dir()
+    action = str(body.get("action") or "").strip().lower()
+
+    def _save_cfg(updates):
+        cfg = load_config()
+        for k, v in updates.items():
+            if v is None:
+                cfg.pop(k, None)
+            else:
+                cfg[k] = v
+        save_config(cfg)
+
+    if action == "connect":
+        res = await asyncio.to_thread(_hs.connect, ud, body.get("token"), _save_cfg)
+        return JSONResponse(res, status_code=200 if res.get("ok") else 400)
+    if action == "disconnect":
+        _save_cfg({_hs.K_TOKEN: None})
+        return JSONResponse({"connected": False})
+    if action == "settings":
+        names = {"log_emails": _hs.K_LOG["email"], "log_replies": _hs.K_LOG["reply"],
+                 "log_calls": _hs.K_LOG["call"], "log_linkedin": _hs.K_LOG["linkedin"],
+                 "create_missing": _hs.K_CREATE}
+        unknown = sorted(set(body) - set(names) - {"action"})
+        if unknown:
+            return JSONResponse({"error": "unknown settings: " + ", ".join(unknown),
+                                 "settings": sorted(names)}, status_code=400)
+        _save_cfg({names[k]: bool(v) for k, v in body.items() if k in names})
+        return JSONResponse(_hs.status(ud)["settings"])
+    if not (load_config().get(_hs.K_TOKEN) or "").strip():
+        return JSONResponse({"error": "HubSpot isn't connected. Paste a private-app "
+                             "token in Settings > Email & AI Setup, or send "
+                             "action=connect with the token."}, status_code=400)
+    try:
+        if action == "import":
+            lim = body.get("limit")
+            try:
+                lim = int(lim) if lim not in (None, "") else None
+            except (TypeError, ValueError):
+                return JSONResponse({"error": "limit must be a number"}, status_code=400)
+            res = await asyncio.to_thread(_hs.import_contacts, ud,
+                                          body.get("owner") or None, None, lim)
+            return JSONResponse(res, status_code=400 if res.get("error") else 200)
+        if action == "sync":
+            res = await asyncio.to_thread(_hs.sync_user, ud)
+            return JSONResponse(res)
+    except _hs.HubSpotError as ex:
+        return JSONResponse({"error": ex.message, "hubspot_status": ex.status},
+                            status_code=502)
+    return JSONResponse({"error": "action must be connect, import, sync, settings "
+                         "or disconnect"}, status_code=400)
+
+
+_TM_TASK_RESULTS = ("done", "connected", "vm", "skipped",
+                    # Call Queue outcomes (ix_call_queue.CALL_RESULTS)
+                    "meeting", "no_answer", "wrong_number")
 
 
 @app.get("/api/v1/tm/tasks")
@@ -8813,8 +8912,8 @@ async def api_tm_task_done(request: Request):
             pick = [t for t in pick if t.get("channel") == channel]
         marked = []
         for t in pick:
-            outcomes[t["id"]] = {"result": result or _tm_bulk_task_result(t.get("channel")),
-                                 "date": today_iso}
+            outcomes[t["id"]] = _bulk_outcome(
+                t.get("channel"), result or _tm_bulk_task_result(t.get("channel")))
             marked.append(t["id"])
         if marked:
             save_outcomes(outcomes)
@@ -8831,13 +8930,56 @@ async def api_tm_task_done(request: Request):
     if not good:
         return JSONResponse({"error": "no open task with those ids (use tm_my_day)",
                              "unknown": unknown}, status_code=404)
+    by_id = {t.get("id"): t for t in tasks}
+    note = str(body.get("note") or "").strip()
+    _cq = None
+    try:
+        import ix_call_queue as _cq
+    except Exception:
+        pass
     for i in good:
-        outcomes[i] = {"result": result or "done", "date": today_iso}
+        t = by_id.get(i) or {}
+        if (_cq is not None and t.get("channel") == "call"
+                and (result or "done") in _cq.CALL_RESULT_LABEL):
+            # A logged call: channel, time, note and the CRM hooks.
+            _cq.record_call_outcome(t, result, note, outcomes=outcomes,
+                                    save=lambda _o: None)
+        else:
+            outcomes[i] = {"result": result or "done", "date": today_iso}
+            if (t.get("channel") == "li" and (result or "done") in ("done", "connected")
+                    and (t.get("email") or "").strip()):
+                # LinkedIn touches (the Nooks bridge marks them here) go on
+                # the HubSpot timeline too; a no-op without HubSpot.
+                try:
+                    import ix_hubspot as _hs_li
+                    _hs_li.log_linkedin(t.get("email"), "connect", task_id=i,
+                                        campaign=t.get("sequence") or "")
+                except Exception as _ex:
+                    print(f"[HubSpot] linkedin log skipped: {_ex}", flush=True)
     save_outcomes(outcomes)
     if single:
         return JSONResponse({"task_id": tid, "result": result or "done"})
     return JSONResponse({"marked": len(good), "task_ids": good,
                          "result": result or "done", "unknown": unknown})
+
+
+@app.get("/api/v1/tm/calls/stats")
+async def api_tm_call_stats(request: Request):
+    """Calls card numbers: dials, connects, connect rate, meetings booked,
+    voicemails, no answers and wrong numbers for today, this week (Monday
+    on) and the last 30 days, from the My Day outcomes file."""
+    from starlette.responses import JSONResponse
+    import ix_call_queue as _cq
+
+    owner = _tm_api_owner(request)
+    if not owner:
+        return JSONResponse({"error": "invalid or missing API key"}, status_code=401)
+    _tm_api_bind(owner)
+    if not _is_thrivemodal():
+        return JSONResponse({"error": "not found"}, status_code=404)
+    today = _user_today()
+    return JSONResponse({"date": today.isoformat(),
+                         **_cq.call_stats(load_outcomes(), today)})
 
 
 @app.get("/api/v1/tm/replies")
@@ -10191,6 +10333,113 @@ async def api_tm_working_start(request: Request):
                  "Every email waits on To Approve in the sidebar; nothing "
                  "sends until the user approves it."),
     })
+
+
+@app.get("/api/v1/tm/referrals")
+async def api_tm_referrals(request: Request):
+    """Referrals: every referral with who sent it, where it stands and the
+    thank-you (owed / sent), plus totals. ?status= filters."""
+    from starlette.responses import JSONResponse
+
+    owner = _tm_api_owner(request)
+    if not owner:
+        return JSONResponse({"error": "invalid or missing API key"}, status_code=401)
+    _tm_api_bind(owner)
+    if not _is_thrivemodal():
+        return JSONResponse({"error": "not found"}, status_code=404)
+    import tm_referrals as _tmf
+    try:
+        _tmf.my_day_tasks(load_outcomes(), owner)  # pick up My Day ticks
+    except Exception:
+        pass
+    rows = _tmf.load(owner)
+    st = (request.query_params.get("status") or "").strip().lower()
+    if st == "owed":
+        rows = [r for r in rows if (r.get("thanks") or {}).get("status") == "owed"]
+    elif st:
+        rows = [r for r in rows if r.get("status") == st]
+    return JSONResponse({"totals": _tmf.totals(_tmf.load(owner)),
+                         "statuses": [k for k, _ in _tmf.STATUSES],
+                         "count": len(rows),
+                         "referrals": [_tmf.public(r) for r in rows]})
+
+
+@app.post("/api/v1/tm/referrals")
+async def api_tm_referrals_update(request: Request):
+    """Body {"action", ...}:
+    add: {"referrer": {name, company, email}, "prospect": {name | first_name,
+      last_name, title, company, email, phone, linkedin}, "note", "date",
+      "status", "good"}; the prospect is filed on the "Referrals" list.
+    update: {"id", "status"?, "good"?, "note"?, "referrer"?, "prospect"?}.
+    thank: {"id", "sent_on"?, "amount"? (default 200), "how"?, "undo"?}.
+    intro: {"id", "start_date"?}: starts the warm-intro campaign; every
+      email waits on To Approve.
+    delete: {"id", "confirm": true}."""
+    from starlette.responses import JSONResponse
+
+    owner = _tm_api_owner(request)
+    if not owner:
+        return JSONResponse({"error": "invalid or missing API key"}, status_code=401)
+    _tm_api_bind(owner)
+    if not _is_thrivemodal():
+        return JSONResponse({"error": "not found"}, status_code=404)
+    body = await _tm_api_body(request)
+    if body is None:
+        return JSONResponse({"error": "body must be a JSON object"}, status_code=400)
+    import tm_referrals as _tmf
+    action = str(body.get("action") or "").strip().lower()
+    rid = str(body.get("id") or "").strip()
+    if action not in ("add", "update", "thank", "intro", "delete"):
+        return JSONResponse({"error": "action must be add, update, thank, intro "
+                             "or delete"}, status_code=400)
+    if action != "add" and not rid:
+        return JSONResponse({"error": "id is required"}, status_code=400)
+    if action == "add":
+        r, err = _tmf.add(owner, body)
+    elif action == "update":
+        r, err = _tmf.update(owner, rid, body)
+    elif action == "thank":
+        r, err = _tmf.mark_thanked(owner, rid, body.get("sent_on"), body.get("amount"),
+                                   body.get("how"), undo=bool(body.get("undo")))
+    elif action == "delete":
+        if body.get("confirm") is not True:
+            return JSONResponse({"error": "deleting a referral cannot be undone; "
+                                 "pass confirm: true"}, status_code=400)
+        if not _tmf.delete(owner, rid):
+            return JSONResponse({"error": "no referral with that id"}, status_code=404)
+        return JSONResponse({"deleted": rid})
+    else:
+        sd = str(body.get("start_date") or "").strip()
+        start = None
+        if sd:
+            try:
+                start = max(date.fromisoformat(sd), date.today())
+            except ValueError:
+                return JSONResponse({"error": "start_date must be YYYY-MM-DD"},
+                                    status_code=400)
+
+        def _run():
+            _CURRENT_USER_EMAIL.set(owner)
+            try:
+                _switch_to_user_paths(owner)
+            except Exception:
+                pass
+            return _tmf.start_intro(owner, rid, start)
+        try:
+            name, n, err = await asyncio.get_event_loop().run_in_executor(None, _run)
+        except Exception as ex:
+            import traceback
+            traceback.print_exc()
+            return JSONResponse({"error": str(ex)}, status_code=500)
+        if err:
+            return JSONResponse({"error": err}, status_code=400)
+        return JSONResponse({"campaign": name, "emails_waiting_for_approval": n,
+                             "next": "Every email waits on To Approve; nothing "
+                                     "sends until the user approves it."})
+    if err:
+        return JSONResponse({"error": err},
+                            status_code=404 if "no referral" in err else 400)
+    return JSONResponse({"referral": _tmf.public(r)})
 
 
 @app.get("/api/v1/tm/dnc")
@@ -11910,6 +12159,29 @@ def _tm_bulk_task_result(channel) -> str:
     """The outcome the page's bulk buttons give a task: calls a voicemail,
     LinkedIn touches 'connected', everything else 'done'."""
     return "connected" if channel == "li" else "vm" if channel == "call" else "done"
+
+
+def _bulk_outcome(channel, result) -> dict:
+    """An outcome set by a "Mark all done" button. Flagged bulk so the Call
+    Queue's dial counts (ix_call_queue.call_stats) never count a cleared
+    list as voicemails left."""
+    rec = {"result": result, "date": date.today().isoformat(), "bulk": True}
+    if channel:
+        rec["channel"] = channel
+    return rec
+
+
+def _log_call_click(s, task, result) -> None:
+    """A call card's VM / Connected button: the Call Queue's recorder, so
+    the click carries channel + time and reaches _call_outcome_hooks."""
+    try:
+        import ix_call_queue as _cq
+        _cq.record_call_outcome(task, result, outcomes=s.outcomes,
+                                save=save_outcomes)
+    except Exception as ex:
+        print(f"[CallQueue] click log fell back: {ex}", flush=True)
+        s.outcomes[task["id"]] = {"result": result, "date": date.today().isoformat()}
+        save_outcomes(s.outcomes)
 
 
 def _ai_draft_reply(client, e, bp, cn, nm) -> str:
@@ -13743,6 +14015,14 @@ def build_drip_tasks(target_date=None):
                     li_nooks=(_li_nooks_mode(camp, _li_dflt) if ch == ST.LINKEDIN else ""),
                 ))
                 break
+    # ThriveModal: "Thank <referrer> personally + send the $200 gift card"
+    # for every good referral not yet thanked (tm_referrals). Today only.
+    if target_date == today and _is_thrivemodal():
+        try:
+            import tm_referrals as _tmf
+            tasks.extend(_tmf.my_day_tasks(outcomes))
+        except Exception as ex:
+            print(f"[Referrals] My Day tasks skipped: {ex}", flush=True)
     return tasks
 
 def count_auto_emails_due():
@@ -15927,7 +16207,8 @@ _TM_NAV_PAGES = {"analytics": "tm_analytics",
                  "ai_prompt": "tm_prompts", "saved_prompts": "tm_saved_prompts",
                  "signals": "tm_signals", "targets": "tm_targets",
                  "testimonials": "tm_testimonials",
-                 "approvals": "tm_approvals"}
+                 "approvals": "tm_approvals",
+                 "referrals": "tm_referrals"}
 
 
 def _tm_nav_page_key(row_key, page_key):
@@ -17295,6 +17576,17 @@ def _tm_scrub_line(line_html: str) -> str:
     return re.sub(r"<[^>]+>", " ", line_html or "").lower()
 
 
+def _tm_mentions_referral_reward(text: str) -> bool:
+    """ThriveModal never offers a reward for referrals in outreach (a good
+    referral is thanked privately, after the fact). tm_working owns the
+    pattern so the line writer and this scrubber agree."""
+    try:
+        import tm_working as _tw
+        return _tw.mentions_referral_reward(text)
+    except Exception:
+        return False
+
+
 def _tm_drop_unbacked_lines(body: str, has_attachment: bool) -> str:
     """Remove lines that promise an attachment the email does not carry, and
     lines that promise a newsletter or ongoing sends.
@@ -17315,7 +17607,8 @@ def _tm_drop_unbacked_lines(body: str, has_attachment: bool) -> str:
             out.append(chunk)
             continue
         txt = _tm_scrub_line(chunk)
-        bad = any(ph in txt for ph in _TM_NEWSLETTER_PHRASES)
+        bad = (any(ph in txt for ph in _TM_NEWSLETTER_PHRASES)
+               or _tm_mentions_referral_reward(txt))
         if not bad and not has_attachment:
             bad = any(ph in txt for ph in _TM_ATTACHMENT_PHRASES)
         if bad and txt.strip():
@@ -22278,6 +22571,7 @@ SIDEBAR_NAV = [
     ("CRM", [
         ("companies",  "Companies",          "companies"),   # sales_pages.p_companies (Table | Board)
         ("contacts",   "Contacts",           "contacts"),
+        ("referrals",  "Referrals",          None),   # ThriveModal only: _tm_nav_page_key
         # Clients is a view on Companies (Table | Board | Clients) since
         # 2026-11-17; the "active_clients" page key still opens it.
     ]),
@@ -22326,7 +22620,7 @@ SIDEBAR_PAGE_ROW = {
     "newsletters": "newsletters", "pdf_gen": "assets", "tm_prompts": "ai_prompt",
     "tm_saved_prompts": "saved_prompts", "tm_signals": "signals",
     "tm_targets": "targets", "tm_testimonials": "testimonials",
-    "tm_approvals": "approvals",
+    "tm_approvals": "approvals", "tm_referrals": "referrals",
     "ai_settings": "settings", "company_profile": "settings", "team_settings": "settings",
     "signature": "settings", "e_signature": "settings", "timezone": "settings", "dnc": "settings",
     "tm_analytics": "analytics",
@@ -22343,7 +22637,7 @@ SIDEBAR_TITLES = {
     "newsletters": "Newsletters", "pdf_gen": "Sales Assets",
     "tm_prompts": "AI Prompt", "tm_saved_prompts": "Saved Prompts",
     "tm_signals": "Buying News & Signals", "tm_targets": "Target List",
-    "tm_testimonials": "Testimonials",
+    "tm_testimonials": "Testimonials", "tm_referrals": "Referrals",
     "ai_settings": "Email & AI Setup", "company_profile": "Company Profile",
     "team_settings": "Team", "signature": "Signature", "e_signature": "Signature",
     "timezone": "Timezone", "dnc": "Do Not Contact", "admin": "Admin",
@@ -23945,6 +24239,9 @@ _SIDEBAR_ICONS.update({
     # Testimonials: a speech bubble.
     "testimonials":  '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>'
                      '<path d="M8 9h8"/><path d="M8 13h5"/>',
+    # Referrals: two people joined by an arrow (one sends the other).
+    "referrals":     '<circle cx="6" cy="7" r="3"/><circle cx="18" cy="17" r="3"/>'
+                     '<path d="M9 8.5c4 0 6.5 2 7.5 5.5"/><path d="m14 13 2.5 1 1-2.5"/>',
     # How it Works (page header): a question mark in a circle.
     "help":          '<circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/>'
                      '<path d="M12 17h.01"/>',
@@ -24056,6 +24353,7 @@ _PAGE_LANDING = {
                         ("_tmt_hidden", False), ("_tmt_limit", 60),
                         ("_tmt_scan", None), ("_tmt_role_in", "")),
     "tm_testimonials": (("_tmr_open", ""), ("_tmr_del", ""), ("_tmr_add", False)),
+    "tm_referrals":    (("_tmf_add", False), ("_tmf_filter", ""), ("_tmf_del", "")),
     "pdf_gen":         (("_pdf_stage", "pick"), ("_pdf_selected", []),
                         ("_pdf_custom_intent", False), ("_pdf_custom_stage", "closed"),
                         ("_pdf_custom_outline", None), ("_pdf_custom_previewing", False),
@@ -26366,6 +26664,15 @@ def _render_li_message_card(camp: dict, s: AppState, rf):
 # ═══════════════════════════════════════════════════════════════════════════
 
 def p_today_combined(s: AppState, rf):
+    # Call Queue (ix_call_queue): "Start calling" swaps the list for a
+    # one-person-at-a-time calling session until it is closed.
+    try:
+        import ix_call_queue as _cq
+    except Exception:
+        _cq = None
+    if _cq is not None and _cq.active(s):
+        _cq.render_session(s, rf)
+        return
     _render_page_intro_strip(s, rf, "drip")
     # Promote stale "Generating..." AI-script entries to an error so the
     # page stops auto-refreshing if a generation thread hung or vanished.
@@ -26502,6 +26809,18 @@ def p_today_combined(s: AppState, rf):
                         "fd-seg-btn" + (" on" if on else "") + (" danger" if is_danger else "")).props(
                         'type="button"').on("click", _switch):
                     ui.label(label)
+        # Start calling: today's calls plus overdue ones, one at a time.
+        _cq_calls = (_cq.order_calls(all_today_tasks, done_ids=s.outcomes.keys())
+                     if _cq is not None else [])
+        if _cq_calls:
+            def _start_calling(_tasks=all_today_tasks):
+                if _cq.start_session(s, _tasks):
+                    rf()
+            with ui.element("button").classes("fd-pb").style(
+                    f"margin-left:auto;padding:8px 16px;font-size:13px;"
+                    f"background:{C['call_col']};color:#fff;").props(
+                    'type="button"').on("click", _start_calling):
+                ui.label(f"☎ Start calling ({len(_cq_calls)})")
 
 
     # ══════════════════════════════════════════════════════════════════════
@@ -26585,10 +26904,7 @@ def p_today_combined(s: AppState, rf):
                                 _result = ("connected" if _ch == "li"
                                            else "vm" if _ch == "call"
                                            else "done")
-                                s.outcomes[_t["id"]] = {
-                                    "result": _result,
-                                    "date": _today_iso,
-                                }
+                                s.outcomes[_t["id"]] = _bulk_outcome(_ch, _result)
                             save_outcomes(s.outcomes)
                             ui.notify(
                                 f"Marked {len(_pending_snapshot)} overdue task(s) done.",
@@ -26753,7 +27069,7 @@ def p_today_combined(s: AppState, rf):
                             def _mark_all_camp(tasks=camp_tasks):
                                 for t in tasks:
                                     result = "connected" if t["channel"] == "li" else ("vm" if t["channel"] == "call" else "done")
-                                    s.outcomes[t["id"]] = {"result": result, "date": date.today().isoformat()}
+                                    s.outcomes[t["id"]] = _bulk_outcome(t["channel"], result)
                                 save_outcomes(s.outcomes); rf()
                             with ui.element("button").style(
                                     f"display:inline-flex;align-items:center;gap:5px;padding:5px 12px;"
@@ -27490,11 +27806,9 @@ def _drip_card_detail(t, s: AppState, rf, idx: int = 0, total: int = 0,
         with ui.element("div").style("display:flex;gap:4px;flex-shrink:0;"):
             if ch == "call":
                 def _vm(x=t):
-                    s.outcomes[x["id"]] = {"result": "vm", "date": date.today().isoformat()}
-                    save_outcomes(s.outcomes); rf()
+                    _log_call_click(s, x, "vm"); rf()
                 def _cn(x=t):
-                    s.outcomes[x["id"]] = {"result": "connected", "date": date.today().isoformat()}
-                    save_outcomes(s.outcomes)
+                    _log_call_click(s, x, "connected")
                     _connected_dialog(x, s, rf)
                 with ui.element("button").classes("fd-p vm").on("click", _vm):
                     ui.label("VM")
@@ -27556,6 +27870,12 @@ def _drip_done_card(t, s: AppState, rf):
                 ui.label("Remove from campaign")
         elif o == "vm":
             ui.label("VM left").classes("fd-tag").style(f"background:{_tint(C['warn'],'20')};color:{C['warn']};")
+        elif o == "meeting":
+            ui.label("Meeting booked").classes("fd-tag").style(f"background:{_tint(C['good'],'20')};color:{C['good']};")
+        elif o in ("no_answer", "wrong_number", "skipped"):
+            _olbl = {"no_answer": "No answer", "wrong_number": "Wrong number",
+                     "skipped": "Skipped"}[o]
+            ui.label(_olbl).classes("fd-tag").style(f"background:{_tint(C['muted'],'20')};color:{C['muted']};")
         else:
             ui.label("Done").classes("fd-tag").style(f"background:{C['teal_dim']};color:{C['teal']};")
 
@@ -63364,6 +63684,14 @@ def p_ai_settings(s, rf):
                     "click", _generate_key):
                 ui.label("Generate API Key")
 
+    # ── HubSpot (ThriveModal) ────────────────────────────────────────────
+    if _is_thrivemodal():
+        try:
+            import ix_hubspot as _ixh
+            _ixh.render_card(s, rf)
+        except Exception as _ixh_ex:
+            print(f"[HubSpot] card failed: {_ixh_ex}", flush=True)
+
     # ── Restore page guides ──────────────────────────────────────────────
     # Compact link that replaces the old full-width "Page guides" card. Only
     # shown when the user has actually dismissed one or more intro strips.
@@ -63506,7 +63834,7 @@ def p_tasks(s: AppState, rf):
                         def _mark_all_camp(tasks=camp_tasks):
                             for t in tasks:
                                 result = "connected" if t["channel"] == "li" else ("vm" if t["channel"] == "call" else "done")
-                                s.outcomes[t["id"]] = {"result": result, "date": date.today().isoformat()}
+                                s.outcomes[t["id"]] = _bulk_outcome(t["channel"], result)
                             save_outcomes(s.outcomes); rf()
                         with ui.element("button").style(
                                 f"display:inline-flex;align-items:center;gap:5px;padding:5px 12px;"
@@ -63556,11 +63884,9 @@ def p_tasks(s: AppState, rf):
                         with ui.element("div").style("display:flex;flex-direction:column;gap:4px;flex-shrink:0;"):
                             if ch == "call":
                                 def _vm(x=t):
-                                    s.outcomes[x["id"]] = {"result": "vm", "date": date.today().isoformat()}
-                                    save_outcomes(s.outcomes); rf()
+                                    _log_call_click(s, x, "vm"); rf()
                                 def _cn(x=t):
-                                    s.outcomes[x["id"]] = {"result": "connected", "date": date.today().isoformat()}
-                                    save_outcomes(s.outcomes); rf()
+                                    _log_call_click(s, x, "connected"); rf()
                                 with ui.element("button").classes("fd-p vm").on("click", _vm):
                                     ui.label("VM")
                                 with ui.element("button").classes("fd-p conn").on("click", _cn):
@@ -74648,6 +74974,15 @@ def render_page(s: AppState, rf):
                     print(f"[Testimonials] page failed: {_tmr_ex}", flush=True)
                     ui.label(f"Testimonials is unavailable: {_tmr_ex}").style(
                         f"font-size:14px;color:{C['warn']};padding:20px 0;")
+            elif page == "tm_referrals" and _is_thrivemodal():
+                # Referrals: who sent whom, warm intros, $200 thank-yous.
+                try:
+                    import tm_referrals as _tmf
+                    _tmf.render_page(s, rf)
+                except Exception as _tmf_ex:
+                    print(f"[Referrals] page failed: {_tmf_ex}", flush=True)
+                    ui.label(f"Referrals is unavailable: {_tmf_ex}").style(
+                        f"font-size:14px;color:{C['warn']};padding:20px 0;")
             elif page == "tm_signal_campaign" and _is_thrivemodal():
                 # One company off a Buying Signals card. Lazy companion.
                 try:
@@ -77454,6 +77789,14 @@ def _start_server_scheduler():
                         _tm_signals_tick()
                     except Exception as e:
                         print(f"[Signals] Tick error: {e}", flush=True)
+                    # HubSpot (ThriveModal): log sent emails, replies,
+                    # calls and LinkedIn touches for users who connected
+                    # it. Throttles itself to one pass every five minutes.
+                    try:
+                        import ix_hubspot as _ixh
+                        _ixh.scheduler_tick()
+                    except Exception as e:
+                        print(f"[HubSpot] Tick error: {e}", flush=True)
                 # Passive side: silently skip. Heartbeat updates happen in
                 # _am_i_leader(), which still runs so handoff works.
             except Exception as e:
