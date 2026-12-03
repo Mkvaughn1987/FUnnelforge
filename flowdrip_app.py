@@ -78447,10 +78447,21 @@ try:
                          "healthcare": "Healthcare",
                          "why": "Why", "guides": "Guides",
                          "calculator": "Calculator", "careers": "Careers"}
+    class _TMGuideFiles(_TMStaticFiles):
+        """The Top 10 guide PDFs are rebuilt in place (tools/tmguide), so
+        tell Cloudflare not to hold them: a rebuilt guide kept serving the
+        old copy for four hours (2026-12-03). HTML pages stay as they were."""
+        def file_response(self, full_path, stat_result, scope, status_code=200):
+            resp = super().file_response(full_path, stat_result, scope, status_code)
+            if str(full_path).lower().endswith(".pdf"):
+                resp.headers["Cache-Control"] = "no-cache"
+            return resp
+
     for _tm_section in dict.fromkeys(_TM_PAGE_SECTIONS.values()):
         if (_TM_PAGES_DIR / _tm_section).is_dir():
+            _tm_cls = _TMGuideFiles if _tm_section == "Guides" else _TMStaticFiles
             app.mount(f"/ThriveModal/{_tm_section}",
-                      _TMStaticFiles(directory=str(_TM_PAGES_DIR / _tm_section), html=True),
+                      _tm_cls(directory=str(_TM_PAGES_DIR / _tm_section), html=True),
                       name=f"thrivemodal-pages-{_tm_section.lower()}")
 
     # Site home (static/ThriveModal/index.html). A route, not a mount at

@@ -86,3 +86,12 @@ def test_guide_pdfs_serve(client):
     for f in pdfs:
         r = client.get(f"/ThriveModal/Guides/{f.name}")
         assert r.status_code == 200 and r.headers["content-type"] == "application/pdf", f.name
+
+
+def test_guide_pdfs_are_not_edge_cached(client):
+    # Guides are rebuilt in place; Cloudflare must revalidate every fetch.
+    r = client.get("/ThriveModal/Guides/top-10-offshore-roles-construction.pdf")
+    assert r.status_code == 200
+    assert r.headers["cache-control"] == "no-cache"
+    page = client.get("/ThriveModal/Guides/")
+    assert page.status_code == 200 and "no-cache" not in page.headers.get("cache-control", "")
