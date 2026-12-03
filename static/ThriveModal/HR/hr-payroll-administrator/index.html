@@ -6,23 +6,23 @@
 <style>
 /* Layout: Thrivemodal header gradient band, white content on a cool-grey ground, blue section bands, green CTAs. Kinetic's section order, Thrivemodal's identity. */
 :root{
-  --tm-blue:#005EB8; --tm-blue-deep:#004585; --tm-navy:#001D38; --tm-green:#84BF55; --tm-green-deep:#6ea744;
-  --bg:#f3f6fa; --surface:#ffffff; --surface-2:#e9eff7; --fg:#1d2733; --fg-muted:#55657a; --line:#d5dee9;
-  --band-fg:#ffffff; --band-muted:#c9dcf0;
+  --tm-blue:#001D38; --tm-blue-deep:#0B2D4F; --tm-navy:#001D38; --tm-green:#84BF55; --tm-green-deep:#6ea744;
+  --bg:#F4F5F7; --surface:#ffffff; --surface-2:#ECEEF1; --fg:#1d2733; --fg-muted:#55657a; --line:#DADEE3;
+  --band-fg:#ffffff; --band-muted:#CBD2DA;
   --font-display:"Manrope","Articulat CF","Helvetica Neue",Arial,sans-serif;
   --font-body:"Manrope","Articulat CF","Helvetica Neue",Arial,sans-serif;
   --radius:10px; --maxw:1180px;
 }
 @media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
-  --bg:#0b1624; --surface:#122033; --surface-2:#182a40; --fg:#e8eef6; --fg-muted:#a7b6c8; --line:#27405c;
-  --tm-blue:#2b7fd1; --tm-blue-deep:#0a3f72; color-scheme:dark } }
+  --bg:#0b1624; --surface:#122033; --surface-2:#182a40; --fg:#ECEEF1; --fg-muted:#B0B8C2; --line:#27405c;
+  --tm-blue:#84BF55; --tm-blue-deep:#0B2D4F; color-scheme:dark } }
 :root[data-theme="dark"]{
-  --bg:#0b1624; --surface:#122033; --surface-2:#182a40; --fg:#e8eef6; --fg-muted:#a7b6c8; --line:#27405c;
-  --tm-blue:#2b7fd1; --tm-blue-deep:#0a3f72; color-scheme:dark }
+  --bg:#0b1624; --surface:#122033; --surface-2:#182a40; --fg:#ECEEF1; --fg-muted:#B0B8C2; --line:#27405c;
+  --tm-blue:#84BF55; --tm-blue-deep:#0B2D4F; color-scheme:dark }
 
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--font-body);font-size:17px;line-height:1.6;font-weight:500}
-body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:#005EB8}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:#001D38}
 h1,h2,h3,h4,h5{font-family:var(--font-display);line-height:1.15;margin:0;text-wrap:balance;font-weight:800}
 h1{font-size:clamp(2rem,4.2vw,3.1rem)}
 h2{font-size:clamp(1.6rem,3vw,2.3rem)}
@@ -48,7 +48,7 @@ section{padding-block:64px}
 .btn-row{display:flex;flex-wrap:wrap;gap:14px}
 
 /* Header */
-header{background:linear-gradient(90deg,#005EB8 0%,#004585 100%);color:#fff;position:sticky;top:env(safe-area-inset-top,0px);z-index:9;box-shadow:0 2px 10px rgba(0,29,56,.25)}
+header{background:linear-gradient(90deg,#001D38 0%,#0B2D4F 100%);color:#fff;position:sticky;top:env(safe-area-inset-top,0px);z-index:9;box-shadow:0 2px 10px rgba(0,29,56,.25)}
 .nav{display:flex;align-items:center;justify-content:space-between;gap:24px;min-height:84px}
 .logo{display:flex;flex-direction:column;align-items:center;gap:6px;text-decoration:none;color:#fff}
 .logo .word{font-family:var(--font-display);font-weight:700;font-size:.72rem;letter-spacing:.32em}
@@ -59,24 +59,24 @@ header{background:linear-gradient(90deg,#005EB8 0%,#004585 100%);color:#fff;posi
 @media (max-width:860px){.nav ul{display:none}.nav .btn{padding:10px 16px}}
 
 /* Hero */
-.hero{background:linear-gradient(130deg,#005EB8 0%,#004585 100%);color:#fff;padding-block:72px}
+.hero{background:linear-gradient(130deg,#001D38 0%,#0B2D4F 100%);color:#fff;padding-block:72px}
 .hero .grid{display:grid;grid-template-columns:1.15fr .85fr;gap:48px;align-items:center}
 @media (max-width:900px){.hero .grid{grid-template-columns:1fr}}
-.hero .lede{color:#dbe8f6}
+.hero .lede{color:#DEE2E7}
 .hero .eyebrow{color:var(--tm-green)}
 
 /* Image slot */
 .img-slot{position:relative;background:repeating-linear-gradient(135deg,rgba(255,255,255,.06) 0 14px,rgba(255,255,255,.12) 14px 28px),var(--surface-2);border:2px dashed var(--line);border-radius:14px;max-width:100%;display:flex;align-items:flex-end;overflow:hidden;color:var(--fg-muted)}
-.band .img-slot,.hero .img-slot{border-color:rgba(255,255,255,.45);background:repeating-linear-gradient(135deg,rgba(255,255,255,.06) 0 14px,rgba(255,255,255,.12) 14px 28px),rgba(0,29,56,.35);color:#e3edf8}
+.band .img-slot,.hero .img-slot{border-color:rgba(255,255,255,.45);background:repeating-linear-gradient(135deg,rgba(255,255,255,.06) 0 14px,rgba(255,255,255,.12) 14px 28px),rgba(0,29,56,.35);color:#E6E9ED}
 .img-slot .tag{position:absolute;top:12px;left:12px;background:var(--tm-green);color:#fff;font-size:.72rem;font-weight:800;letter-spacing:.1em;padding:5px 10px;border-radius:6px;text-transform:uppercase}
 .img-slot .desc{padding:18px;font-size:.9rem;line-height:1.45;background:linear-gradient(transparent,rgba(0,29,56,.75));color:#fff;width:100%}
 .img-slot img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 
 /* Section bands */
-.band{background:linear-gradient(130deg,var(--tm-blue) 0%,var(--tm-blue-deep) 100%);color:var(--band-fg)}
+.band{background:linear-gradient(130deg,#001D38 0%,#0B2D4F 100%);color:var(--band-fg)}
 .band .lede,.band p{color:var(--band-muted)}
 .band h2,.band h3{color:#fff}
-.band .prose p{color:#e3edf8}
+.band .prose p{color:#E6E9ED}
 
 /* Two col */
 .two{display:grid;grid-template-columns:1fr 1fr;gap:48px;align-items:center}
@@ -95,7 +95,7 @@ header{background:linear-gradient(90deg,#005EB8 0%,#004585 100%);color:#fff;posi
 .card h3{color:var(--tm-blue)}
 .band .card{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.25)}
 .band .card h3{color:#fff}
-.band .card p{color:#dbe8f6}
+.band .card p{color:#DEE2E7}
 
 /* Roles */
 .roles{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:22px;margin-top:36px}
@@ -138,7 +138,7 @@ header{background:linear-gradient(90deg,#005EB8 0%,#004585 100%);color:#fff;posi
 /* Testimonials */
 .quotes{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:20px;margin-top:36px}
 .quote{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.25);border-radius:var(--radius);padding:26px;display:flex;flex-direction:column;gap:14px}
-.quote blockquote{margin:0;font-size:1.02rem;color:#f0f5fb;font-style:italic}
+.quote blockquote{margin:0;font-size:1.02rem;color:#F3F4F6;font-style:italic}
 .quote cite{font-style:normal;color:#fff;font-weight:800}
 .quote small{color:var(--band-muted)}
 .pending{border-style:dashed;opacity:.85}
@@ -157,7 +157,7 @@ details .a{padding:0 22px 20px;color:var(--fg-muted)}
 .cta-final .two{align-items:center}
 
 /* Footer */
-footer{background:var(--tm-navy);color:#c9dcf0;padding-block:48px;font-size:.95rem}
+footer{background:var(--tm-navy);color:#CBD2DA;padding-block:48px;font-size:.95rem}
 footer .cols{display:grid;grid-template-columns:1.2fr 1fr 1fr;gap:36px}
 @media (max-width:800px){footer .cols{grid-template-columns:1fr}}
 footer h4{color:#fff;font-size:.8rem;letter-spacing:.14em;text-transform:uppercase;margin-bottom:14px}
@@ -167,7 +167,7 @@ footer a:hover{text-decoration:underline}
 .copy{border-top:1px solid rgba(255,255,255,.15);margin-top:36px;padding-top:20px;display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;font-size:.85rem}
 @media (prefers-reduced-motion:reduce){.btn{transition:none}}
 
-.crumbs{font-size:.85rem;color:#c9dcf0;margin-bottom:14px} .crumbs a{color:#fff;text-decoration:none;font-weight:700}
+.crumbs{font-size:.85rem;color:#CBD2DA;margin-bottom:14px} .crumbs a{color:#fff;text-decoration:none;font-weight:700}
 .list2{columns:2;column-gap:36px;margin:22px 0 0;padding-left:20px;color:var(--fg-muted)} .list2 li{break-inside:avoid;margin-bottom:8px}
 @media (max-width:700px){.list2{columns:1}}
 .types{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px;margin-top:28px}
@@ -255,7 +255,7 @@ a.chip{text-decoration:none}
 </div></section>
 
 <section class="band"><div class="wrap"><h2>Key Responsibilities of an Offshore HR and Payroll Administrator</h2>
-<ul class="list2" style="color:#e3edf8"><li>Reconcile timesheets, overtime and PTO balances before each run</li><li>Enter new hires, terminations, pay changes and deductions</li><li>Prepare the payroll register for US review and approval</li><li>Track benefit deductions and garnishment orders as instructed</li><li>Maintain employee files, contracts and acknowledgments</li><li>Answer employee questions about pay stubs, PTO and policy</li><li>Reconcile payroll reports against the HRIS</li><li>Flag discrepancies before payroll closes</li></ul></div></section>
+<ul class="list2" style="color:#E6E9ED"><li>Reconcile timesheets, overtime and PTO balances before each run</li><li>Enter new hires, terminations, pay changes and deductions</li><li>Prepare the payroll register for US review and approval</li><li>Track benefit deductions and garnishment orders as instructed</li><li>Maintain employee files, contracts and acknowledgments</li><li>Answer employee questions about pay stubs, PTO and policy</li><li>Reconcile payroll reports against the HRIS</li><li>Flag discrepancies before payroll closes</li></ul></div></section>
 
 <section><div class="wrap"><span class="eyebrow">The Boundary</span><h2 style="margin-top:10px">What They Can and Cannot Do for a US Employer</h2>
 <p class="lede" style="margin-top:14px">Operational execution sits with your Thrivemodal hire. Legal and strategic judgment stays with you, your US HR lead or your counsel. Here is where that line falls for this role.</p>

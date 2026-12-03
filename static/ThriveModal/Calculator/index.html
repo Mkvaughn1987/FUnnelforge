@@ -5,7 +5,7 @@
 <style>
 /* Layout: three questions on the left, one answer panel on the right. Same system as the other Thrivemodal calculators. */
 *{box-sizing:border-box}
-:root{--navy:#001D38;--blue:#005EB8;--green:#84BF55;--ink:#14212E;--mute:#55657A;--line:#C9D3DD;--tint:#F1F6FB;color-scheme:light}
+:root{--navy:#001D38;--blue:#001D38;--green:#84BF55;--ink:#14212E;--mute:#55657A;--line:#C9D3DD;--tint:#F4F5F7;color-scheme:light}
 html,body{margin:0}
 body{font-family:Manrope,Arial,sans-serif;color:var(--ink);background:#fff;line-height:1.5;-webkit-font-smoothing:antialiased}
 a{color:var(--blue)}
@@ -18,7 +18,7 @@ a{color:var(--blue)}
 .wrap{max-width:1120px;margin:0 auto;padding:0 24px}
 .eyebrow{font-size:12px;font-weight:800;letter-spacing:2.5px;color:var(--green);text-transform:uppercase}
 h1{margin:10px 0 12px;font-size:clamp(30px,4.6vw,46px);line-height:1.08;font-weight:800;letter-spacing:-0.8px;max-width:820px;text-wrap:balance}
-.hero p{margin:0;font-size:17px;color:#D6E2EE;max-width:720px}
+.hero p{margin:0;font-size:17px;color:#DDE1E6;max-width:720px}
 .grid{display:grid;grid-template-columns:minmax(0,0.9fr) minmax(0,1.1fr);gap:28px;margin-top:-22px;padding-bottom:40px;align-items:start}
 .card{background:#fff;border:1px solid var(--line);padding:26px}
 .card h2{margin:0 0 4px;font-size:20px;font-weight:800;color:var(--navy)}
@@ -29,7 +29,7 @@ h1{margin:10px 0 12px;font-size:clamp(30px,4.6vw,46px);line-height:1.08;font-wei
 .q label i{font-style:normal;display:inline-block;width:22px;height:22px;line-height:22px;text-align:center;background:var(--blue);color:#fff;font-size:12px;margin-right:8px}
 .q small{color:var(--mute);font-size:13px}
 .inp{display:flex;align-items:center;border:1px solid var(--line);background:#fff}
-.inp:focus-within{border-color:var(--blue);box-shadow:0 0 0 2px rgba(0,94,184,.18)}
+.inp:focus-within{border-color:var(--blue);box-shadow:0 0 0 2px rgba(0,29,56,.18)}
 .inp span{padding:0 4px 0 12px;color:var(--mute);font-weight:700;font-size:16px}
 .inp input,.inp select{border:0;outline:0;width:100%;padding:13px 12px;font:inherit;font-weight:700;font-size:16px;color:var(--ink);background:transparent;min-width:0}
 .go{display:block;width:100%;border:0;cursor:pointer;background:var(--green);color:var(--navy);font:inherit;font-weight:800;font-size:17px;padding:16px;margin-top:18px}
@@ -39,12 +39,12 @@ h1{margin:10px 0 12px;font-size:clamp(30px,4.6vw,46px);line-height:1.08;font-wei
 .res{background:var(--navy);color:#fff;padding:30px}
 .res .lab{font-size:12px;font-weight:800;letter-spacing:2px;color:var(--green);text-transform:uppercase}
 .res .big{font-size:clamp(38px,5vw,54px);font-weight:800;letter-spacing:-1px;line-height:1.05;margin:6px 0 4px}
-.res .note{font-size:14.5px;color:#D6E2EE;margin:0 0 16px}
+.res .note{font-size:14.5px;color:#DDE1E6;margin:0 0 16px}
 .row{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-top:1px solid rgba(255,255,255,.16);font-size:14.5px}
 .row b{font-weight:800;white-space:nowrap}
-.res .big small{font-size:17px;font-weight:700;color:#D6E2EE;letter-spacing:0}
+.res .big small{font-size:17px;font-weight:700;color:#DDE1E6;letter-spacing:0}
 .row.sv{align-items:baseline}.row.sv span{font-weight:800;color:var(--green);text-transform:uppercase;letter-spacing:1.5px;font-size:12px}.row.sv b{font-size:22px;color:var(--green)}
-.svn{margin:0;font-size:13.5px;color:#D6E2EE}
+.svn{margin:0;font-size:13.5px;color:#DDE1E6}
 .price{background:#fff;color:var(--ink);padding:22px;margin-top:22px}
 .price .k{font-size:12px;font-weight:800;letter-spacing:1.5px;text-transform:uppercase;color:var(--blue)}
 .price .v{font-size:30px;font-weight:800;letter-spacing:-0.5px;line-height:1.1;color:var(--navy);margin-top:2px}
@@ -59,10 +59,10 @@ h1{margin:10px 0 12px;font-size:clamp(30px,4.6vw,46px);line-height:1.08;font-wei
 .hlr{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:6px}.stp{display:inline-flex;align-items:center;background:#fff}.stp button{border:0;background:var(--navy);color:#fff;width:34px;height:34px;font:inherit;font-weight:800;font-size:18px;cursor:pointer}.stp button:focus-visible{outline:3px solid var(--blue);outline-offset:2px}.stp b{min-width:40px;text-align:center;font-size:17px;font-weight:800}
 .hl .k{font-size:12px;font-weight:800;letter-spacing:2px;text-transform:uppercase;color:var(--green)}
 .hl .v{font-size:34px;font-weight:800;letter-spacing:-0.6px;line-height:1.1;margin:6px 0 4px;color:#fff}
-.hl .d{font-size:14px;font-weight:500;color:#D6E2EE}
+.hl .d{font-size:14px;font-weight:500;color:#DDE1E6}
 .btn{display:block;text-align:center;background:var(--green);color:var(--navy);font-weight:800;text-decoration:none;padding:16px;margin-top:28px;font-size:15px}
 .wait h2{margin:6px 0 8px;font-size:26px;font-weight:800;letter-spacing:-0.4px;line-height:1.15}
-.wait p{margin:0;color:#D6E2EE;font-size:15px}
+.wait p{margin:0;color:#DDE1E6;font-size:15px}
 .wait .inc{border-top:1px solid rgba(255,255,255,.16)}
 .wait .inc li{color:#fff}
 [hidden]{display:none!important}
