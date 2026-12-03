@@ -900,7 +900,7 @@ def connect(user_dir, token, save_cfg) -> dict:
 
 # ── Claude as the go-between (outbox + ack) ──────────────────────────────
 
-OUTBOX_BODY_MAX = 3000
+OUTBOX_BODY_MAX = 1000   # Claude logs the first 1,000 chars; keeps a batch of 50 readable
 ACK_STATUSES = ("logged", "not_in_hubspot", "failed")
 
 
