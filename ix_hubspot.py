@@ -27,7 +27,9 @@ __main__ and importing it would execute the whole app again (see _ff()).
 """
 from __future__ import annotations
 
+import html as _html
 import json
+import re
 import sys
 import threading
 import time
@@ -44,6 +46,9 @@ CONFIG_FILE = "dripdrop_config.json"
 # Config keys (per-user dripdrop_config.json).
 K_TOKEN = "hubspot_token"
 K_CREATE = "hubspot_create_missing"      # default off
+# Claude as the go-between (no token): a scheduled Claude job reads the
+# outbox, writes to HubSpot through its own HubSpot connector, and acks.
+K_VIA_CLAUDE = "hubspot_via_claude"
 K_LOG = {                                # default on
     "email": "hubspot_log_emails",
     "reply": "hubspot_log_replies",
@@ -395,7 +400,7 @@ def _lock_for(user_dir):
 
 def _blank_state():
     return {"logged": {}, "contact_ids": {}, "missing": {}, "pending": [],
-            "errors": [], "owners": [], "last_import": {}, "last_sync": {},
+            "errors": [], "owners": [], "last_import": {}, "last_sync": {}, "skipped": {},
             "since": "", "counts": {"email": 0, "reply": 0, "call": 0, "linkedin": 0}}
 
 
@@ -435,6 +440,17 @@ def read_config(user_dir) -> dict:
         return json.loads(p.read_text(encoding="utf-8")) if p.exists() else {}
     except Exception:
         return {}
+
+
+def via_claude(cfg) -> bool:
+    """True when Claude moves the activity (no token on this account)."""
+    cfg = cfg or {}
+    return bool(cfg.get(K_VIA_CLAUDE)) and not (cfg.get(K_TOKEN) or "").strip()
+
+
+def is_active(cfg) -> bool:
+    cfg = cfg or {}
+    return bool((cfg.get(K_TOKEN) or "").strip()) or bool(cfg.get(K_VIA_CLAUDE))
 
 
 def settings_from(cfg) -> dict:
@@ -551,7 +567,9 @@ def collect_activity(user_dir, st, cfg) -> list:
     seen, oldest first, plus queued call/LinkedIn logs."""
     want = settings_from(cfg)
     since = st.get("since") or (datetime.now() - timedelta(days=BACKFILL_DAYS)).isoformat()
-    logged = st.get("logged") or {}
+    logged = dict(st.get("logged") or {})
+    # Items Claude reported as "not in HubSpot" aren't listed again.
+    logged.update(st.get("skipped") or {})
     out = []
     if want["email"]:
         ud = Path(user_dir)
@@ -691,7 +709,7 @@ def queue_log(user_dir, item) -> bool:
     """Put a call/LinkedIn log on the user's pending list (instant, no
     network). Returns False when there's no token (nothing to do)."""
     cfg = read_config(user_dir)
-    if not (cfg.get(K_TOKEN) or "").strip():
+    if not is_active(cfg):
         return False
     with _lock_for(user_dir):
         st = load_state(user_dir)
@@ -748,7 +766,7 @@ def log_call(email, result, note="", when=None, task_id="", campaign="",
         ok = queue_log(ud, {"key": key, "kind": "call", "email": str(email or "").lower(),
                             "result": result, "note": note or "", "when": when_s,
                             "campaign": campaign or ""})
-        if ok and kick:
+        if ok and kick and not via_claude(read_config(ud)):
             _kick(ud)
         return ok
     except Exception as ex:
@@ -771,7 +789,7 @@ def log_linkedin(email, action="connect", note="", when=None, task_id="",
         ok = queue_log(ud, {"key": key, "kind": "linkedin", "email": str(email or "").lower(),
                             "action": label, "note": note or "", "when": when_s,
                             "campaign": campaign or ""})
-        if ok and kick:
+        if ok and kick and not via_claude(read_config(ud)):
             _kick(ud)
         return ok
     except Exception as ex:
@@ -832,8 +850,17 @@ def status(user_dir) -> dict:
     cfg = read_config(user_dir)
     token = (cfg.get(K_TOKEN) or "").strip()
     st = load_state(user_dir)
+    claude = via_claude(cfg)
+    waiting = 0
+    if claude:
+        try:
+            waiting = len(collect_activity(user_dir, st, cfg))
+        except Exception:
+            waiting = 0
     return {
-        "connected": bool(token),
+        "connected": bool(token) or claude,
+        "via_claude": claude,
+        "outbox_waiting": waiting,
         "token_hint": mask_token(token),
         "settings": settings_from(cfg),
         "scopes_needed": list(SCOPES),
@@ -868,6 +895,124 @@ def connect(user_dir, token, save_cfg) -> dict:
                 timespec="seconds")
         save_state(user_dir, st)
     return {"ok": True, "token_hint": mask_token(token), "owners": len(owners)}
+
+
+# ── Claude as the go-between (outbox + ack) ──────────────────────────────
+
+OUTBOX_BODY_MAX = 3000
+ACK_STATUSES = ("logged", "not_in_hubspot", "failed")
+
+
+def _plain(text):
+    """Email bodies are often HTML; Claude logs plain text."""
+    t = re.sub(r"(?is)<(script|style).*?</\1>", " ", str(text or ""))
+    t = re.sub(r"(?i)<br\s*/?>|</p>|</div>|</li>", "\n", t)
+    t = re.sub(r"<[^>]+>", " ", t)
+    t = _html.unescape(t)
+    t = re.sub(r"[ \t]+", " ", t)
+    return re.sub(r"\n\s*\n+", "\n\n", t).strip()
+
+
+def outbox(user_dir, limit=50) -> dict:
+    """What still needs to go on HubSpot timelines, oldest first. Each item
+    has a `key` to ack, `kind` (email | reply | call | linkedin), the
+    contact `email`, `when`, and subject/body (emails, replies), result/
+    note (calls) or action/note (LinkedIn), plus `hubspot_type` and
+    `text` - a ready one-line summary for logging it as a note."""
+    cfg = read_config(user_dir)
+    if not is_active(cfg):
+        return {"error": "HubSpot sync is off. Turn on 'Sync through Claude' first."}
+    try:
+        limit = max(1, min(int(limit or 50), 200))
+    except (TypeError, ValueError):
+        limit = 50
+    with _lock_for(user_dir):
+        st = load_state(user_dir)
+        if not st.get("since"):
+            st["since"] = (datetime.now() - timedelta(days=BACKFILL_DAYS)).isoformat(
+                timespec="seconds")
+            save_state(user_dir, st)
+        items = collect_activity(user_dir, st, cfg)
+    out = []
+    for it in items[:limit]:
+        x = {k: it.get(k) for k in ("key", "kind", "email", "when", "campaign")}
+        kind = it.get("kind")
+        if kind in ("email", "reply"):
+            body = _plain(it.get("body"))
+            x["subject"] = it.get("subject") or ""
+            x["body"] = body[:OUTBOX_BODY_MAX]
+            x["hubspot_type"] = "email (incoming)" if kind == "reply" else "email (sent)"
+            x["text"] = (("Reply received: " if kind == "reply" else "Email sent: ")
+                         + x["subject"])
+        elif kind == "call":
+            label = CALL_RESULTS.get(str(it.get("result") or "").lower(),
+                                     str(it.get("result") or "Call").title())
+            x.update(result=it.get("result"), result_label=label,
+                     note=it.get("note") or "", hubspot_type="call")
+            x["text"] = f"Call: {label}" + (f" - {it['note']}" if it.get("note") else "")
+        else:
+            x.update(action=it.get("action") or "", note=it.get("note") or "",
+                     hubspot_type="note")
+            x["text"] = f"LinkedIn: {it.get('action') or 'touch'}" + (
+                f" - {it['note']}" if it.get("note") else "")
+        if x.get("campaign"):
+            x["text"] += f" (inboxslide campaign: {x['campaign']})"
+        out.append(x)
+    return {"items": out, "count": len(out), "waiting_total": len(items),
+            "how": "Log each item on the HubSpot contact with that email (skip if no "
+                   "contact), then call ack with every key: logged (with hubspot_id "
+                   "if you have one), not_in_hubspot, or failed (it comes back next "
+                   "time)."}
+
+
+def ack(user_dir, results) -> dict:
+    """Claude reports what it did with outbox items. `results` is a list
+    of {key, status: logged|not_in_hubspot|failed, hubspot_id?, error?}."""
+    if not isinstance(results, list) or not results:
+        return {"error": "results must be a non-empty list of {key, status}"}
+    done = {"logged": 0, "not_in_hubspot": 0, "failed": 0}
+    bad = []
+    with _lock_for(user_dir):
+        st = load_state(user_dir)
+        pend = {p.get("key"): p for p in st.get("pending") or [] if isinstance(p, dict)}
+        now = datetime.now().isoformat(timespec="seconds")
+        for r in results:
+            if not isinstance(r, dict):
+                bad.append(str(r)[:80])
+                continue
+            key = str(r.get("key") or "").strip()
+            stt = str(r.get("status") or "").strip().lower()
+            if not key or stt not in ACK_STATUSES:
+                bad.append(key or str(r)[:80])
+                continue
+            kind = key.split(":", 1)[0]
+            if stt == "logged":
+                if key not in st["logged"]:
+                    st["counts"][kind] = st["counts"].get(kind, 0) + 1
+                st["logged"][key] = str(r.get("hubspot_id") or "via-claude")
+                st["skipped"].pop(key, None)
+                pend.pop(key, None)
+            elif stt == "not_in_hubspot":
+                st["skipped"][key] = now
+                pend.pop(key, None)
+            else:
+                p = pend.get(key)
+                if p is not None:
+                    p["attempts"] = int(p.get("attempts") or 0) + 1
+                    if p["attempts"] >= 8:
+                        pend.pop(key, None)
+                if r.get("error"):
+                    _note_error(st, f"{kind} via Claude", str(r.get("error"))[:300], None)
+            done[stt] += 1
+        st["pending"] = list(pend.values())
+        st["last_sync"] = {"at": now, "via": "claude",
+                           "logged": done["logged"], "not_in_hubspot": done["not_in_hubspot"],
+                           "failed": done["failed"]}
+        save_state(user_dir, st)
+    out = dict(done)
+    if bad:
+        out["ignored"] = bad[:20]
+    return out
 
 
 # ── Scheduler (server leader, every five minutes) ─────────────────────────
@@ -956,7 +1101,48 @@ def render_card(s, rf):
                  "LinkedIn touch from inboxslide on the contact's HubSpot timeline.").style(
             small + "margin-bottom:10px;")
 
+        if info.get("via_claude"):
+            ui.label("SYNCED BY CLAUDE").style(
+                f"font-size:10px;font-weight:800;color:{C['good']};letter-spacing:0.6px;")
+            ui.label("A scheduled Claude job moves the activity: it reads what's waiting "
+                     "here and logs it in HubSpot through your HubSpot connector. No token "
+                     "needed.").style(small)
+            ls = info.get("last_sync") or {}
+            tot = info.get("logged_total") or {}
+            ui.label(f"Waiting for Claude: {info.get('outbox_waiting', 0)}. Logged so far: "
+                     f"{tot.get('email', 0)} emails, {tot.get('reply', 0)} replies, "
+                     f"{tot.get('call', 0)} calls, {tot.get('linkedin', 0)} LinkedIn."
+                     + (f" Last run {ls.get('at', '')[:16].replace('T', ' ')}." if ls else "")
+                     ).style(small + "margin-top:6px;")
+            cfg_now = ff.load_config()
+            for kind, key in K_LOG.items():
+                def _flip(e, k=key):
+                    _save_cfg({k: bool(e.value)})
+                ui.switch(LOG_LABELS[kind], value=cfg_now.get(key, True) is not False,
+                          on_change=_flip).props("dense").style("font-size:12px;")
+
+            def _off():
+                _save_cfg({K_VIA_CLAUDE: None})
+                ui.notify("Turned off. Nothing more will be listed for HubSpot.")
+                rf()
+            with ui.element("span").style(
+                    f"font-size:11px;color:{C['muted']};cursor:pointer;"
+                    f"text-decoration:underline;display:inline-block;margin-top:10px;").on(
+                    "click", _off):
+                ui.label("Stop syncing through Claude")
+            return
+
         if not info["connected"]:
+            def _use_claude():
+                _save_cfg({K_VIA_CLAUDE: True})
+                ui.notify("HubSpot will sync through Claude.", type="positive")
+                rf()
+            with ui.element("div").style("display:flex;gap:8px;align-items:center;"
+                                         "flex-wrap:wrap;margin:4px 0 12px;"):
+                with ui.element("button").classes("fd-pb").style(
+                        "padding:7px 18px;font-size:12px;").on("click", _use_claude):
+                    ui.label("Sync through Claude")
+                ui.label("No token needed. Or paste a HubSpot token below.").style(small)
             tok = ui.input("HubSpot private app token", password=True,
                            password_toggle_button=True).props("outlined dense").classes(
                 "fd-input").style("max-width:460px;width:100%;")

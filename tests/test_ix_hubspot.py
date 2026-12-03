@@ -408,3 +408,72 @@ def test_scheduler_tick_only_runs_connected_thrivemodal_users(tmp_path, monkeypa
     monkeypatch.setattr(fa, "_run_as_user", lambda email, fn, name=None: ran.append(email))
     assert hs.scheduler_tick(force=True) == 1
     assert ran == ["a@x.com"]
+
+
+# ── Claude as the go-between (outbox + ack, no token) ─────────────────────
+
+@pytest.fixture
+def cud(tmp_path):
+    d = tmp_path / "users" / "claude_at_x_com"
+    d.mkdir(parents=True)
+    (d / "dripdrop_config.json").write_text(json.dumps({hs.K_VIA_CLAUDE: True}))
+    return d
+
+
+def test_outbox_off_without_token_or_bridge(tmp_path):
+    d = tmp_path / "u"
+    d.mkdir()
+    assert "error" in hs.outbox(d)
+    assert hs.log_call("a@x.com", "vm", user_dir=d) is False
+
+
+def test_outbox_lists_then_ack_clears(fake, cud):
+    now = datetime.now().isoformat()
+    _sent(cud, [
+        {"id": "q1", "status": "sent", "sent_at": now, "to": "a@x.com",
+         "subject": "Hi", "body": "<p>Hello <b>there</b></p>", "campaign": "C"},
+        {"id": "q2", "status": "sent", "sent_at": now, "to": "b@x.com",
+         "subject": "Yo", "body": "plain"},
+    ])
+    assert hs.log_call("a@x.com", "meeting", "Tue 2pm", task_id="t1", user_dir=cud)
+    assert hs.status(cud)["via_claude"] is True
+    ob = hs.outbox(cud)
+    assert ob["waiting_total"] == 3 and not fake.calls  # never touches HubSpot itself
+    by = {i["kind"]: i for i in ob["items"]}
+    assert by["call"]["text"].startswith("Call: Meeting booked - Tue 2pm")
+    email_a = next(i for i in ob["items"] if i["email"] == "a@x.com" and i["kind"] == "email")
+    assert email_a["body"] == "Hello there" and "campaign: C" in email_a["text"]
+    keys = {i["email"] + i["kind"]: i["key"] for i in ob["items"]}
+    r = hs.ack(cud, [{"key": keys["a@x.comemail"], "status": "logged", "hubspot_id": "77"},
+                     {"key": keys["b@x.comemail"], "status": "not_in_hubspot"},
+                     {"key": keys["a@x.comcall"], "status": "failed", "error": "boom"},
+                     {"key": "", "status": "logged"}])
+    assert r["logged"] == 1 and r["not_in_hubspot"] == 1 and r["failed"] == 1
+    assert r["ignored"]
+    ob2 = hs.outbox(cud)
+    assert [i["kind"] for i in ob2["items"]] == ["call"]  # failed comes back
+    hs.ack(cud, [{"key": keys["a@x.comcall"], "status": "logged"}])
+    assert hs.outbox(cud)["items"] == []
+    st = hs.status(cud)
+    assert st["logged_total"]["email"] == 1 and st["logged_total"]["call"] == 1
+    assert st["outbox_waiting"] == 0
+
+
+def test_bridge_never_runs_the_token_scheduler(tmp_path, monkeypatch, cud):
+    assert hs.via_claude({hs.K_VIA_CLAUDE: True}) is True
+    assert hs.via_claude({hs.K_VIA_CLAUDE: True, hs.K_TOKEN: "x"}) is False
+    assert hs.is_active({}) is False
+
+
+def test_api_via_claude_outbox_ack(api, fake):
+    c, h = api["c"], api["h"]
+    assert c.post("/api/v1/tm/hubspot", headers=h,
+                  json={"action": "outbox"}).status_code == 400
+    r = c.post("/api/v1/tm/hubspot", headers=h, json={"action": "via_claude", "on": True})
+    assert r.json()["via_claude"] is True and r.json()["connected"] is True
+    ob = c.post("/api/v1/tm/hubspot", headers=h, json={"action": "outbox", "limit": 5})
+    assert ob.status_code == 200 and ob.json()["items"] == []
+    assert c.post("/api/v1/tm/hubspot", headers=h,
+                  json={"action": "ack", "results": []}).status_code == 400
+    r = c.post("/api/v1/tm/hubspot", headers=h, json={"action": "via_claude", "on": False})
+    assert r.json()["via_claude"] is False

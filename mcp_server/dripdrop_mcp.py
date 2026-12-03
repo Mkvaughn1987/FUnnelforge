@@ -1090,16 +1090,34 @@ async def tm_working_sequence(action: str = "list", industry: str = "",
     "touches onto HubSpot contact timelines now (it also runs every 5 "
     "minutes). action='settings' with any of log_emails, log_replies, "
     "log_calls, log_linkedin, create_missing (booleans). action='disconnect' "
-    "forgets the token."
+    "forgets the token. "
+    "CLAUDE AS THE GO-BETWEEN (no token; use with your HubSpot connector): "
+    "action='via_claude' (on=true/false) turns it on. action='outbox' "
+    "(optional limit, default 50) lists inboxslide activity not yet in "
+    "HubSpot, oldest first: each item has key, kind (email|reply|call|"
+    "linkedin), the contact email, when, subject/body or result/note, "
+    "hubspot_type and a ready one-line text. Log each on the HubSpot contact "
+    "with that email (as an email, call or note, whatever your HubSpot tools "
+    "allow; a note with the text is fine), never create HubSpot contacts, "
+    "then action='ack' with results=[{key, status: logged|not_in_hubspot|"
+    "failed, hubspot_id?, error?}] for EVERY item. To bring HubSpot contacts "
+    "into inboxslide use tm_import_contacts with list_name 'HubSpot - All'."
 ))
 async def tm_hubspot(action: str = "status", token: str = "", owner: str = "",
                      limit: int = 0, log_emails: bool | None = None,
                      log_replies: bool | None = None, log_calls: bool | None = None,
                      log_linkedin: bool | None = None,
-                     create_missing: bool | None = None) -> dict:
+                     create_missing: bool | None = None, on: bool = True,
+                     results: list | None = None) -> dict:
     if action == "status":
         return await _tm_call("tm_hubspot", None)
     body: dict = {"action": action}
+    if action == "via_claude":
+        body["on"] = bool(on)
+    elif action == "outbox" and limit:
+        body["limit"] = limit
+    elif action == "ack":
+        body["results"] = results or []
     if action == "connect":
         body["token"] = token
     elif action == "import":

@@ -8713,7 +8713,11 @@ async def api_tm_hubspot_action(request: Request):
     sync: log sent emails / replies / calls / LinkedIn to HubSpot now;
     settings {"log_emails"?, "log_replies"?, "log_calls"?, "log_linkedin"?,
       "create_missing"?}: booleans;
-    disconnect: forget the token."""
+    disconnect: forget the token.
+    Claude as the go-between (no token): via_claude {"on": bool} turns it
+    on/off; outbox {"limit"?} lists activity still to log in HubSpot;
+    ack {"results": [{key, status: logged|not_in_hubspot|failed,
+    hubspot_id?, error?}]} records what Claude did with each item."""
     import asyncio
     from starlette.responses import JSONResponse
 
@@ -8755,6 +8759,17 @@ async def api_tm_hubspot_action(request: Request):
                                  "settings": sorted(names)}, status_code=400)
         _save_cfg({names[k]: bool(v) for k, v in body.items() if k in names})
         return JSONResponse(_hs.status(ud)["settings"])
+    if action == "via_claude":
+        on = body.get("on", True)
+        _save_cfg({_hs.K_VIA_CLAUDE: True if (on is True or str(on).lower()
+                                              in ("1", "true", "on", "yes")) else None})
+        return JSONResponse(_hs.status(ud))
+    if action == "outbox":
+        res = await asyncio.to_thread(_hs.outbox, ud, body.get("limit") or 50)
+        return JSONResponse(res, status_code=400 if res.get("error") else 200)
+    if action == "ack":
+        res = await asyncio.to_thread(_hs.ack, ud, body.get("results"))
+        return JSONResponse(res, status_code=400 if res.get("error") else 200)
     if not (load_config().get(_hs.K_TOKEN) or "").strip():
         return JSONResponse({"error": "HubSpot isn't connected. Paste a private-app "
                              "token in Settings > Email & AI Setup, or send "
@@ -8775,8 +8790,8 @@ async def api_tm_hubspot_action(request: Request):
     except _hs.HubSpotError as ex:
         return JSONResponse({"error": ex.message, "hubspot_status": ex.status},
                             status_code=502)
-    return JSONResponse({"error": "action must be connect, import, sync, settings "
-                         "or disconnect"}, status_code=400)
+    return JSONResponse({"error": "action must be connect, import, sync, settings, "
+                         "disconnect, via_claude, outbox or ack"}, status_code=400)
 
 
 _TM_TASK_RESULTS = ("done", "connected", "vm", "skipped",
