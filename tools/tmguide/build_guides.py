@@ -1,0 +1,104 @@
+"""Build the six ThriveModal "Top 10 Offshore Roles" guide PDFs.
+
+    python tools/tmguide/build_guides.py            # all six
+    python tools/tmguide/build_guides.py Construction
+
+Needs Google Chrome (headless print) and the Inter web font (fetched from
+Google Fonts at print time; falls back to Arial offline). Output lands in
+out/ next to this file and is copied to static/ThriveModal/Guides/ by hand.
+
+Each role card shows the role's ThriveModal monthly rate, priced by the same
+rate rule the app uses (_TM_RATE_GROUPS / _tm_rate_group in flowdrip_app.py,
+read from that file at build time so the guides never drift from the site).
+"""
+import re, base64, html, sys, os, subprocess, shutil, pathlib, statistics
+HERE = pathlib.Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+from data import V, W
+
+# --- the app's monthly rate rule, lifted from flowdrip_app.py ---------------
+_app = HERE.parent.parent / "flowdrip_app.py"
+_src = _app.read_text(encoding="utf-8")
+_m = re.search(r"^_TM_RATE_GROUPS = \(.*?^    return _TM_RATE_GROUPS\[-1\]\[:2\]\n", _src, re.S | re.M)
+assert _m, "rate rule not found in flowdrip_app.py"
+_ns = {}
+exec(_m.group(0), _ns)
+monthly = lambda title: _ns["_tm_rate_group"](title)[1]
+INCLUDES = _ns.get("_TM_RATE_INCLUDES", "HR and back office, benefits, payroll, the laptop and the internet connection")
+
+E = lambda s: html.escape(s, quote=False)
+def b64(p): return "data:image/png;base64," + base64.b64encode((HERE / p).read_bytes()).decode()
+LOGO, MARK = b64("logo_white.png"), b64("logo_mark.png")
+LINK = "https://info.thrivemodal.com/zero-risk-consultation"
+card_css = re.search(r"<style>(.*?)</style>", (HERE / "project/Roles1.dc.html").read_text(encoding="utf-8"), re.S).group(1)
+cost_css = re.search(r"<style>(.*?)</style>", (HERE / "project/Costs.dc.html").read_text(encoding="utf-8"), re.S).group(1)
+strip = lambda st: re.sub(r"body\{margin:0\}|a\{color:[^}]*\}a:hover\{[^}]*\}", "", st)
+CSS = ("@page{size:816px 1056px;margin:0}html,body{margin:0}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}"
+       ".pg{break-after:page;width:816px;height:1056px;overflow:hidden;box-sizing:border-box;font-family:Inter,Arial,sans-serif;color:#14212E;display:flex;flex-direction:column;background:#fff}.pg-costs a{color:#001D38}"
+       + strip(card_css) + strip(cost_css))
+FONT = '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap">'
+money = lambda n: f"${n:,}"
+
+def hdr(t):
+    return f'''<div style="height:56px;background:#001D38;color:#fff;padding:0 56px;display:flex;align-items:center;justify-content:space-between;flex-shrink:0"><div style="display:flex;align-items:center;gap:10px"><img src="{MARK}" alt="" style="width:35px;height:26px"><div style="font-size:13px;font-weight:700;letter-spacing:3px">THRIVEMODAL</div></div><div style="font-size:12px;color:#D6E2EE">{E(t)}</div></div>'''
+def ftr(n):
+    return f'''<div style="height:44px;margin:0 56px;border-top:1px solid #C9D3DD;display:flex;align-items:center;justify-content:space-between;font-size:12px;color:#55657A;flex-shrink:0"><div>thrivemodal.com</div><div>{n}</div></div>'''
+
+def card(i, r, extra=""):
+    title, _, mo, story, bul, us = r
+    pct = round((us - mo * 12) / us * 100)
+    lis = "".join(f"<li>{E(b)}</li>" for b in bul)
+    return (f'<div class="card" id="role-{i:02d}"{extra}><div class="main"><div class="num">ROLE {i:02d}</div><h2>{E(title)}</h2>'
+            f'<p class="story">{E(story)}</p><ul>{lis}</ul></div>'
+            f'<div class="side"><div class="save">AVERAGE MONTHLY COST</div><div class="amt">{money(mo)}</div>'
+            f'<div class="per">per seat, all in</div><div class="pct">{pct}% less</div></div></div>')
+
+def build(key):
+    v = V[key]; name = v["name"]; title = f"Top 10 Offshore Roles in {name}"
+    # (title, wage key, MONTHLY rate, story, bullets, annual US cost)
+    roles = [(r[0], r[1], monthly(r[0]), r[3], r[4], round(1.3 * sum(W[r[1]]) / 2 / 100) * 100) for r in v["roles"]]
+    aus = round(sum(r[5] for r in roles) / 10 / 50) * 50
+    amo = round(statistics.mean(r[2] for r in roles) / 50) * 50
+    aoff = amo * 12
+    asv = aus - aoff; apct = round(asv / aus * 100); about = apct // 5 * 5
+    flat = len(set(r[2] for r in roles)) == 1
+    molabel = "Monthly cost of the same seat offshore, all in" if flat else "Average monthly cost of the same seat offshore, all in"
+    tile = lambda big, small, bg="#005EB8", fg="#fff", sc="#E3EEF9", w="": f'<div style="background:{bg};color:{fg};padding:22px 20px;display:flex;flex-direction:column;gap:6px"><div style="font-size:34px;font-weight:800;letter-spacing:-0.5px">{big}</div><div style="font-size:13px;line-height:1.4;color:{sc};{w}">{small}</div></div>'
+    cover = f'''<section class="pg" style="background:#001D38;color:#fff;padding:56px 64px"><img src="{LOGO}" alt="ThriveModal" style="width:172px;height:94px;align-self:flex-start"><div style="flex-grow:1;display:flex;flex-direction:column;justify-content:center;gap:28px"><div style="font-size:14px;font-weight:700;letter-spacing:3px;color:#84BF55">2026 {E(v['label'])} STAFFING GUIDE</div><h1 style="margin:0;font-size:68px;line-height:1.03;font-weight:800;letter-spacing:-1.5px;text-wrap:balance">{E(title)}</h1><div style="width:96px;height:6px;background:#84BF55"></div><p style="margin:0;font-size:22px;line-height:1.45;color:#D6E2EE;max-width:580px">Job descriptions, real costs and savings for the seats {E(v['audience'])} move offshore first.</p></div><div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px">{tile(money(aus), "Average annual cost of a US employee in these roles")}{tile(money(amo), molabel)}{tile(f"{apct}%", "Average savings per seat, every year", "#84BF55", "#001D38", "#001D38", "font-weight:600")}</div></section>'''
+    P = "margin:0;font-size:16px;line-height:1.55;text-wrap:pretty"; H = "margin:0;font-size:18px;font-weight:700;color:#005EB8"
+    intro = f'''<section class="pg">{hdr(title)}<div style="flex-grow:1;padding:44px 56px 0 56px;display:flex;flex-direction:column;gap:20px"><div style="font-size:12px;font-weight:700;letter-spacing:2.5px;color:#005EB8">THE CASE</div><h1 style="margin:0;font-size:36px;line-height:1.12;font-weight:800;letter-spacing:-0.6px;color:#001D38;text-wrap:balance">Why {E(v['audience'])} are building offshore teams</h1><p style="{P}">{E(v['lead'])}</p><div style="display:flex;flex-direction:column;gap:6px"><h2 style="{H}">{E(v['h1'])}</h2><p style="{P}">{E(v['p1'])}</p></div><div style="display:flex;flex-direction:column;gap:6px"><h2 style="{H}">Same expectations, about {about}% less cost</h2><p style="{P}">{E(v['p2'])}</p></div><div style="display:flex;flex-direction:column;gap:6px"><h2 style="{H}">What it looks like</h2><p style="{P}">Start with one seat or build a full team across several roles. You choose the people, set the priorities and run the day to day. An experienced partner handles everything behind it: recruiting, employment, payroll, equipment, IT, onboarding and ongoing performance support.</p></div><div style="margin-top:8px;background:#F1F6FB;border-top:4px solid #84BF55;padding:22px 26px;display:flex;flex-direction:column;gap:6px"><div style="font-size:22px;line-height:1.3;font-weight:800;color:#001D38">You manage the work. Your partner manages everything behind it.</div><div style="font-size:14px;line-height:1.45;color:#40505F">The next pages show the ten roles {E(v['audience'])} move offshore first, what each one does and what each one costs.</div></div></div>{ftr(2)}</section>'''
+    rows = "".join(f'<tr><td class="l"><a href="#role-{i:02d}">{i}. {E(r[0])}</a></td><td>{money(r[5])}</td><td>{money(r[2])}</td><td class="s">{money(r[5]-r[2]*12)} ({round((r[5]-r[2]*12)/r[5]*100)}%)</td></tr>' for i, r in enumerate(roles, 1))
+    costs = f'''<section class="pg pg-costs">{hdr(title)}<div style="flex-grow:1;padding:40px 56px 0 56px;display:flex;flex-direction:column;gap:16px"><div style="font-size:12px;font-weight:700;letter-spacing:2.5px;color:#005EB8">THE NUMBERS</div><h1 style="margin:0;font-size:32px;line-height:1.12;font-weight:800;letter-spacing:-0.5px;color:#001D38">What the top 10 roles cost</h1><p style="margin:0;font-size:16px;line-height:1.5">Across these ten roles a US employee costs {money(aus)} a year on average. The same seat offshore runs {money(amo)} a month on average, all in, or {money(aoff)} a year. That is {money(asv)} saved per seat, or {apct}%.</p><table><thead><tr><th class="l">Role</th><th>Annual US Employee Cost</th><th>Monthly Cost Offshore</th><th>Annual Savings</th></tr></thead><tbody>{rows}</tbody></table><p style="margin:0;font-size:12px;line-height:1.5;color:#40505F">US employee cost is the average market salary for the role plus 30% for payroll taxes, insurance, benefits and paid leave. The offshore figure is our all-in monthly rate for a mid-level hire in 2026: the salary plus {E(INCLUDES)}, with nothing added on top. Salary data: US Bureau of Labor Statistics, May 2025{E(v['note_extra'])}.</p><div style="margin-top:4px;background:#005EB8;color:#fff;padding:22px 26px;display:flex;align-items:center;justify-content:space-between;gap:24px"><div style="display:flex;flex-direction:column;gap:6px"><div style="font-size:20px;font-weight:800">Do not see your exact roles?</div><div style="font-size:14px;line-height:1.45;color:#E3EEF9">Tell us the seat you cannot fill or cannot afford. We will show you what it looks like offshore, with a real number attached.</div></div><a href="{LINK}" style="flex-shrink:0;background:#84BF55;color:#001D38;font-size:14px;font-weight:800;text-decoration:none;padding:14px 18px">Book a no-risk consultation</a></div></div>{ftr(3)}</section>'''
+    def rp(ids, n):
+        return f'''<section class="pg">{hdr(title)}<div style="flex-grow:1;min-height:0;padding:32px 56px 24px 56px;display:flex;flex-direction:column;gap:16px">{"".join(card(i, roles[i-1]) for i in ids)}</div>{ftr(n)}</section>'''
+    step = lambda wk, t, d, c="#005EB8", tc="#005EB8": f'<div style="border-top:4px solid {c};background:#F1F6FB;padding:14px;display:flex;flex-direction:column;gap:6px"><div style="font-size:11px;font-weight:700;letter-spacing:1.5px;color:{tc}">{wk}</div><div style="font-size:15px;font-weight:800;color:#001D38">{t}</div><div style="font-size:12.5px;line-height:1.45;color:#40505F">{d}</div></div>'
+    close = f'''<section class="pg">{hdr(title)}<div style="flex-grow:1;min-height:0;padding:32px 56px 24px 56px;display:flex;flex-direction:column;gap:16px">{card(10, roles[9], ' style="flex:0 0 auto"')}<div style="display:flex;flex-direction:column;gap:12px;margin-top:8px"><h2 style="margin:0;font-size:24px;font-weight:800;letter-spacing:-0.4px;color:#001D38">From brief to a working hire in three to five weeks</h2><div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px">{step("WEEK 1","The brief","Your systems, your hours, the exact work the seat will own.")}{step("WEEKS 1 TO 2","Shortlist","Candidates recruited in the Philippines and tested on the work.")}{step("WEEKS 2 TO 3","You interview","You meet the finalists and choose. Nobody is assigned to you.")}{step("WEEKS 3 TO 5","Onboarded","Employment, payroll, equipment and compliance handled for you.","#84BF55","#004585")}</div></div><div style="flex-grow:1;margin-top:8px;background:#001D38;color:#fff;padding:30px 32px;display:flex;flex-direction:column;justify-content:center;gap:16px"><div style="font-size:12px;font-weight:700;letter-spacing:2.5px;color:#84BF55">YOUR NEXT STEP</div><div style="font-size:32px;line-height:1.12;font-weight:800;letter-spacing:-0.5px;text-wrap:balance">Build your offshore team one seat at a time</div><div style="font-size:15px;line-height:1.5;color:#D6E2EE;max-width:560px">Pick the role in this guide that hurts most and start there. You manage the work. We manage everything behind it.</div><div style="display:flex;align-items:center;gap:28px;margin-top:4px"><a href="{LINK}" style="background:#84BF55;color:#001D38;font-size:15px;font-weight:800;text-decoration:none;padding:15px 22px">Book a no-risk consultation</a><div style="display:flex;gap:24px"><div><div style="font-size:26px;font-weight:800">87%</div><div style="font-size:12px;color:#D6E2EE">staff retention</div></div><div><div style="font-size:26px;font-weight:800">75%</div><div style="font-size:12px;color:#D6E2EE">of clients add seats</div></div></div></div></div></div>{ftr(7)}</section>'''
+    body = f"{cover}{intro}{costs}{rp([1,2,3],4)}{rp([4,5,6],5)}{rp([7,8,9],6)}{close}"
+    doc = f'<!doctype html><html lang="en"><head><meta charset="utf-8"><title>{E(title)}</title>{FONT}<style>{CSS}</style></head><body>{body}</body></html>'
+    assert "\u2014" not in doc and "\u2013" not in doc
+    return doc, f"ThriveModal_Top_10_{key}_Offshore_Roles.pdf", (aus, amo, aoff, asv, apct)
+
+CHECK_JS = """<script>window.addEventListener('load',()=>{setTimeout(()=>{const o=[];document.querySelectorAll('.pg').forEach((s,i)=>{const p=s.getBoundingClientRect();let w=0;s.querySelectorAll('*').forEach(e=>{const b=e.getBoundingClientRect();w=Math.max(w,b.bottom-p.bottom,b.right-p.right)});if(w>0.5)o.push(['page',i+1,Math.round(w)])});document.querySelectorAll('.card').forEach(c=>{const m=c.querySelector('.main');const d=m.scrollHeight-m.clientHeight;if(d>0)o.push([c.id,'overflow',d]);const u=m.querySelector('ul').getBoundingClientRect(),mm=m.getBoundingClientRect();if(u.bottom>mm.bottom-10)o.push([c.id,'tight',Math.round(u.bottom-mm.bottom)]);const sd=c.querySelector('.side');if(sd.scrollHeight>sd.clientHeight)o.push([c.id,'side',sd.scrollHeight-sd.clientHeight])});const pre=document.createElement('pre');pre.id='overflow-report';pre.textContent='REPORT '+JSON.stringify(o);document.body.appendChild(pre)},800)})</script>"""
+
+def chrome():
+    for c in (os.environ.get("CHROME"), r"C:\Program Files\Google\Chrome\Application\chrome.exe",
+              r"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe", "/usr/bin/google-chrome", shutil.which("google-chrome"), shutil.which("chrome")):
+        if c and os.path.exists(c): return c
+    raise SystemExit("Google Chrome not found; set CHROME=<path>")
+
+def main():
+    out = HERE / "out"; out.mkdir(exist_ok=True)
+    ch = chrome()
+    for key in (sys.argv[1:] or list(V)):
+        doc, pdf, avg = build(key)
+        hp = out / f"{key}.html"; hp.write_text(doc, encoding="utf-8")
+        cp = out / f"{key}.check.html"; cp.write_text(doc.replace("</body>", CHECK_JS + "</body>"), encoding="utf-8")
+        common = ["--headless=new", "--disable-gpu", "--no-first-run", "--virtual-time-budget=8000"]
+        r = subprocess.run([ch, *common, "--dump-dom", cp.as_uri()], capture_output=True, text=True, encoding="utf-8", errors="replace")
+        m = re.search(r"REPORT (\[.*?\])</pre>", r.stdout)
+        problems = m.group(1) if m else "no report (page did not run)"
+        subprocess.run([ch, *common, "--no-pdf-header-footer", f"--print-to-pdf={out / pdf}", hp.as_uri()], capture_output=True)
+        print(key, "avg(us, mo, off, saved, pct)=", avg, "problems:", problems, "->", pdf)
+
+if __name__ == "__main__":
+    main()
