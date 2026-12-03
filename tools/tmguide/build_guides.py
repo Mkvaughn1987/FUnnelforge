@@ -82,7 +82,7 @@ FEES = {
     'Procurement & Purchasing Coordinator': 2830,  # quoted n=4 (filled 1)
     'Construction Accounting Specialist': 2856,  # filled n=7
     'Service Dispatcher': 2000,  # filled n=4
-    'Recruiter': 2180,  # Mike 2026-12-03: was 2480, cut $300; order coordinator < sourcer < recruiter < BDR
+    'Full Cycle Recruiter': 2330,  # Mike 2026-12-03: renamed from Recruiter; was 2480, cut $300 then +150; order coordinator < sourcer < recruiter < BDR
     'Sourcer': 2080,  # Mike 2026-12-03: was 2614, cut >=$300 and kept under Recruiter
     'Recruiting Coordinator': 1980,  # Mike 2026-12-03: was 2878, cut >=$300 and kept under Sourcer
     'Business Development Representative': 2739,  # filled n=11

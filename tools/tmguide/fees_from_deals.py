@@ -48,7 +48,7 @@ K={
 'Procurement & Purchasing Coordinator':(['procurement','purchasing','sourcing specialist','sourcing and'],[]),
 'Construction Accounting Specialist':(['accounting specialist','staff accountant','accountant -','accounting operations'],['senior','sr']),
 'Service Dispatcher':(['dispatch','logistics scheduler'],['clerk']),
-'Recruiter':(['recruiter'],['assistant']),
+'Full Cycle Recruiter':(['recruiter'],['assistant']),
 'Sourcer':(['sourcer','sourcing','lead generation'],['procurement']),
 'Recruiting Coordinator':(['recruiting coordinator','staffing coordinator','recruitment'],[]),
 'Business Development Representative':(['business development','sdr','sales development','lead generation','appointment setter','cold caller','caller','call agent'],['manager']),
