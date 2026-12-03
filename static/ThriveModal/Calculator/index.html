@@ -42,12 +42,15 @@ h1{margin:10px 0 12px;font-size:clamp(30px,4.6vw,46px);line-height:1.08;font-wei
 .res .note{font-size:14.5px;color:#D6E2EE;margin:0 0 16px}
 .row{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-top:1px solid rgba(255,255,255,.16);font-size:14.5px}
 .row b{font-weight:800;white-space:nowrap}
+.res .big small{font-size:17px;font-weight:700;color:#D6E2EE;letter-spacing:0}
+.row.sv{align-items:baseline}.row.sv span{font-weight:800;color:var(--green);text-transform:uppercase;letter-spacing:1.5px;font-size:12px}.row.sv b{font-size:22px;color:var(--green)}
+.svn{margin:0;font-size:13.5px;color:#D6E2EE}
 .price{background:#fff;color:var(--ink);padding:22px;margin-top:22px}
 .price .k{font-size:12px;font-weight:800;letter-spacing:1.5px;text-transform:uppercase;color:var(--blue)}
 .price .v{font-size:30px;font-weight:800;letter-spacing:-0.5px;line-height:1.1;color:var(--navy);margin-top:2px}
 .price .v small{font-size:15px;font-weight:700;color:var(--mute);letter-spacing:0}
 .price .d{font-size:13.5px;color:var(--mute);font-weight:600;margin-top:2px}
-.lvl{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:12px;padding-top:12px;border-top:1px solid #E4EAF0}.lvl label{font-size:13.5px;font-weight:800;color:var(--navy)}.lvl select{font:inherit;font-weight:700;font-size:14px;padding:8px 10px;border:1px solid var(--line);background:#fff;color:var(--ink);max-width:60%}.lvl select:focus-visible{outline:3px solid var(--blue);outline-offset:1px}.why{font-size:13px;color:var(--mute);margin:6px 0 0}
+.lvl{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:10px}.lvl label{font-size:13.5px;font-weight:800;color:var(--navy)}.lvl select{font:inherit;font-weight:700;font-size:14px;padding:8px 10px;border:1px solid var(--line);background:#fff;color:var(--ink);max-width:60%}.lvl select:focus-visible{outline:3px solid var(--blue);outline-offset:1px}.why{font-size:13px;color:var(--mute);margin:6px 0 0}
 .inc{list-style:none;margin:14px 0 0;padding:14px 0 0;border-top:1px solid #E4EAF0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 16px}
 .inc li{font-size:14px;font-weight:700;padding-left:22px;position:relative;line-height:1.35}
 .inc li::before{content:"";position:absolute;left:0;top:3px;width:13px;height:13px;background:var(--green)}
@@ -80,15 +83,14 @@ h1{margin:10px 0 12px;font-size:clamp(30px,4.6vw,46px);line-height:1.08;font-wei
 <form class="card" id="f" novalidate><h2>Your hire</h2><p class="sub">Takes about ten seconds.</p>
 <div class="q"><label for="ind"><i>1</i>What industry are you in?</label><div class="inp"><select id="ind"></select></div></div>
 <div class="q"><label for="role"><i>2</i>What role are you hiring for?</label><div class="inp"><select id="role"></select></div></div>
-<div class="q"><label for="sal"><i>3</i>What is your average base salary for it?</label><div class="inp"><span>$</span><input id="sal" type="text" inputmode="numeric" autocomplete="off" aria-describedby="salh"></div><small id="salh">Per year, before taxes and benefits. We filled in the US market average. Change it to yours.</small></div>
+<div class="q"><label for="sal"><i>3</i>What is your average base salary for it?</label><div class="inp"><span>$</span><input id="sal" type="text" inputmode="numeric" autocomplete="off" aria-describedby="salh"></div><small id="salh">Per year, before taxes and benefits. We add those for you. We filled in the US market average. Change it to yours.</small></div>
 <button class="go" type="submit" id="go">Calculate savings</button><p class="err" id="err" role="alert"></p></form>
 <div class="res" id="res" aria-live="polite">
 <div class="wait" id="wait"><div class="lab">Your answer shows here</div><h2>One monthly price. Everything below is already in it.</h2><p>No recruiting fee, no equipment purchase, no benefits to administer.</p><ul class="inc" id="inc0"></ul></div>
-<div id="out" hidden><div class="lab">You save</div><div class="big" id="save">$0</div><p class="note" id="pct"></p>
-<div class="row"><span>Your base salary</span><b id="rBase">$0</b></div>
-<div class="row"><span>Payroll taxes, insurance, benefits and paid leave (30%)</span><b id="rBurden">$0</b></div>
-<div class="row"><span>What this hire costs you in the US</span><b id="rUs">$0</b></div>
-<div class="price"><div class="k">Your Thrivemodal price, all in</div><div class="v"><span id="pMo">$0</span> <small>a month</small></div><div class="d" id="pSub"></div><div class="lvl"><label for="lvl">Experience level priced</label><select id="lvl"></select></div><p class="why" id="why"></p><ul class="inc" id="inc1"></ul></div>
+<div id="out" hidden><div class="lab">Your Thrivemodal cost, all in</div><div class="big"><span id="pYr">$0</span> <small>a year</small></div><p class="note" id="pSub"></p>
+<div class="row"><span>The same hire in the US, with payroll taxes, insurance, benefits and paid leave</span><b id="rUs">$0</b></div>
+<div class="row sv"><span>You save</span><b id="save">$0</b></div><p class="svn" id="pct"></p>
+<div class="price"><div class="k">What that price covers</div><div class="lvl"><label for="lvl">Experience level priced</label><select id="lvl"></select></div><p class="why" id="why"></p><ul class="inc" id="inc1"></ul></div>
 <div class="hl"><div class="k">After 3 hires</div><div class="v" id="y3">$0</div><div class="d" id="y3d"></div></div>
 <a class="btn" href="https://info.thrivemodal.com/zero-risk-consultation">Book a zero risk consultation</a><div id="lead-slot"></div></div>
 </div></div></div>
@@ -124,10 +126,10 @@ function team(){ set('y3',usd(lastS*hires)); set('y3d','saved every year with th
 function show(base,lv,auto){
  const r=role(), mo=priceFor(r,lv), burden=base*BURDEN, us=base+burden, off=mo*12, s=us-off;
  $('lvl').value=lv;
- set('rBase',usd(base)); set('rBurden',usd(burden)); set('rUs',usd(us));
- set('pMo',usd(mo)); set('pSub',usd(off)+' a year, all-in, for a full-time '+LV[lv].k.toLowerCase()+' '+r.t);
+ set('rUs',usd(us));
+ set('pYr',usd(off)); set('pSub',usd(mo)+' a month for a full-time '+LV[lv].k.toLowerCase()+' '+r.t+'.');
  set('why',auto?'A '+usd(base)+' salary for this role points to a '+LV[lv].k.toLowerCase()+' hire, so that is the level we priced. Change it if we guessed wrong.':'Priced at the level you chose.');
- if(s>0){ set('save',usd(s)); set('pct','a year on this one seat. That is '+Math.round(s/us*100)+'% less than the same hire in the US.'); lastS=s; team(); $('res').querySelector('.hl').hidden=false; }
+ if(s>0){ set('save',usd(s)+' a year'); set('pct','On this one seat. That is '+Math.round(s/us*100)+'% less than the same hire in the US.'); lastS=s; team(); $('res').querySelector('.hl').hidden=false; }
  else { set('save','$0'); set('pct','At that salary this seat costs about the same offshore. The savings show up on higher-paid roles, so try another one.'); $('res').querySelector('.hl').hidden=true; }
  window.calcResult={industry:$('ind').value,role:r.t,level:LV[lv].k,baseSalary:base,us:us,offshoreMonthly:mo,offshore:off,savings:Math.max(0,s)};
 }
