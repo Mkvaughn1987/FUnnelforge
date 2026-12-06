@@ -52,16 +52,16 @@ money = lambda n: f"${n:,}"
 # multiple of a same-role single seat. Source per role in the comment.
 # Cards show FEE_RANGE: a $100 band around the median (Mike, 2026-12-03).
 FEES = {
-    'Logistics Coordinator': 1906,  # filled n=21
+    'Logistics Coordinator': 1958,  # 2026-12-06: 24-month per-seat average, same-job titles merged (was median, filled n=21)
     'Dispatcher': 2000,  # filled n=4
-    'Track & Trace Specialist': 2031,  # filled n=13
-    'Customer Service Representative': 2137,  # filled n=8
-    'Carrier Operations Specialist': 2371,  # filled n=6
+    'Track & Trace Specialist': 2133,  # 2026-12-06: 24-month per-seat average, same-job titles merged (was median, filled n=13)
+    'Customer Service Representative': 2075,  # 2026-12-06: 24-month per-seat average, same-job titles merged (was median, filled n=8)
+    'Carrier Operations Specialist': 2375,  # 2026-12-06: 24-month per-seat average, same-job titles merged (was median, filled n=6)
     'POD / Document Retrieval Specialist': 1620,  # filled n=2
     'Compliance & Driver Safety Coordinator': 2315,  # filled n=3
     'Freight Billing Specialist': 2282,  # filled n=4
-    'AR / Collections Specialist': 2388,  # filled n=7
-    'AP / Carrier Payables Specialist': 2333,  # filled n=7
+    'AR / Collections Specialist': 2283,  # 2026-12-06: 24-month per-seat average, same-job titles merged (was median, filled n=7)
+    'AP / Carrier Payables Specialist': 2350,  # 2026-12-06: 24-month per-seat average, same-job titles merged (was median, filled n=7)
     'Intake & Referral Coordinator': 2215,  # filled n=2
     'Scheduling Coordinator': 2150,  # filled n=6
     'Insurance Verification & Authorization Specialist': 2177,  # est: filled home health biller median
