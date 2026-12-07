@@ -361,9 +361,12 @@ def build_steps(seq) -> list:
                             script_notes=text, tw_linkedin=li))
         elif kind == "call":
             n_call += 1
+            # A call may carry a script (the Private Equity Sequence does);
+            # Mike's Nooks sequences keep bare dial tasks.
             out.append(dict(base, name=st.get("name") or f"Call {n_call}",
                             subject="", body="", step_type="call",
-                            channel="call", script_notes=""))
+                            channel="call",
+                            script_notes=to_campaign_text(st.get("script") or "")))
         elif kind == "email":
             n_email += 1
             out.append(dict(
@@ -372,6 +375,17 @@ def build_steps(seq) -> list:
                 body=text_to_html(to_campaign_text(email_text(st))),
                 step_type="email_manual", channel="email", script_notes="",
                 tw_mode=st.get("mode") or "", tw_email_no=n_email))
+    return out
+
+
+def pdf_plan(seq) -> dict:
+    """{email number: {kind, role, line}} for the emails a sequence sends
+    with a ThriveModal PDF (Private Equity: Emails 3, 6 and 9)."""
+    out = {}
+    for n, st in enumerate(email_steps(seq), 1):
+        p = st.get("pdf")
+        if isinstance(p, dict) and p.get("kind"):
+            out[n] = p
     return out
 
 
@@ -388,6 +402,9 @@ _KEY_WORDS = {
                   "transportation"),
     "home_care": ("home care", "home healthcare", "home health care",
                   "home health", "hospice", "homecare", "private duty"),
+    "private_equity": ("private equity", "pe", "pe backed", "pe-backed",
+                       "platform company", "platform companies", "roll-up",
+                       "roll-ups", "rollup", "home services"),
 }
 
 
@@ -691,6 +708,9 @@ def hold_for_review(camp: dict, queue_items: list) -> int:
     owner = camp.get("_owner_email") or ""
     if n and any(r["tw_line"] == LINE_PENDING for r in rows):
         start_line_worker(owner)
+    if n:
+        start_pdf_worker(owner, camp.get("name") or "",
+                         (camp.get("tm_working") or {}).get("key") or "")
     try:
         from nicegui import ui
         ui.notify(f"{n} email{'s' if n != 1 else ''} now wait on To Approve. "
@@ -1271,6 +1291,50 @@ def remove_pdf(campaign: str, email_no: int, fname: str) -> int:
                 n += 1
         return n
     return _mutate(go)
+
+
+def attach_planned_pdfs(campaign: str, key: str, build=None) -> dict:
+    """Build the PDFs a sequence plans (pdf_plan) and attach each to its
+    email for everyone waiting, with its 'I attached' sentence above the
+    sign-off. Returns {email number: file name}; an email whose PDF could
+    not be made is left without one (Add a PDF on To Approve still works).
+    `build` is _tm_build_campaign_pdfs unless a test passes its own."""
+    seq = sequence(key, use_saved=False)
+    plan = pdf_plan(seq)
+    if not plan or not campaign:
+        return {}
+    ff = _ff()
+    build = build or ff._tm_build_campaign_pdfs
+    industry = seq.get("pdf_industry") or seq.get("label") or ""
+    by_role = {}
+    for no, p in plan.items():
+        by_role.setdefault(p.get("role") or "", []).append((no, p))
+    done = {}
+    for role, items in by_role.items():
+        try:
+            files = build([p["kind"] for _no, p in items], "", role, "USA",
+                          industry) or {}
+        except Exception as ex:
+            print(f"[tm_working] PDFs for {campaign!r} failed: "
+                  f"{type(ex).__name__}: {ex}", flush=True)
+            files = {}
+        for no, p in items:
+            fname = files.get(p["kind"])
+            if not fname:
+                continue
+            add_pdf(campaign, no, fname)
+            add_sentence(campaign, no, p.get("line") or "")
+            done[no] = fname
+    return done
+
+
+def start_pdf_worker(owner: str, campaign: str, key: str) -> bool:
+    """Make a sequence's planned PDFs in the background after a start."""
+    if not pdf_plan(sequence(key, use_saved=False)):
+        return False
+    _ff()._run_as_user(owner, lambda: attach_planned_pdfs(campaign, key),
+                       name="tm_working_pdfs")
+    return True
 
 
 def _shift_late(rows: list, today: date = None) -> int:

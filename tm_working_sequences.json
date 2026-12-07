@@ -573,6 +573,177 @@
       ]
     },
     {
+      "key": "private_equity",
+      "label": "Private Equity",
+      "draft": false,
+      "sequence": "Private Equity Sequence",
+      "source": "Written with Claude 2026-12-07; Mike read every email first. The 40% EBITDA line is Mike's own claim (Kyle's clients)",
+      "sender": "Mike Vaughn, ThriveModal",
+      "audience": "CEOs and presidents of private equity backed home services platform companies: HVAC, plumbing and electrical roll-ups",
+      "pdf_industry": "Home services (HVAC, plumbing and electrical)",
+      "send_mode": "All emails are manual: drafted, then reviewed before sending",
+      "placeholders": {
+        "fixed_templates": "{{first_name}}, {{company_name}} are merge fields"
+      },
+      "steps": [
+        {
+          "step": 1,
+          "type": "email",
+          "day": 0,
+          "delay_minutes": 0,
+          "name": "Email 1 - the back office in every add-on",
+          "mode": "fixed_template",
+          "subject": "The back office in every add-on",
+          "body": "Hi {{first_name}},\n\nEvery company you acquire comes with its own bookkeeper, AP clerk, dispatcher and call taker. That is a lot of overhead sitting inside {{company_name}}'s EBITDA.\n\nI spent 14 years as a recruiter. After seeing firsthand how well professionals in the Philippines performed in those seats, I decided to do this full time. They work only for you, on your hours, in your systems, at up to 60 to 70% less than the fully burdened U.S. cost.\n\nWe've helped multiple similar companies raise EBITDA by about 40%.\n\nWorth a look at one seat?\n\nMike"
+        },
+        {
+          "step": 2,
+          "type": "call",
+          "day": 1,
+          "delay_minutes": 1440,
+          "name": "Call 1 - intro",
+          "script": "LIVE: Hi {{first_name}}, Mike Vaughn with ThriveModal. I sent you a note yesterday about the back-office seats that come with every add-on. Quick question: is {{company_name}} centralizing those, or does each brand still run its own?\n\nVOICEMAIL: Mike Vaughn, ThriveModal. I place full-time back-office staff in the Philippines for companies like {{company_name}}, and we've helped multiple similar companies raise EBITDA by about 40%. I sent an email with the details."
+        },
+        {
+          "step": 3,
+          "type": "email",
+          "day": 2,
+          "delay_minutes": 1440,
+          "name": "Email 2 - how this works",
+          "mode": "fixed_template",
+          "subject": "How this works",
+          "body": "Hi {{first_name}},\n\nMost CEOs are wary of offshore, and I get it. I was too, until I saw the results firsthand. It's why I do this full time now.\n\nThis is not a shared call center.\n\nYou tell us the seat. We headhunt three candidates and send you their video interviews. You pick. That person works only for {{company_name}} and reports to your manager. We employ them and handle HR, payroll, the laptop and the internet.\n\nNo placement fee, month to month.\n\nWant to see a few candidates?\n\nMike"
+        },
+        {
+          "step": 4,
+          "type": "email",
+          "day": 4,
+          "delay_minutes": 2880,
+          "name": "Email 3 - five seats",
+          "mode": "fixed_template",
+          "subject": "Five seats that don't have to be local",
+          "body": "Hi {{first_name}},\n\nHere's where I'd look first at a platform like {{company_name}}:\n\nAP and AR across the brands\nDispatch support\nAfter-hours call taking and booking\nFollow-up on unsold estimates\nSourcers for technician recruiting\n\nNone of these needs to sit in a local office, and all of them get repeated at every brand you buy.\n\nWhich one is the biggest headache right now?\n\nMike",
+          "pdf": {
+            "kind": "tm_roles_map",
+            "role": "Accounts Payable Specialist",
+            "line": "I attached Roles That Work Offshore for your review. It shows which seats work well offshore, which stay in house, and where to start."
+          }
+        },
+        {
+          "step": 5,
+          "type": "call",
+          "day": 4,
+          "delay_minutes": 0,
+          "name": "Call 2 - the seat",
+          "script": "LIVE: I sent a list of five seats that don't have to be local. If you could take one of those off a brand manager's plate tomorrow, which would it be?\n\nVOICEMAIL: Mike with ThriveModal. One question: which is the bigger headache right now, AP and AR, dispatch, or technician recruiting? Reply to my email with one word and I'll send candidates."
+        },
+        {
+          "step": 6,
+          "type": "email",
+          "day": 7,
+          "delay_minutes": 4320,
+          "name": "Email 4 - technician recruiting",
+          "mode": "fixed_template",
+          "subject": "Your technician pipeline",
+          "body": "Hi {{first_name}},\n\nI spent 14 years recruiting before I moved to this full time, so this one is close to home.\n\nMy guess is your recruiters spend most of the day sourcing and screening, and not enough of it on the phone with technicians. A dedicated sourcer in the Philippines builds the lists, works the job boards and books the screens. Your recruiters spend their time closing.\n\nHow many technician openings is {{company_name}} carrying right now?\n\nMike"
+        },
+        {
+          "step": 7,
+          "type": "email",
+          "day": 9,
+          "delay_minutes": 2880,
+          "name": "Email 5 - the price",
+          "mode": "fixed_template",
+          "subject": "Putting a number on it",
+          "body": "Hi {{first_name}},\n\nTouching base with something more concrete.\n\nMost of these seats average about $2,000 a month. That covers the person's pay, HR and back office, payroll, the laptop and the internet. No placement fee, month to month.\n\nSend me one role and what it costs you fully loaded today, and I'll price it both ways so you can see the gap.\n\nWhich role should I price?\n\nMike"
+        },
+        {
+          "step": 8,
+          "type": "call",
+          "day": 9,
+          "delay_minutes": 0,
+          "name": "Call 3 - the price",
+          "script": "LIVE: Most of these seats average about $2,000 a month, all in. Give me one role and I'll price it both ways. Which one should I run?\n\nVOICEMAIL: Mike with ThriveModal. I can price any back-office role at {{company_name}} against what it costs you today. Tell me the role and I'll send it over."
+        },
+        {
+          "step": 9,
+          "type": "email",
+          "day": 12,
+          "delay_minutes": 4320,
+          "name": "Email 6 - unsold estimates",
+          "mode": "fixed_template",
+          "subject": "The estimates nobody calls back",
+          "body": "Hi {{first_name}},\n\nMy guess is every brand under {{company_name}} has estimates that went out and never got a second call, because the office is busy answering the phones.\n\nOne dedicated person working that list every day, in your CRM, on your script, is revenue you already paid to generate.\n\nWorth testing at one brand?\n\nMike",
+          "pdf": {
+            "kind": "tm_cost_compare",
+            "role": "Accounts Payable Specialist",
+            "line": "I attached the Staffing Cost Comparison for your review. It shows our average monthly fee by role and what that fee covers."
+          }
+        },
+        {
+          "step": 10,
+          "type": "email",
+          "day": 15,
+          "delay_minutes": 4320,
+          "name": "Email 7 - the next add-on",
+          "mode": "fixed_template",
+          "subject": "Your next add-on",
+          "body": "Hi {{first_name}},\n\nWhen your next acquisition closes, you inherit another back office.\n\nThere's a third option besides keeping it or cutting it. As those seats turn over, backfill them into one team in the Philippines that works across your brands, on one system and one process. Your shared services team gets built as you go.\n\nWe've helped multiple similar companies raise EBITDA by about 40%.\n\nIs sharedservices on your list for this year?\n\nMike"
+        },
+        {
+          "step": 11,
+          "type": "call",
+          "day": 15,
+          "delay_minutes": 0,
+          "name": "Call 4 - the right person",
+          "script": "LIVE: I know this may not sit on your desk. Who owns shared services or the back office at {{company_name}}? I'd like to tell them you pointed me their way.\n\nVOICEMAIL: Mike with ThriveModal. If back-office staffing sits with your COO or CFO, I'm happy to take it to them. Just reply with a name."
+        },
+        {
+          "step": 12,
+          "type": "email",
+          "day": 18,
+          "delay_minutes": 4320,
+          "name": "Email 8 - after the hire",
+          "mode": "fixed_template",
+          "subject": "What it looks like after the hire",
+          "body": "Hi {{first_name}},\n\nHonestly, choosing the candidate is the easy part. What matters is month six.\n\nHere's what one of our clients says about that. Kristy Knichel, CEO of Knichel Logistics:\n\n\"The team Thrivemodal placed with us has been a strong fit. We've seen good attendance, strong performance, and people who take ownership of their work. That consistency allows our leadership team to focus on strategy, customers, and relationships instead of constantly having to fill staffing gaps.\"\n\nOpen to a 15-minute conversation?\n\nMike"
+        },
+        {
+          "step": 13,
+          "type": "email",
+          "day": 22,
+          "delay_minutes": 5760,
+          "name": "Email 9 - start with one seat",
+          "mode": "fixed_template",
+          "subject": "Start with one seat",
+          "body": "Hi {{first_name}},\n\nNo pressure on this one.\n\nYou don't have to decide on an offshore team. Pick one seat at one brand. No upfront fee, month to month, no cancellation fee, and if the person doesn't work out we replace them at no charge. It takes about three weeks from defining the role to the start date.\n\nWe've helped multiple similar companies raise EBITDA by about 40%, and it starts with one seat.\n\nDo you have one seat you'd be willing to test?\n\nMike",
+          "pdf": {
+            "kind": "tm_first_90",
+            "role": "Accounts Payable Specialist",
+            "line": "I attached the First 90 Days Plan for your review. It shows what happens after a yes and who does what in the first three months."
+          }
+        },
+        {
+          "step": 14,
+          "type": "call",
+          "day": 22,
+          "delay_minutes": 0,
+          "name": "Call 5 - last try",
+          "script": "LIVE: Last call from me. The offer is one seat, month to month, no fee to start. Is there one role you'd test?\n\nVOICEMAIL: Mike with ThriveModal, last voicemail. One seat, month to month, no upfront fee. If it's worth a conversation, reply to my email."
+        },
+        {
+          "step": 15,
+          "type": "email",
+          "day": 26,
+          "delay_minutes": 5760,
+          "name": "Email 10 - closing the loop",
+          "mode": "fixed_template",
+          "subject": "Closing the loop",
+          "body": "Hi {{first_name}},\n\nI don't want to keep filling your inbox.\n\nIf this belongs with your COO or CFO, point me to them and I'll take it from there. If the timing is wrong, tell me and I'll check back after your next acquisition closes.\n\nEither way, is one seat worth a conversation?\n\nMike"
+        }
+      ]
+    },
+    {
       "key": "referral",
       "label": "Referral warm intro",
       "draft": true,

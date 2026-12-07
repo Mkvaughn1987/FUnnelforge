@@ -25,6 +25,8 @@ def _nl(name, key=None, status="active", dates=("2026-12-15", "2027-01-15")):
 
 def test_every_working_sequence_has_a_vertical():
     for key in tm_working.keys():
+        if key == "private_equity":   # no industry: the catch-all newsletter
+            continue
         assert key in tvn.KEYS
 
 

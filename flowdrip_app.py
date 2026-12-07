@@ -14090,6 +14090,17 @@ def build_drip_tasks(target_date=None):
                                                   c.get("company", ""))
                     except Exception:
                         pass
+                _script = step.get("script_notes", "")
+                if camp.get("tm_working") and ch == ST.CALL and _script:
+                    # A Working Sequence call script, with this person's
+                    # name and company in (Private Equity Sequence).
+                    try:
+                        import tm_working as _tw
+                        _script = _note = _tw.merge(_script,
+                                                    c.get("first_name", ""),
+                                                    c.get("company", ""))
+                    except Exception:
+                        pass
                 tasks.append(dict(
                     id=task_id,
                     channel="call" if ch == ST.CALL else ("li" if ch == ST.LINKEDIN else "task"),
@@ -14098,7 +14109,7 @@ def build_drip_tasks(target_date=None):
                     note=_note,
                     touch=f"Touch {step.get('touch_number', 1)} of {len(steps)}",
                     sequence=cname, phones=phones,
-                    script=_note if step.get("tw_linkedin") else step.get("script_notes", ""),
+                    script=_note if step.get("tw_linkedin") else _script,
                     overdue=(sd < today and target_date == today), email=em,
                     linkedin=c.get("linkedin", ""),
                     camp_path=camp_path,

@@ -30,10 +30,10 @@ def _all_copy(seq):
 
 def test_five_sequences_with_mikes_three_final_and_two_drafts():
     seqs = tw.load_sequences()
-    assert [s["key"] for s in seqs] == ALL_KEYS
+    assert [s["key"] for s in seqs] == ALL_KEYS + ["private_equity"]
     assert {s["key"]: s["draft"] for s in seqs} == {
         "construction": False, "engineering": False, "recruitment": False,
-        "logistics": True, "home_care": True}
+        "logistics": True, "home_care": True, "private_equity": False}
 
 
 @pytest.mark.parametrize("key", ALL_KEYS)
@@ -344,7 +344,7 @@ def test_rendered_emails_are_the_script_word_for_word_plus_one_line(
 def test_every_first_email_is_fixed_and_short():
     # Mike 2026-11-28: Email 1 is our model + close, no personal line, a
     # professional opening on the industry's roles.
-    for k in tw.keys():
+    for k in ALL_KEYS:
         st = tw.email_steps(tw.sequence(k))[0]
         text = tw.email_text(st)
         assert st["mode"] == "fixed_template" and "prompt" not in st
@@ -745,7 +745,7 @@ def test_connector_lists_the_sequences(wapi):
     r = wapi["c"].get("/api/v1/tm/working", headers=wapi["h"])
     assert r.status_code == 200
     data = r.json()
-    assert [q["key"] for q in data["sequences"]] == ALL_KEYS
+    assert [q["key"] for q in data["sequences"]] == ALL_KEYS + ["private_equity"]
     assert data["waiting_for_approval"] == 0
     assert wapi["c"].get("/api/v1/tm/working").status_code == 401
 
@@ -810,7 +810,7 @@ def test_ai_prompt_job_starts_it_through_the_connector():
     # Its own section with ONE tile; the industry is picked on the next
     # screen (Mike 2026-11-27).
     groups = dict(t.TM.tile_groups)
-    assert groups["ThriveModal Sequences"] == ["working_seq"]
+    assert groups["ThriveModal Sequences"] == ["working_seq", "pe_seq"]
     assert [h for h, _ in t.TM.tile_groups][-2:] == ["ThriveModal Sequences",
                                                      "Off script"]
     st = t.STARTER_BY_ID["working_seq"]
@@ -843,7 +843,7 @@ def test_ai_prompt_job_starts_it_through_the_connector():
     assert "campaigns_list" in p and "tm_clients" in p
     req["vals"]["who_to_reach"] = "Owner only"
     assert "best fit first: Owner only" in _flat(t.build_prompt(req))
-    assert set(t.WORKING_BUYERS) == set(ALL_KEYS)
+    assert set(t.WORKING_BUYERS) == set(ALL_KEYS) | {"private_equity"}
 
 
 def test_approvals_poll_holds_while_editing():
@@ -990,3 +990,101 @@ def test_approved_email_gets_the_signature_under_mike_once(monkeypatch):
     assert tw.queue_item(dict(row, body=item["body"]))["body"] == item["body"]
     monkeypatch.setattr(fa, "_load_signature_text", lambda: "")
     assert tw.queue_item(row)["body"] == row["body"]
+
+
+# ── Private Equity Sequence (Mike 2026-12-07) ─────────────────────────────
+
+def test_private_equity_is_ten_emails_five_calls_no_ai():
+    seq = tw.sequence("private_equity", use_saved=False)
+    kinds = [st["type"] for st in seq["steps"]]
+    assert kinds.count("email") == 10 and kinds.count("call") == 5
+    assert len(kinds) == 15 and kinds[0] == "email"
+    assert tw.ai_steps(seq) == []
+    steps = tw.build_steps(seq)
+    assert [st["delay_days"] for st in steps] == [
+        0, 1, 1, 2, 0, 3, 2, 0, 3, 3, 0, 3, 4, 0, 4]
+    assert [st["tw_email_no"] for st in steps
+            if st["channel"] == "email"] == list(range(1, 11))
+    # Every call carries its script, with merge tokens for the task list.
+    calls = [st for st in steps if st["step_type"] == "call"]
+    assert all("LIVE:" in c["script_notes"] and "VOICEMAIL:" in c["script_notes"]
+               for c in calls)
+    assert "{CompanyShort}" in calls[0]["script_notes"]
+    assert "Acme" in tw.merge(calls[0]["script_notes"], "Sam", "Acme, Inc.")
+
+
+def test_private_equity_copy_keeps_the_house_rules():
+    seq = tw.sequence("private_equity", use_saved=False)
+    text = _all_copy(seq) + "\n".join(st.get("script") or ""
+                                      for st in seq["steps"])
+    assert "—" not in text and "–" not in text
+    low = text.lower()
+    # No benefits in the rate, the only price is the average monthly one,
+    # and the saving is always "up to".
+    assert "benefits" not in low and "hmo" not in low
+    assert "average about $2,000 a month" in text
+    assert text.count("$") == text.count("$2,000")
+    assert "70% less" in text and "up to 60 to 70% less" in text
+    assert "about three weeks" in text
+    for banned in ("guarantee", "risk free", "zero risk", "24/7", "hipaa"):
+        assert banned not in low
+    for st in tw.email_steps(seq):
+        assert st["body"].startswith("Hi {{first_name}},")
+        assert st["body"].endswith("\n\nMike")
+        assert len(st["body"].split()) <= 125, st["name"]
+
+
+def test_private_equity_pdfs_ride_emails_3_6_9():
+    seq = tw.sequence("private_equity", use_saved=False)
+    plan = tw.pdf_plan(seq)
+    assert sorted(plan) == [3, 6, 9]
+    assert [plan[n]["kind"] for n in (3, 6, 9)] == [
+        "tm_roles_map", "tm_cost_compare", "tm_first_90"]
+    assert all(p["line"].startswith("I attached") for p in plan.values())
+    assert tw.pdf_plan(tw.sequence("construction", use_saved=False)) == {}
+
+
+def test_planned_pdfs_attach_to_their_emails(tmp_path, monkeypatch):
+    rows = [{"id": f"r{n}", "status": tw.AWAITING, "campaign": "PE Test",
+             "tw_email_no": n, "attachments": [],
+             "body": "Hi Sam,<br><br>Body.<br><br>Mike"} for n in range(1, 11)]
+    store = {"rows": rows}
+    monkeypatch.setattr(tw, "load_review", lambda: store["rows"])
+    monkeypatch.setattr(tw, "_save_review", lambda r: store.update(rows=r))
+    ff = types.SimpleNamespace(_user_pdf_dir=lambda: tmp_path)
+    monkeypatch.setattr(tw, "_ff", lambda: ff)
+    seen = {}
+
+    def build(kinds, company, role, location, industry):
+        seen.update(kinds=kinds, industry=industry, company=company)
+        # The cost sheet could not be made: that email goes without one.
+        return {k: k + ".pdf" for k in kinds if k != "tm_cost_compare"}
+
+    done = tw.attach_planned_pdfs("PE Test", "private_equity", build=build)
+    assert done == {3: "tm_roles_map.pdf", 9: "tm_first_90.pdf"}
+    assert seen["company"] == "" and "Home services" in seen["industry"]
+    by = {r["tw_email_no"]: r for r in store["rows"]}
+    assert [a.replace("\\", "/").split("/")[-1]
+            for a in by[3]["attachments"]] == ["tm_roles_map.pdf"]
+    assert by[6]["attachments"] == [] and by[1]["attachments"] == []
+    assert by[3]["body"].endswith(
+        "where to start.<br><br>Mike") and "I attached" in by[9]["body"]
+    assert "I attached" not in by[6]["body"]
+
+
+def test_private_equity_resolves_and_has_its_own_tile():
+    import ai_prompts
+    import tm_prompts as t
+    for said in ("Private Equity", "private equity sequence", "PE",
+                 "PE-backed platform companies"):
+        assert tw.resolve_key(said) == "private_equity", said
+    assert tw.resolve_key("Construction") == "construction"
+    st = t.STARTER_BY_ID["pe_seq"]
+    assert st["label"] == "Private Equity Sequence"
+    assert st["routine"] == "tm_working"
+    req = ai_prompts._req_from_starter(st, t.TM)
+    assert req["vals"]["industry"] == "Private Equity"
+    p = _flat(t.build_prompt(req))
+    assert "industry 'Private Equity'" in p
+    assert "never write, reword or improve" in p
+

@@ -1527,6 +1527,7 @@ def _working_labels():
 
 
 WORKING_LABELS = _working_labels()
+PE_LABEL = "Private Equity"
 
 # One AI Prompt tile, under its own ThriveModal Sequences heading. The
 # industry is the first question on the next screen, so it is not picked
@@ -1543,6 +1544,18 @@ def _working_starters():
                     "on a contact list."),
         "routine": "tm_working",
         "vals": {},
+    }, {
+        # Mike, 2026-12-07: its own tile beside the first, industry already
+        # picked. 10 emails, 5 calls, PDFs on Emails 3, 6 and 9.
+        "id": "pe_seq",
+        "icon": "account_balance",
+        "label": "Private Equity Sequence",
+        "sub": ("10 emails and 5 calls for the CEOs of PE-backed platform "
+                "companies, with PDFs on emails 3, 6 and 9. Pick the list "
+                "next; every email waits for your OK."),
+        "summary": ("Start my Private Equity Sequence on a contact list."),
+        "routine": "tm_working",
+        "vals": {"industry": PE_LABEL},
     }]
 
 
@@ -1567,6 +1580,8 @@ WORKING_BUYERS = {
                  "Controller",
     "home_care": "Owner, Administrator, Executive Director, Director of "
                  "Operations, Office Manager",
+    "private_equity": "CEO, President, COO, CFO, VP of Shared Services, "
+                      "VP of Operations",
 }
 
 
@@ -2642,7 +2657,9 @@ ROUTINES = [
               default=WORKING_LABELS[0], options=WORKING_LABELS,
               hint="Construction, Engineering and Staffing and Recruiting "
                    "are your Nooks scripts. Logistics and Home Healthcare "
-                   "are drafts: read them under Start a Campaign first."),
+                   "are drafts: read them under Start a Campaign first. "
+                   "Private Equity is the 10 email, 5 call sequence for "
+                   "PE-backed platform companies."),
             F("contacts_source", "Where the contacts come from", "details",
               "select", default=WS_OWN, options=WS_SOURCES, refresh=True,
               hint="Your own file, a list already in inboxslide, or have "
