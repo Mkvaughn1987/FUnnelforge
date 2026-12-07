@@ -67662,6 +67662,19 @@ _TM_NL_ROLES = {
                          "Accounts Receivable Specialist", "Data Entry Specialist",
                          "Marketing Coordinator", "Order Entry Specialist"],
 }
+# Staffing and recruiting firms get their own candidate profiles (Mike,
+# 2026-12-07): the ten roles of the Recruiting Top 10 guide, the support work
+# a recruiting desk moves offshore. Not a _tm_vertical_for vertical; the
+# newsletter picks it by its industry label.
+_TM_NL_STAFFING_INDUSTRY = "Staffing & Recruiting"
+_TM_NL_STAFFING_READER = "U.S. staffing agencies and recruiting firms"
+_TM_NL_STAFFING_ROLES = [
+    "Full Cycle Recruiter", "Sourcer", "Recruiting Coordinator",
+    "Business Development Representative",
+    "Onboarding and Compliance Specialist",
+    "Payroll and Timekeeping Specialist", "ATS and CRM Data Administrator",
+    "Candidate Marketing and Job Posting Specialist",
+    "Billing and Collections Specialist", "Recruiter Assistant"]
 
 
 # Sonnet, not Haiku: a Haiku draft of this prompt invented a notice period,
@@ -68083,6 +68096,10 @@ def _jway_ph_prompt(company: str, sector: str, month_year: str, plan: dict,
     by web search, in the JSON shape _jway_render_ph reads."""
     reader = _tm_ph_reader(sector)
     industry = (industry or sector or "their industry").strip()
+    # Staffing and recruiting firms are buyers here, with their own roles.
+    _staffing = industry == _TM_NL_STAFFING_INDUSTRY
+    if _staffing:
+        reader = _TM_NL_STAFFING_READER
     if n_profiles > 0:
         _cands = (
             '"candidates":['
@@ -68093,6 +68110,15 @@ def _jway_ph_prompt(company: str, sector: str, month_year: str, plan: dict,
                 for i in range(n_profiles))
             + '],')
         _cand_rule = "\n" + _tm_profiles_rules(reader, n_profiles, recommendations) + "\n"
+        if _staffing:
+            _cand_rule += (
+                "These readers run staffing and recruiting desks, so every "
+                "profile is a role that supports a recruiting desk. Use ONLY "
+                "these job titles, a different one for each profile: "
+                + ", ".join(_TM_NL_STAFFING_ROLES) + ". Tools are the ones "
+                "U.S. staffing firms really use (an applicant tracking "
+                "system such as Bullhorn, LinkedIn Recruiter, the major job "
+                "boards).\n")
     else:
         _cands = '"candidates":[],'
         _cand_rule = ""
@@ -68110,7 +68136,11 @@ def _jway_ph_prompt(company: str, sector: str, month_year: str, plan: dict,
         f"which roles are going offshore. Most of the reader's peers are "
         f"already exploring it; write like a well-informed peer passing on "
         f"what is happening, not like an ad. It is NOT a U.S. jobs-report "
-        f"newsletter and NOT written for staffing firms.\n"
+        f"newsletter"
+        + (" and it treats staffing and recruiting firms as buyers of "
+           "offshore support staff for their own desks, never as "
+           "competitors.\n" if _staffing else
+           " and NOT written for staffing firms.\n")
         + _topic + _cand_rule +
         f"\nUse web search for every number and every company you name: the "
         f"Philippine IT-BPM / outsourcing industry (IBPAP, Philippine "

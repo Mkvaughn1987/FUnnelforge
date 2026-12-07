@@ -144,3 +144,24 @@ def test_subject_title_case():
         "The Philippines Offshore Market Just Crossed $42 Billion"
     assert t("what clients are asking for") == "What Clients Are Asking For"
     assert t("why saas teams are building in the philippines") ==         "Why SaaS Teams Are Building in the Philippines"
+
+
+def test_staffing_newsletter_has_its_own_candidate_profiles():
+    """Mike, 2026-12-07: the Staffing & Recruiting Note is written for
+    staffing firms, with recruiting-desk roles as its candidate profiles."""
+    ind = fa._tm_nl_industry("staffing", "Staffing Agencies & Recruiting Firms",
+                             "ThriveModal Staffing & Recruiting Note")
+    p = fa._jway_ph_prompt("ThriveModal", "Staffing Agencies & Recruiting Firms",
+                           "January 2027", {}, 3, "", "", "PB", industry=ind)
+    assert "U.S. staffing agencies and recruiting firms" in p
+    assert "small and mid-sized U.S. businesses" not in p
+    assert "NOT written for staffing firms" not in p
+    for role in ("Full Cycle Recruiter", "Sourcer", "Recruiting Coordinator"):
+        assert role in p
+    # Every other newsletter is unchanged.
+    q = fa._jway_ph_prompt("ThriveModal", "Offshore Staffing", "January 2027",
+                           {}, 3, "", "", "PB")
+    assert "NOT written for staffing firms" in q and "Full Cycle Recruiter" not in q
+    c = fa._jway_ph_prompt("ThriveModal", "General Contractors", "January 2027",
+                           {}, 3, "", "", "PB", industry="Construction")
+    assert "Full Cycle Recruiter" not in c
