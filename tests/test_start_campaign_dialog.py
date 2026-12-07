@@ -25,14 +25,14 @@ def test_sidebar_has_one_start_a_campaign_button():
 def test_dialog_offers_ai_then_build_and_neither_is_recommended():
     import flowdrip_app as fa
     opts = fa.START_CAMPAIGN_OPTIONS
-    # The third card, Working Sequences, is ThriveModal only (2026-11-27).
-    assert [o["key"] for o in opts] == ["ai", "build", "working"]
+    # The third card, Working Sequences, came off on 2026-12-07.
+    assert [o["key"] for o in opts] == ["ai", "build"]
+    assert "Working Sequence" not in str(opts)
     # Mike's names for the two cards (2026-11-05).
     assert opts[0]["title"] == "Build an AI Campaign"
     assert opts[1]["title"] == "Build a Custom Campaign"
     assert [o["cta"] for o in opts] == ["Build an AI campaign",
-                                        "Build a custom campaign",
-                                        "Use a working sequence"]
+                                        "Build a custom campaign"]
     for o in opts:
         assert o["icon"] in fa._SIDEBAR_ICONS, o["icon"]
         assert o["desc"] and o["points"] and o["cta"]
@@ -53,7 +53,7 @@ def test_dialog_cards_navigate_like_their_sidebar_entries():
     assert "_open_custom_campaign(s, rf, setup)" in dlg
     assert "dlg.close()" in dlg
     assert "_start_campaign_options()" in dlg
-    assert "_twp.open_page(s, rf)" in dlg
+    assert "tm_working" not in dlg
 
 
 @pytest.mark.parametrize("key", ["tm_prompts", "start_seq"])

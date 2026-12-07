@@ -24601,26 +24601,14 @@ START_CAMPAIGN_OPTIONS = [
                    "Save it and reuse it for any company"],
         "cta": "Build a custom campaign",
     },
-    # Mike's fixed-script sequences, one per industry (tm_working,
-    # 2026-11-27). ThriveModal only: _start_campaign_options drops it
-    # elsewhere.
-    {
-        "key": "working",
-        "icon": "approvals",
-        "title": "Use a Working Sequence",
-        "desc": "Mike's own scripts for one industry, word for word.",
-        "points": ["Construction, Engineering, Staffing, Logistics or Home Healthcare",
-                   "AI adds one researched sentence to email 2",
-                   "Every email waits on To Approve until you OK it"],
-        "cta": "Use a working sequence",
-    },
 ]
+# The third card, Use a Working Sequence (tm_working, 2026-11-27), came off
+# the dialog on 2026-12-07 at Mike's word. The page and To Approve stay.
 
 
 def _start_campaign_options() -> list:
     """The Start a Campaign cards this workspace offers."""
-    return [o for o in START_CAMPAIGN_OPTIONS
-            if o["key"] != "working" or _is_thrivemodal()]
+    return list(START_CAMPAIGN_OPTIONS)
 
 
 def _open_custom_campaign(s, rf, setup: dict = None):
@@ -24653,9 +24641,6 @@ def _start_campaign_dialog(s, rf, setup: dict):
             dlg.close()
             if k == "ai":
                 _sidebar_nav(s, rf, _ai_prompts_key(), setup, fresh=True)
-            elif k == "working":
-                import tm_working_page as _twp
-                _twp.open_page(s, rf)
             else:
                 _open_custom_campaign(s, rf, setup)
 

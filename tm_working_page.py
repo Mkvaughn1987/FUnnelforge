@@ -394,9 +394,8 @@ def render_approvals(s, rf):
         _approved_block(s, rf)
         if not all_rows:
             with ui.element("div").classes("fd-empty"):
-                ui.label("Nothing waiting. Launch a Working Sequence "
-                         "(Start a Campaign > Use a Working Sequence) and its "
-                         "emails show up here.")
+                ui.label("Nothing waiting. When a Working Sequence is "
+                         "launched, its emails show up here.")
             return
         if any(r.get("tw_line") == tw.LINE_PENDING for r in all_rows):
             n_now = sum(1 for r in all_rows

@@ -561,7 +561,8 @@ def test_wired_into_the_app():
     assert ("approvals", "To Approve", None) in rows
     assert fa.SIDEBAR_PAGE_ROW["tm_approvals"] == "approvals"
     assert "approvals" in fa._SIDEBAR_ICONS
-    assert any(o["key"] == "working" for o in fa.START_CAMPAIGN_OPTIONS)
+    # Its Start a Campaign card came off on 2026-12-07.
+    assert all(o["key"] != "working" for o in fa.START_CAMPAIGN_OPTIONS)
 
 
 # ── The pages draw (a stand-in ui records every label) ───────────────────
