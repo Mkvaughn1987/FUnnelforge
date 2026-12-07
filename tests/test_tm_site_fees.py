@@ -58,3 +58,21 @@ def test_timing_language_is_three_weeks(fa):
     assert '"about three weeks" is the only approved timing language' in src
     assert "average all-inclusive monthly fee" in src
     assert "estimated all-inclusive monthly rate" not in src
+
+
+def test_model_written_pdfs_are_told_the_cost_sheets_figure(fa, monkeypatch):
+    """A Blueprint and a Cost Comparison for one role quote one fee."""
+    monkeypatch.setattr(fa, "_is_thrivemodal", lambda *a, **k: True)
+    fee = fa._tm_rate_text(fa._tm_pdf_fee("Track and Trace Specialist"))
+    assert fee == "$2,133"
+    for kind in ("tm_role_blueprint", "tm_how_it_works", "tm_myths",
+                 "tm_roles_map", "tm_first_90", "tm_security", "market_pulse"):
+        if not fa._is_tm_pdf_kind(kind):
+            continue
+        prompt = fa._rich_pdf_prompt(kind, {
+            "company": "", "primary_industry": "Logistics",
+            "positions": "Track and Trace Specialist"})
+        tail = prompt[prompt.index("THE MONTHLY FEE FOR THIS DOCUMENT"):]
+        assert f"- Track and Trace Specialist: {fee} a month" in tail, kind
+        assert "our average" in tail
+    assert fa._tm_pdf_fee_rule("") == ""

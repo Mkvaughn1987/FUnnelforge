@@ -49244,6 +49244,28 @@ def _tm_rich_rules(cfg: dict = None) -> str:
     )
 
 
+def _tm_pdf_fee_rule(positions) -> str:
+    """The one monthly figure a model-written PDF may print per role: the
+    same site fee the Staffing Cost Comparison prints (2026-12-07: four
+    PDFs said 'about $1,950' beside a cost sheet that said $2,133)."""
+    roles = [r.strip() for r in str(positions or "").split(",")
+             if r.strip()][:5]
+    if not roles:
+        return ""
+    lines = "".join(f"- {r}: {_tm_rate_text(_tm_pdf_fee(r))} a month\n"
+                    for r in roles)
+    return (
+        "\nTHE MONTHLY FEE FOR THIS DOCUMENT (overrides every monthly "
+        "figure in the pricing text above):\n" + lines +
+        "- This is our average all-inclusive monthly fee for the role, "
+        "from the placements we have filled. Where the document states "
+        "a monthly figure, state exactly this one and call it our "
+        "average, e.g. 'Our average all-inclusive monthly fee for a "
+        "Bookkeeper is $2,615'. Never 'about', never rounded, never a "
+        "range, and no other monthly figure anywhere in the document.\n"
+        "- What the fee covers is unchanged: use the approved text.\n")
+
+
 def _rich_pdf_prompt(kind: str, ctx: dict) -> str:
     """Build a rich, full-page-content prompt for the given PDF kind.
 
@@ -49949,6 +49971,7 @@ def _rich_pdf_prompt(kind: str, ctx: dict) -> str:
     if _is_tm_pdf_kind(kind):
         # Appended LAST so it overrides the common rules it contradicts.
         out += _tm_rich_rules()
+        out += _tm_pdf_fee_rule(positions_str)
     # Last, so it beats the per-kind section specs above ("type 'paragraph'
     # — 4-5 sentences"). The renderer enforces the same cap on the result.
     return out + (_PDF_LENGTH_RULES if _skim else "")

@@ -46,6 +46,9 @@ GRAY     = colors.HexColor("#686861")
 SILVER   = colors.HexColor("#B5B5B2")
 LIGHT    = _doc_color("LIGHT",  "#EDF3FA")
 WHITE    = colors.white
+# The same blue as an inline <font> colour, so bullets, badges and closing
+# lines follow the instance palette too (they were pinned to Arena blue).
+BLUE_HEX = "#" + BLUE.hexval()[2:]
 GREEN    = colors.HexColor("#22c55e")
 RED      = colors.HexColor("#ef4444")
 DARK_RED = colors.HexColor("#991b1b")
@@ -238,7 +241,7 @@ def bullet_item(text):
     # allowOrphans/allowWidows=0: a two-line bullet never splits one line
     # per page.
     return Paragraph(
-        f'<font color="#2C65AC"><b>\u2022</b></font>  {_clean(text)}',
+        f'<font color="{BLUE_HEX}"><b>\u2022</b></font>  {_clean(text)}',
         S("bp", fontName="Helvetica", fontSize=10.5, textColor=NAVY,
           leading=13, spaceAfter=2, leftIndent=12, firstLineIndent=-12,
           allowOrphans=0, allowWidows=0))
@@ -432,7 +435,7 @@ def _title_block(story, title, subtitle, badge_label):
                            S("s", fontName="Helvetica-Oblique", fontSize=11,
                              textColor=GRAY, leading=14, spaceAfter=4)))
     story.append(Paragraph(
-        f'<font color="#2C65AC"><b>{_clean(badge_label)}</b></font>',
+        f'<font color="{BLUE_HEX}"><b>{_clean(badge_label)}</b></font>',
         S("badge", fontName="Helvetica-Bold", fontSize=9,
           textColor=BLUE, leading=12, spaceAfter=1)))
     story.append(Spacer(1, 6))
@@ -595,7 +598,7 @@ def build_market_pulse(output_path, d, cfg=None):
         story.append(HRFlowable(width="100%", thickness=0.5, color=SILVER,
                                 spaceBefore=0, spaceAfter=6))
         story.append(Paragraph(
-            f'<font color="#2C65AC"><b>{_clean(d["cta"])}</b></font>',
+            f'<font color="{BLUE_HEX}"><b>{_clean(d["cta"])}</b></font>',
             S("cta", fontName="Helvetica", fontSize=8.5, textColor=BLUE,
               leading=11, spaceAfter=0)))
 
@@ -742,7 +745,7 @@ def build_salary_guide(output_path, d, cfg=None):
         story.append(HRFlowable(width="100%", thickness=0.5, color=SILVER,
                                 spaceBefore=4, spaceAfter=6))
         story.append(Paragraph(
-            f'<font color="#2C65AC"><b>{_clean(d["cta"])}</b></font>',
+            f'<font color="{BLUE_HEX}"><b>{_clean(d["cta"])}</b></font>',
             S("cta", fontName="Helvetica", fontSize=8.5, textColor=BLUE,
               leading=11, spaceAfter=0)))
 
@@ -1047,7 +1050,7 @@ def build_tenure_snapshot(output_path, d, cfg=None):
         story.append(HRFlowable(width="100%", thickness=0.5, color=SILVER,
                                 spaceBefore=4, spaceAfter=6))
         story.append(Paragraph(
-            f'<font color="#2C65AC"><b>{_clean(d["recommendation"])}</b></font>',
+            f'<font color="{BLUE_HEX}"><b>{_clean(d["recommendation"])}</b></font>',
             S("rec", fontName="Helvetica", fontSize=8.5, textColor=BLUE,
               leading=11, spaceAfter=0)))
 
@@ -1116,7 +1119,7 @@ def build_why_staffing(output_path, d, cfg=None):
         story.append(HRFlowable(width="100%", thickness=0.5, color=SILVER,
                                 spaceBefore=4, spaceAfter=6))
         story.append(Paragraph(
-            f'<font color="#2C65AC"><b>{_clean(d["cta"])}</b></font>',
+            f'<font color="{BLUE_HEX}"><b>{_clean(d["cta"])}</b></font>',
             S("cta", fontName="Helvetica", fontSize=8.5, textColor=BLUE,
               leading=11, spaceAfter=0)))
 
