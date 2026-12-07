@@ -611,7 +611,7 @@
           "delay_minutes": 1440,
           "name": "Email 2 - how this works",
           "mode": "fixed_template",
-          "subject": "How this works",
+          "subject": "Hiring from the Philippines - minimal risk, maximum ROI",
           "body": "Hi {{first_name}},\n\nMost CEOs are wary of offshore, and I get it. I was too, until I saw the results firsthand. It's why I do this full time now.\n\nThis is not a shared call center.\n\nYou tell us the seat. We headhunt three candidates and send you their video interviews. You pick. That person works only for {{company_name}} and reports to your manager. We employ them and handle HR, payroll, the laptop and the internet.\n\nNo placement fee, month to month.\n\nWant to see a few candidates?\n\nMike"
         },
         {
@@ -705,7 +705,7 @@
           "delay_minutes": 4320,
           "name": "Email 8 - after the hire",
           "mode": "fixed_template",
-          "subject": "What it looks like after the hire",
+          "subject": "Your team in the Philippines - fewer staffing gaps, more focus",
           "body": "Hi {{first_name}},\n\nHonestly, choosing the candidate is the easy part. What matters is month six.\n\nHere's what one of our clients says about that. Kristy Knichel, CEO of Knichel Logistics:\n\n\"The team Thrivemodal placed with us has been a strong fit. We've seen good attendance, strong performance, and people who take ownership of their work. That consistency allows our leadership team to focus on strategy, customers, and relationships instead of constantly having to fill staffing gaps.\"\n\nOpen to a 15-minute conversation?\n\nMike"
         },
         {
@@ -782,7 +782,7 @@
           "delay_minutes": 1440,
           "name": "Email 2 - how this works",
           "mode": "fixed_template",
-          "subject": "How this works",
+          "subject": "Hiring from the Philippines - minimal risk, maximum ROI",
           "body": "Hi {{first_name}},\n\nMost contractors are wary of offshore, and I get it. I was too, until I hired my own team there.\n\nHere's how it works. You tell us the seat. We headhunt three candidates and send you their video interviews. You pick. That person works only for {{company_name}}, on your hours, in your software, and reports to your manager. We employ them and handle HR, payroll, the laptop and the internet.\n\nNo placement fee, month to month.\n\nWant to see a few candidates?\n\nMike"
         },
         {
@@ -876,7 +876,7 @@
           "delay_minutes": 4320,
           "name": "Email 8 - after the hire",
           "mode": "fixed_template",
-          "subject": "What it looks like after the hire",
+          "subject": "Your team in the Philippines - fewer staffing gaps, more focus",
           "body": "Hi {{first_name}},\n\nHonestly, choosing the candidate is the easy part. What matters is month six.\n\nHere's what one of our clients says about that. Kristy Knichel, CEO of Knichel Logistics:\n\n\"The team Thrivemodal placed with us has been a strong fit. We've seen good attendance, strong performance, and people who take ownership of their work. That consistency allows our leadership team to focus on strategy, customers, and relationships instead of constantly having to fill staffing gaps.\"\n\nOpen to a 15-minute conversation?\n\nMike"
         },
         {
@@ -953,7 +953,7 @@
           "delay_minutes": 1440,
           "name": "Email 2 - how this works",
           "mode": "fixed_template",
-          "subject": "How this works",
+          "subject": "Hiring from the Philippines - minimal risk, maximum ROI",
           "body": "Hi {{first_name}},\n\nMost firm leaders are wary of offshore, and I get it. I was too, until I hired my own team there.\n\nHere's how it works. You tell us the seat. We headhunt three candidates and send you their video interviews. You pick. That person works only for {{company_name}}, on your hours, in your software, and reports to your manager. We employ them and handle HR, payroll, the laptop and the internet.\n\nNo placement fee, month to month.\n\nWant to see a few candidates?\n\nMike"
         },
         {
@@ -1047,7 +1047,7 @@
           "delay_minutes": 4320,
           "name": "Email 8 - after the hire",
           "mode": "fixed_template",
-          "subject": "What it looks like after the hire",
+          "subject": "Your team in the Philippines - fewer staffing gaps, more focus",
           "body": "Hi {{first_name}},\n\nHonestly, choosing the candidate is the easy part. What matters is month six.\n\nHere's what one of our clients says about that. Kristy Knichel, CEO of Knichel Logistics:\n\n\"The team Thrivemodal placed with us has been a strong fit. We've seen good attendance, strong performance, and people who take ownership of their work. That consistency allows our leadership team to focus on strategy, customers, and relationships instead of constantly having to fill staffing gaps.\"\n\nOpen to a 15-minute conversation?\n\nMike"
         },
         {
@@ -1124,7 +1124,7 @@
           "delay_minutes": 1440,
           "name": "Email 2 - how this works",
           "mode": "fixed_template",
-          "subject": "How this works",
+          "subject": "Hiring from the Philippines - minimal risk, maximum ROI",
           "body": "Hi {{first_name}},\n\nMost agency owners are wary of offshore, and I get it. I was too, until I hired my own team there.\n\nHere's how it works. You tell us the seat. We headhunt three candidates and send you their video interviews. You pick. That person works only for {{company_name}}, on your hours, in your software, and reports to your manager. We employ them and handle HR, payroll, the laptop and the internet.\n\nNo placement fee, month to month.\n\nWant to see a few candidates?\n\nMike"
         },
         {
@@ -1218,7 +1218,7 @@
           "delay_minutes": 4320,
           "name": "Email 8 - after the hire",
           "mode": "fixed_template",
-          "subject": "What it looks like after the hire",
+          "subject": "Your team in the Philippines - fewer staffing gaps, more focus",
           "body": "Hi {{first_name}},\n\nHonestly, choosing the candidate is the easy part. What matters is month six.\n\nHere's what one of our clients says about that. Kristy Knichel, CEO of Knichel Logistics:\n\n\"The team Thrivemodal placed with us has been a strong fit. We've seen good attendance, strong performance, and people who take ownership of their work. That consistency allows our leadership team to focus on strategy, customers, and relationships instead of constantly having to fill staffing gaps.\"\n\nOpen to a 15-minute conversation?\n\nMike"
         },
         {
