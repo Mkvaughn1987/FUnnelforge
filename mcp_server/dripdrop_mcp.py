@@ -949,8 +949,8 @@ async def tm_clients(action: str = "list", domain: str = "", name: str = "",
 
 
 @mcp.tool(description=(
-    "Target List: US companies that already employ Filipino staff. The "
-    "Target List page's Find more targets button opens a chat with scan "
+    "Top Targets page, suggested targets: US companies that already employ "
+    "Filipino staff. The page's Find more targets button opens a chat with scan "
     "instructions that end in this tool. action='list' (default) with "
     "market gives the names already on that market's list and the client "
     "names (skip both), plus recent scans. action='add' with market, query "

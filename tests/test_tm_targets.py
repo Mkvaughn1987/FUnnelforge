@@ -1,4 +1,4 @@
-"""Target List (tm_targets.py + tm_targets_data.py): the pure parts.
+"""Top Targets page, suggested targets (tm_targets.py + tm_targets_data.py): the pure parts.
 
 Seed shape, merging Buying Signals companies, order (signals, then newest
 posting), the posted-age wording on every card, filters, status cycling and
@@ -160,8 +160,9 @@ def test_counts(tmt):
 
 def test_state_round_trip_drops_unknown_status(tmt, tmp_path):
     tmt.save_state({"status": {"acme": "working", "bad": "zzz"}}, tmp_path)
-    assert tmt.load_state(tmp_path) == {"status": {"acme": "working"}, "found": [], "scans": []}
-    assert tmt.load_state(tmp_path / "nope") == {"status": {}, "found": [], "scans": []}
+    assert tmt.load_state(tmp_path) == {"status": {"acme": "working"}, "found": [], "scans": [],
+                                        "top": []}
+    assert tmt.load_state(tmp_path / "nope") == {"status": {}, "found": [], "scans": [], "top": []}
 
 
 def test_state_keeps_found_rows_and_scans(tmt, tmp_path):

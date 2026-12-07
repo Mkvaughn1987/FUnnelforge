@@ -1,6 +1,11 @@
-"""Target List (ThriveModal / inboxslide only): US companies that already hire
-or employ Filipino staff, plus every company from the user's Buying Signals
-issues, on one page.
+"""Top Targets (ThriveModal / inboxslide only). Two parts on one page:
+
+1. The user's own top targets (tm_top_targets): they name at least ten
+   companies, then AI adds the people to call, buying signals and what has
+   changed at each one.
+2. Suggested targets (this module): US companies that already hire or employ
+   Filipino staff, plus every company from the user's Buying Signals issues.
+   Any card can be added to the top targets.
 
 Companion module, lazy-imported by the host like tm_signals, so a failure
 here takes out this page and nothing else.
@@ -49,7 +54,7 @@ KIND_LABEL = {"hiring": "Job post", "staff": "Filipino staff", "resume": "On a F
               "list": "Filipino hire on the books", "signal": "Buying signal"}
 FRESH_DAYS = 30
 
-# Buying Signals industry key -> Target List market.
+# Buying Signals industry key -> suggested targets market.
 SIGNAL_MARKET = {
     "logistics": "freight", "freight_forwarding": "freight",
     "accounting": "accounting", "construction_aec": "construction",
@@ -235,7 +240,7 @@ def state_path(user_root=None):
 def load_state(user_root=None):
     """{"status": {key: status}, "found": [rows from the user's Indeed
     scans], "scans": [recent scan runs, newest first]}."""
-    out = {"status": {}, "found": [], "scans": []}
+    out = {"status": {}, "found": [], "scans": [], "top": []}
     try:
         p = state_path(user_root)
         if p.exists():
@@ -249,6 +254,9 @@ def load_state(user_root=None):
                                     if isinstance(r, dict) and r.get("name")]
                 if isinstance(d.get("scans"), list):
                     out["scans"] = [x for x in d["scans"] if isinstance(x, dict)]
+                if isinstance(d.get("top"), list):
+                    out["top"] = [t for t in d["top"] if isinstance(t, dict)
+                                  and t.get("key") and t.get("name")]
     except Exception:
         pass
     return out
@@ -356,7 +364,7 @@ def _state_attrs(s):
             setattr(s, attr, default)
 
 
-def _card(r, st, today, C, on_status):
+def _card(r, st, today, C, on_status, on_top=None, in_top=False):
     sg = r.get("signal")
     n = days_since(r.get("posted"), today)
     fresh = n is not None and n <= FRESH_DAYS
@@ -412,6 +420,14 @@ def _card(r, st, today, C, on_status):
                 f'<a href="{_e(x["url"])}" target="_blank" rel="noopener">{_e(x["label"])} ↗</a>'
                 for x in (r.get("sources") or [])[:4])
             ui.html(f'<div class="tmt-links">{links or "&nbsp;"}</div>', sanitize=False)
+            if in_top:
+                ui.label("In your top targets").style(
+                    "font-size:11.5px;font-weight:700;color:var(--dd-good);white-space:nowrap;")
+            elif on_top is not None:
+                with ui.element("button").classes("tmt-st working").props(
+                        'type="button" title="Put this company on your top targets"').on(
+                        "click", lambda n=r["name"]: on_top(n)):
+                    ui.label("+ Add to top targets")
             with ui.element("button").classes(f"tmt-st {st}").props(
                     'type="button" title="Click to change status"').on(
                     "click", lambda k=r["key"]: on_status(k)):
@@ -584,11 +600,13 @@ def render_page(s, rf):
         rf()
 
     def _set_status(k):
-        st = load_state()
-        st["status"][k] = next_status(st["status"].get(k, "new"))
-        if st["status"][k] == "new":
-            st["status"].pop(k, None)
-        save_state(st)
+        import tm_top_targets as tt
+        with tt.LOCK:   # the research thread writes the same file
+            st = load_state()
+            st["status"][k] = next_status(st["status"].get(k, "new"))
+            if st["status"][k] == "new":
+                st["status"].pop(k, None)
+            save_state(st)
         rf()
 
     def _set(attr, val):
@@ -596,16 +614,46 @@ def render_page(s, rf):
         s._tmt_limit = 60
         rf()
 
+    def _add_top(name):
+        import tm_top_targets as tt
+        with tt.LOCK:
+            st = load_state()
+            res = tt.add_top(st, [name], today, source="list")
+            save_state(st)
+        if res["skipped"]:
+            ui.notify(f"{name}: {res['skipped'][0][1]}.", type="warning")
+        else:
+            left = tt.missing(st)
+            ui.notify(f"{name} is on your top targets. "
+                      + (f"{left} more to go." if left else "AI is researching it."),
+                      type="positive")
+        rf()
+
+    in_top = {norm(t["name"]) for t in state["top"]}
+
     with ui.element("div").classes("tmt-wrap"):
         _css()
+        with ui.element("div").style("margin-bottom:14px;"):
+            ui.label("Top Targets").classes("fd-h1")
+            ui.label("The companies you most want to win. You name them, at least ten. "
+                     "AI adds the people to call, buying signals and what has changed."
+                     ).classes("fd-sub")
+        try:
+            import tm_top_targets as _tt
+            _tt.render_section(s, rf, state, rows)
+        except Exception as _tt_ex:
+            print(f"[TopTargets] section failed: {_tt_ex}", flush=True)
+            ui.label(f"Your top targets are unavailable: {_tt_ex}").style(
+                f"font-size:13px;color:{C['warn']};padding:10px 0;")
         with ui.element("div").style("margin-bottom:14px;display:flex;gap:16px;"
                                      "justify-content:space-between;align-items:flex-start;"
                                      "flex-wrap:wrap;"):
             with ui.element("div").style("flex:1;min-width:260px;"):
-                ui.label("Target List").classes("fd-h1")
+                ui.label("Suggested targets").classes("ttt-h2")
                 ui.label("US companies that already hire or employ Filipino staff, plus every "
                          "company from your Buying Signals. Buying signals first, then the "
-                         "newest postings. Click a card's status to track it."
+                         "newest postings. Add the ones you want to your top targets, or "
+                         "click a card's status to track it."
                          ).classes("fd-sub")
             if s._tmt_scan is None:
                 with ui.element("button").classes("fd-pb").props('type="button"').style(
@@ -674,7 +722,8 @@ def render_page(s, rf):
         limit = int(s._tmt_limit or 60)
         with ui.element("div").classes("tmt-grid"):
             for r in shown[:limit]:
-                _card(r, status.get(r["key"], "new"), today, C, _set_status)
+                _card(r, status.get(r["key"], "new"), today, C, _set_status,
+                      _add_top, norm(r["name"]) in in_top)
         if len(shown) > limit:
             with ui.element("div").style("text-align:center;margin:16px 0;"):
                 with ui.element("button").classes("fd-gb").style(

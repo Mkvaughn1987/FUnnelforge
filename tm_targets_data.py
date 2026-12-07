@@ -1,4 +1,4 @@
-"""Target List seed: US companies that already hire or employ Filipino staff.
+"""Top Targets page, suggested targets seed: US companies that already hire or employ Filipino staff.
 
 Built from the 2026-10-15 Who's Hiring research (Documents/ThriveModal
 Research/Who's Hiring in the Philippines - US companies - 2026-10-15.md):

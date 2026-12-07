@@ -1,4 +1,4 @@
-"""Find more targets (ThriveModal / inboxslide only): the Target List's scan
+"""Find more targets (ThriveModal / inboxslide only): the Top Targets page's scan
 of Filipino resumes on Indeed Smart Sourcing for US companies that already
 employ Filipino staff.
 
@@ -65,7 +65,7 @@ VENDORS = ("MyFreightStaff", "Lean Solutions Group", "Valoroo", "D'Freight VA",
            "TaskHero", "Thrivemodal")
 COURSES = ("Freight Courses 101", "D'Freight VA", "Dispatchers Academy")
 
-# Big firms the Target List leaves out (over 500 staff; not our buyers).
+# Big firms the suggested targets leave out (over 500 staff; not our buyers).
 BIG = ("Landstar", "TForce Freight", "OMNI Logistics", "GlobalTranz", "C.H. Robinson",
        "XPO", "J.B. Hunt", "Expeditors", "Kuehne+Nagel", "CEVA Logistics", "DHL",
        "Maersk", "DB Schenker", "FedEx", "UPS", "Nippon Express", "Accenture")
@@ -117,7 +117,7 @@ def since_year(years, today=None):
 
 
 def known_names(market, found=()):
-    """Companies already on this market's Target List (seed + this user's
+    """Companies already on this market's suggested targets (seed + this user's
     finds), for the instructions' skip list."""
     names = [r["name"] for r in data.SEED if r.get("market") == market]
     names += [r["name"] for r in found or [] if r.get("market") == market]
@@ -150,7 +150,7 @@ def build_prompt(scan, found=(), clients=(), today=None):
     lines = [
         f"Find US companies in {label} that already employ Filipino staff, from "
         "Filipino resumes on Indeed Smart Sourcing, and save them to my inboxslide "
-        "Target List.",
+        "Top Targets page, as suggested targets.",
         "",
         "You need two things: Claude in Chrome (my Chrome, where I am signed in to "
         "Indeed Smart Sourcing with the Philippines seat), and the inboxslide "
@@ -187,7 +187,7 @@ def build_prompt(scan, found=(), clients=(), today=None):
         "- Companies based outside the US (Canada, Australia, the UK, Hong Kong and "
         "so on), including ones with US-sounding names.",
         size_rule,
-        "- Companies already on my Target List: " + (", ".join(skip) if skip else "none yet") + ".",
+        "- Companies already on my suggested targets: " + (", ".join(skip) if skip else "none yet") + ".",
         "- My clients (never prospect them): " + (", ".join(client_names) if client_names else "none listed") + ".",
         "- Never write down a candidate's name or personal details. Save companies only.",
         "",
@@ -250,7 +250,7 @@ def tier_for(verified, people):
 
 
 def clean_rows(rows, market, today=None):
-    """(rows, errors): each company Claude sent, in the Target List row
+    """(rows, errors): each company Claude sent, in the suggested targets row
     shape. Unknown keys (anything about a candidate) are dropped."""
     today = (today or date.today()).isoformat()
     if market not in MARKET_LABEL:
@@ -297,7 +297,7 @@ def add_found(state, rows, market, query="", clients=(), today=None):
     taken.update({norm(n): "a training course" for n in COURSES})
     taken.update({norm(n): "over 500 staff" for n in BIG})
     taken.update({norm(n): why for n, why in LEAVE_OUT.items()})
-    taken.update({norm(r["name"]): "already on your Target List" for r in data.SEED})
+    taken.update({norm(r["name"]): "already on your suggested targets" for r in data.SEED})
     taken.update({norm(r["name"]): "already found by an earlier scan" for r in found})
     for c in clients or []:
         if norm(c):

@@ -24,7 +24,7 @@ def test_unbuilt_destinations_have_no_page_and_are_skipped():
     import flowdrip_app as fa
     by_label = {lbl: key for _sec, rows in fa.SIDEBAR_NAV for _ik, lbl, key in rows}
     for lbl in ("Outreach Analytics", "AI Prompt", "Saved Prompts", "Buying Signals",
-                "Target List"):
+                "Top Targets"):
         assert lbl in by_label, f"{lbl} missing from SIDEBAR_NAV"
         assert by_label[lbl] is None, f"{lbl} must not be wired directly"
     for lbl in ("Overview", "My Day", "Replies", "Companies", "Contacts",
@@ -55,7 +55,7 @@ def test_sections_are_home_campaigns_content_crm_performance():
     assert [r[1] for r in rows["CAMPAIGNS"]] == ["Campaigns", "Awaiting Approval",
                                                  "Newsletters"]
     assert [r[1] for r in rows["CONTENT"]] == ["Sales Assets", "AI Prompt", "Saved Prompts",
-                                               "Buying Signals", "Target List", "Testimonials"]
+                                               "Buying Signals", "Top Targets", "Testimonials"]
 
 
 def test_wired_page_keys_exist_in_router():
@@ -240,7 +240,7 @@ def test_content_pages_are_top_level_rows():
     assert fa.SIDEBAR_TITLES.get("tm_signals") == "Buying News & Signals"
     assert fa._TM_NAV_PAGES["targets"] == "tm_targets"
     assert fa.SIDEBAR_PAGE_ROW.get("tm_targets") == "targets"
-    assert fa.SIDEBAR_TITLES.get("tm_targets") == "Target List"
+    assert fa.SIDEBAR_TITLES.get("tm_targets") == "Top Targets"
     assert not hasattr(fa, "SIDEBAR_LIBRARY")
     src = inspect.getsource(fa._sidebar_v2)
     assert "SIDEBAR_LIBRARY" not in src and "_lib_open" not in src

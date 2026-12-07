@@ -132,7 +132,7 @@ def test_add_found_skips_listed_clients_vendors_big_and_repeats(sc):
     res = sc.add_found(state, rows, "freight", query="q1", clients=["Acme Freight"], today=TODAY)
     assert res["added"] == 1 and res["skipped"] == 8
     reasons = {r["name"]: r.get("reason") for r in res["results"]}
-    assert reasons["Priority1 Logistics, Inc."] == "already on your Target List"
+    assert reasons["Priority1 Logistics, Inc."] == "already on your suggested targets"
     assert reasons["Earlier Find"] == "already found by an earlier scan"
     assert reasons["Acme Freight LLC"] == "a client"
     assert reasons["CoVar Transport"] == "a ThriveModal client"
