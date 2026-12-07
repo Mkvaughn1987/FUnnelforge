@@ -4025,6 +4025,14 @@ def _send_email_universal(to: str, subject: str, html_body: str,
     # so Outlook desktop renders them. No-op when there are none / desktop.
     html_body = _externalize_data_uri_images(html_body)
 
+    # Postal address footer, same as the queued send path, so a preview
+    # shows what the recipient will get.
+    try:
+        html_body = _append_postal_footer(
+            html_body, str(load_config().get("company_address") or ""))
+    except Exception:
+        pass
+
     if is_preview:
         subject = f"[PREVIEW] {subject}"
 
@@ -77521,6 +77529,53 @@ def _body_is_html(body: str) -> bool:
     )
 
 
+_POSTAL_FOOTER_MARK = 'data-ff-postal="1"'
+
+
+def _sender_postal_address(item: dict = None, user_dir: Path = None) -> str:
+    """The sender's postal address for the CAN-SPAM footer.
+
+    Read from the sender's Settings at SEND time, so an address entered
+    after emails were queued still prints on them. Falls back to the copy
+    stamped on the queue item. Never falls back to an instance default:
+    the address must be the sending firm's own."""
+    addr = ""
+    if user_dir is not None:
+        try:
+            cfg = json.loads((Path(user_dir) / "dripdrop_config.json")
+                             .read_text(encoding="utf-8"))
+            addr = str(cfg.get("company_address") or "")
+        except Exception:
+            addr = ""
+    if not addr.strip() and item:
+        addr = str(item.get("company_address") or "")
+    return " ".join(addr.split())
+
+
+def _append_postal_footer(body: str, address: str) -> str:
+    """Print the sender's postal address at the foot of an HTML email body.
+
+    No-op when there is no address or the body already shows it, so a
+    retried or re-rendered send never prints it twice. A full HTML document
+    (newsletters) gets it centred just inside </body>; a plain campaign
+    email gets a small muted line under the signature."""
+    address = " ".join(str(address or "").split())
+    if not address or not body:
+        return body
+    from html import escape as _esc
+    shown = _esc(address)
+    if _POSTAL_FOOTER_MARK in body or shown in body or address in body:
+        return body
+    idx = body.lower().rfind("</body>")
+    align = "text-align:center;" if idx != -1 else ""
+    block = (f'<div {_POSTAL_FOOTER_MARK} style="margin-top:24px;{align}'
+             f'font-size:8.5pt;color:#94A3B8;'
+             f'font-family:Calibri,Arial,sans-serif;">{shown}</div>')
+    if idx != -1:
+        return body[:idx] + block + body[idx:]
+    return body + block
+
+
 def _resolve_body_from_campaign(item: dict, user_dir: Path) -> str:
     """Lazy lookup of the rendered email body from the campaign file.
     Used when queue items are written without an inlined body — currently
@@ -77654,6 +77709,11 @@ def _server_send_one(item: dict, config_path: Path, user_dir: Path = None) -> tu
     # Externalize any inline base64 images (e.g. logos baked into older issue
     # bodies) so Outlook renders them. No-op when there are none.
     body = _externalize_data_uri_images(body)
+
+    # CAN-SPAM: every email carries the sender's postal address. Added here,
+    # at send time, because this path never ran the desktop footer wrapper
+    # and queued items predate the address being entered in Settings.
+    body = _append_postal_footer(body, _sender_postal_address(item, user_dir))
 
     # Build attachment list (only existing files, skip broken paths)
     valid_atts = [a for a in attachments if a and Path(a).is_file()]
