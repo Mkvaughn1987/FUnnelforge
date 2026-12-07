@@ -545,3 +545,14 @@ def test_36_sources_come_from_the_existing_stores_only(fa, app_tree):
     assert [i["to"] for i in src["queue"]] == ["a@x.com"]
     assert src["responded"] == []
     assert src["dnc"] == []
+
+
+def test_34_unused_rows_are_off_the_thrivemodal_sidebar(fa, monkeypatch):
+    """Referrals, Saved Prompts and Testimonials left the sidebar 2026-12-06.
+    Their pages stay registered; the rows a rep works from still resolve."""
+    monkeypatch.setattr(fa, "_is_thrivemodal", lambda cfg=None: True)
+    for row in ("referrals", "saved_prompts", "testimonials"):
+        assert fa._tm_nav_page_key(row, None) is None
+        assert row in fa._TM_NAV_PAGES
+    for row in ("ai_prompt", "signals", "targets", "approvals", "analytics"):
+        assert fa._tm_nav_page_key(row, None) == fa._TM_NAV_PAGES[row]

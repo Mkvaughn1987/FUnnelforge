@@ -16297,6 +16297,10 @@ _TM_NAV_PAGES = {"analytics": "tm_analytics",
                  "testimonials": "tm_testimonials",
                  "approvals": "tm_approvals",
                  "referrals": "tm_referrals"}
+# Rows taken off the sidebar 2026-12-06: unused (0 referrals and 0 saved
+# prompts on the account). The pages and their routes stay; delete a key here
+# to put its row back.
+_TM_NAV_HIDDEN = {"referrals", "saved_prompts", "testimonials"}
 
 
 def _tm_nav_page_key(row_key, page_key):
@@ -16308,6 +16312,8 @@ def _tm_nav_page_key(row_key, page_key):
     if page_key:
         return page_key
     if not _is_thrivemodal():
+        return page_key
+    if str(row_key or "") in _TM_NAV_HIDDEN:
         return page_key
     return _TM_NAV_PAGES.get(str(row_key or ""), page_key)
 
