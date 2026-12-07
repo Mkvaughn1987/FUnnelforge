@@ -66936,7 +66936,7 @@ def _jway_render(d: dict, contact_name: str) -> str:
         # headings as small navy capitals over a thin rule (no underline),
         # no **bold** inside the copy. Sections: Why hire for <industry> in
         # the Philippines now (2 bullets), Who's Moving Offshore, Quick
-        # Answer, Candidates on the market (title, then real bullets, with
+        # Answer, Candidate profiles (title, then real bullets, with
         # one of two monthly pay levels).
         _co = d.get("company") or "ThriveModal"
         _F = "font-family:Arial,Helvetica,sans-serif;"
@@ -67029,7 +67029,7 @@ def _jway_render(d: dict, contact_name: str) -> str:
                         _b.append(_txt(t))
                 if (c.get("salary") or "").strip():
                     _pay = re.sub(r"\s+a month$", "", c["salary"].strip())
-                    _b.append(f"<em>Your monthly fee: {_esc(_pay)}, all-in "
+                    _b.append(f"<em>Average monthly fee: {_esc(_pay)}, all-in "
                               f"(covers {_esc(_TM_RATE_INCLUDES)})</em>")
                 out.append(f"<p style='{_PH}margin:16px 0 4px 0;font-weight:bold;"
                            f"color:#082139;'>{_esc(_title)}</p>"
@@ -67989,7 +67989,7 @@ _TM_NL_FINE_PRINT = (   # Mike's five steps, 2026-11-30
 )
 _TM_NL_FINE_PRINT_CLOSE = ("Our recruitment services are 100% risk-free until "
                            "you find your newest teammate.")
-_TM_NL_CANDIDATES_HEADING = "Candidates on the market"
+_TM_NL_CANDIDATES_HEADING = "Candidate profiles"   # Mike, 2026-12-07
 # Two monthly levels in the newsletter (Mike, 2026-11-29): the rate card's
 # upper roles (engineers, CAD/BIM, estimators, developers, accountants,
 # analysts, EAs: $2,100+) show the higher figure, everyone else the lower.
