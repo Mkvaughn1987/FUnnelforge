@@ -2843,7 +2843,7 @@ STANDING_RULES = [
     "one; no upfront or placement fee; month to month with no cancellation "
     "fee; a lifetime free replacement; one all-inclusive monthly rate "
     "invoiced every two weeks; three or more vetted candidates per role "
-    "with video pre-screens; a start in about ten days; an account "
+    "with video pre-screens; a hire in about three weeks; an account "
     "executive reply within a day; NDAs, isolated workstations and a secure "
     "VPN; and ongoing support from an account manager, monthly "
     "check-ins, quarterly reviews and monthly reports.",

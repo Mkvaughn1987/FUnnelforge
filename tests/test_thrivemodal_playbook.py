@@ -932,7 +932,7 @@ def test_locked_thrivemodal_instance_offers_only_the_allowlist():
 def test_improve_guard_accepts_figures_the_defaults_publish():
     fb = fa._tm_fact_base("")
     ok = ("Up to sixty to seventy percent lower fully burdened cost, a start "
-          "in about ten days and three or more vetted candidates.")
+          "in about three weeks and three or more vetted candidates.")
     assert fa._tm_unsupported_numbers(ok, fb) == []
 
 
@@ -1073,14 +1073,14 @@ def test_auto_worksheet_is_a_flat_65_percent_saving():
     assert headings[0] == fa._TM_STANDARD_HEADING
     assert "How Every Candidate Is Vetted" in headings
     # Mike, 2026-11-05: our rate only, one table, no U.S. cost on the page.
-    assert "estimated all-inclusive monthly rate" in d["intro"]
+    assert "average all-inclusive monthly fee" in d["intro"]
     assert "laptop" in d["intro"] and "benefits" not in d["intro"]  # we do not do benefits (Mike, 2026-12-03)
     assert "Here's" not in repr(d)
     table = next(s for s in d["sections"] if s["heading"] == "The Role and Our Rate")
     assert table["items"][0] == ["Role", "Degree and Credentials", "Skills",
-                                 "Software", "Our Monthly Rate"]
+                                 "Software", "Avg Monthly Fee"]
     assert table["items"][1][0] == "Bookkeeper"
-    assert table["items"][1][-1] == "$2,000"
+    assert table["items"][1][-1] == "$2,615"   # the site's Bookkeeper fee
     flat = repr(d["sections"]) + d["intro"]
     for gone in ("How This Was Calculated", "U.S. cost", "In-house", "fully loaded", "60-70%",
                  "saving"):

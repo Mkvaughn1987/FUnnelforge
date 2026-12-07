@@ -322,4 +322,4 @@ def test_cost_sheet_calls_its_rate_an_estimate(monkeypatch):
     monkeypatch.setattr(fa, "_tm_bls_local_salaries", local)
     _tm(monkeypatch)
     d = fa._tm_multi_cost_pdf_data(None, "Acme", "Bookkeeper", "", "Accounting")
-    assert "our estimated all-inclusive monthly rate" in d["intro"]
+    assert "our average all-inclusive monthly fee" in d["intro"]

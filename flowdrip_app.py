@@ -557,7 +557,8 @@ team: a named account manager, monthly check-ins, quarterly
 reviews and monthly performance reports, plus a lifetime free replacement
 if the placement does not work out.
 
-A typical placement can start in about ten days from the client's decision;
+A typical hire takes about three weeks from defining the role to the start
+date;
 say "about", never a fixed date.
 
 WHAT IS NOT INCLUDED
@@ -720,7 +721,8 @@ work, not the employment.
 
 Plug and play, ready on day one. Workstation and IT are set up before the
 start date, so the professional works in the client's systems from day one,
-and a placement can typically start in about ten days from the decision.
+and a hire typically takes about three weeks from defining the role to the
+start date.
 
 Ongoing support, not a handoff. Our team gives every client a named
 account manager, monthly check-ins, quarterly reviews and monthly reports,
@@ -848,7 +850,8 @@ These terms are published by ThriveModal and may be stated plainly:
 - ThriveModal is the employer of record for the professional and handles
   Philippine employment compliance.
 - Workstation and IT set up before day one.
-- A typical start in about ten days from the client's decision ("about",
+- A typical hire in about three weeks, from defining the role to the start
+  date ("about",
   never a date).
 - A shortlist of three or more vetted candidates with video pre-screens.
 - Coverage in any U.S. time zone.
@@ -1036,7 +1039,7 @@ Never call candidates "top 1%" unless ThriveModal has a documented
 methodology supporting the statement.
 
 Never claim a specific retention rate. Never state a fixed time to hire or a
-start date; "about ten days" is the only approved timing language.
+start date; "about three weeks" is the only approved timing language.
 
 Never say "fully compliant" without specifying what compliance standard is
 being referenced and verifying that ThriveModal meets it. Never claim SOC 2,
@@ -19844,7 +19847,7 @@ NEVER (hard rules, no exceptions):
   "Lifetime free replacement" may be stated; it is never a performance
   guarantee.
 - Never state a time-to-fill, a start date, or an implementation timeline
-  beyond the approved "about ten days" language, and never turn that into a
+  beyond the approved "about three weeks" language, and never turn that into a
   date.
 - Never say or imply that a professional is already available, on a bench,
   hired, or waiting. The candidates are found for this role after the buyer
@@ -47672,10 +47675,10 @@ def _tm_auto_cost_pdf_data(company: str, role: str, location: str,
     # Mike, 2026-11-05: our rate only, no U.S. cost on the page; the same
     # one-table layout as the five-role sheet. The worksheet stays on the
     # return for callers that read the numbers.
-    rate = _tm_our_monthly(role)
+    rate = _tm_pdf_fee(role)
     prof = _tm_role_profile(role) or ("", "", "")
     rows = [["Role", "Degree and Credentials", "Skills", "Software",
-             "Our Monthly Rate"],
+             _TM_FEE_COLUMN],
             [role[:1].upper() + role[1:], *prof, _tm_rate_text(rate)]]
     where = f" in {location}" if location else ""
     return {
@@ -47683,7 +47686,7 @@ def _tm_auto_cost_pdf_data(company: str, role: str, location: str,
         "badge": _TM_COST_BADGE,
         "intro": (f"One {role}{where} for {company}: who we recruit for the "
                   f"role, the skills and software they bring, and our "
-                  f"estimated all-inclusive monthly rate, which covers "
+                  f"average all-inclusive monthly fee, which covers "
                   f"{_TM_RATE_INCLUDES}."),
         "sections": _tm_with_standard([
             {"heading": "The Role and Our Rate", "type": "table",
@@ -47822,6 +47825,24 @@ def _tm_localize_campaign_rate_lines(campaign_data, roles="", industry="",
     for em in (campaign_data or {}).get("emails") or []:
         if em.get("body"):
             em["body"] = _tm_localize_rate_line(em["body"], line)
+
+
+# Sales Assets quote the site's figure: the per-role average of filled
+# deals that the role pages, the Calculator and the guides show (picked
+# 2026-12-03: "guide fees everywhere"). A title the site does not list
+# falls back to the rate card. Emails and profile cards still read the
+# rate card through _tm_our_monthly.
+_TM_FEE_COLUMN = "Avg Monthly Fee"
+
+
+def _tm_pdf_fee(role: str = "") -> int:
+    """Average monthly fee a Sales Assets PDF prints for a role."""
+    try:
+        import tm_site_fees as _sf
+        fee = _sf.fee_for(role)
+    except Exception:
+        fee = None
+    return int(fee) if fee else _tm_our_monthly(role)
 
 
 def _tm_rate_text(rate) -> str:
@@ -48397,7 +48418,8 @@ def _tm_vetting_section(roles=None) -> dict:
                 "video pre-screen you can watch.",
                 "Your decision. You interview a shortlist of three or more "
                 "vetted candidates and choose who joins your team. A "
-                "typical start is about ten days from that decision.",
+                "typical hire takes about three weeks from defining the "
+                "role to the start date.",
             ]}
 
 
@@ -48436,9 +48458,10 @@ def _tm_rate_covers_section(quote_line: bool = False) -> dict:
         "cancellation fee, and a lifetime free replacement.",
     ]
     if quote_line:
-        items.append("Our monthly rate is all-inclusive, one rate per "
-                     "professional, and your quote is confirmed for the "
-                     "specific role.")
+        items.append("The fee shown is our average for the role across "
+                     "the placements we have filled. It is all-inclusive, "
+                     "one fee per professional, and your quote is "
+                     "confirmed for the specific role.")
     return {"heading": "What the Monthly Rate Covers", "type": "bullets",
             "items": items}
 
@@ -48594,10 +48617,10 @@ def _tm_multi_cost_pdf_data(client, company: str, role: str, location: str,
     # USA Costs, just include our cost"). The rate is _tm_our_monthly (the
     # rate card), so a profile card for the same role quotes the same figure.
     for p in priced:
-        p["rate"] = _tm_our_monthly(p["role"])
+        p["rate"] = _tm_pdf_fee(p["role"])
         p["tm_mo"] = p["rate"]
     rows = [["Role", "Degree and Credentials", "Skills", "Software",
-             "Our Monthly Rate"]]
+             _TM_FEE_COLUMN]]
     for p in priced:
         prof = _tm_role_profile(p["role"]) or ("", "", "")
         rows.append([p["role"], *prof, _tm_rate_text(p["rate"])])
@@ -48614,7 +48637,7 @@ def _tm_multi_cost_pdf_data(client, company: str, role: str, location: str,
         "badge": _TM_COST_BADGE,
         "intro": (f"{lead} {who} would typically hire for{where}: who we "
                   f"recruit for each, the skills and software they bring, "
-                  f"and our estimated all-inclusive monthly rate, which "
+                  f"and our average all-inclusive monthly fee, which "
                   f"covers {_TM_RATE_INCLUDES}."),
         "sections": _tm_with_standard([
             # keep: the renderer's length trim never drops a row.
@@ -49664,7 +49687,8 @@ def _rich_pdf_prompt(kind: str, ctx: dict) -> str:
             f"video pre-screens, a monthly performance report). Each cell 9 "
             f"words or fewer. Do NOT add a duration column and do not state "
             f"how long any stage takes; the only approved timing is that a "
-            f"typical start is about ten days from the client's decision.\n"
+            f"typical hire takes about three weeks from defining the role to "
+            f"the start date.\n"
             f"  3. heading 'How Every Candidate Is Vetted' — type 'bullets' — 5 "
             f"bullets, in this order: the search is built around this role "
             f"in this industry (name the work and software); the degree and "
@@ -58364,7 +58388,7 @@ _TM_CUSTOM_PDF_GALLERY = [
     ("Price It Both Ways",
      "A worksheet for the client's top roles: what each costs to hire locally, fully burdened, and an offer to price it through us."),
     ("How It Works in 5 Steps",
-     "From scoping the role to day one: shortlist of 3+ vetted candidates with video pre-screens, you interview and choose, start in about ten days."),
+     "From scoping the role to day one: shortlist of 3+ vetted candidates with video pre-screens, you interview and choose, start in about three weeks."),
     ("Roles That Work Offshore",
      "Which roles move well to a dedicated Philippines-based professional (billing, bookkeeping, admin, support, dispatch) and which to keep on site."),
     ("What If It Doesn't Work Out?",
@@ -59781,8 +59805,8 @@ def p_pdf_gen(s: AppState, rf):
              "coverage hours, and the success measures to agree with us.",
              C["email_col"], "📋"),
             ("tm_cost_compare", "Staffing Cost Comparison",
-             "Your in-house costs beside our approved rate. Totals are calculated, "
-             "not estimated, and missing figures stay visibly missing.",
+             "Our average monthly fee for the roles they hire, from the placements "
+             "we have filled, with the degree, skills and software each brings.",
              C["warn"], "💰"),
             ("tm_how_it_works", "How We Work Together",
              "The engagement end to end: role discovery, recruiting, your interviews, "

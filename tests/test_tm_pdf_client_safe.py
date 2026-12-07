@@ -105,7 +105,7 @@ def test_cost_comparison_names_five_roles_lead_role_first(monkeypatch):
     rows = table["items"]
     assert table["heading"] == "The Roles and Our Rate"
     assert rows[0] == ["Role", "Degree and Credentials", "Skills", "Software",
-                       "Our Monthly Rate"]
+                       "Avg Monthly Fee"]
     assert table["keep"] and "group" not in table
     roles = [r[0] for r in rows[1:]]
     assert len(roles) == 5 and roles[0] == "Project Coordinator"
@@ -117,10 +117,10 @@ def test_cost_comparison_names_five_roles_lead_role_first(monkeypatch):
         assert gone not in flat, gone
     money = lambda t: float(t.replace("USD", "").replace("$", "").replace(",", ""))
     for r in rows[1:]:
-        assert 1800 <= money(r[-1]) <= 2400          # per month, the card
+        assert 1600 <= money(r[-1]) <= 3700          # per month, site fees
         assert "." not in r[-1]
     est = next(r for r in rows if r[0] == "Estimator")
-    assert est[-1] == "$2,400"                       # specialist
+    assert est[-1] == "$2,982"                       # the site's Estimator fee
     assert "takeoffs" in est[2] and "Bluebeam" in est[3]
     assert len(est[2].split(",")) >= 6               # a full skill set
     # ...and how the person works, the attributes beside the skills.
