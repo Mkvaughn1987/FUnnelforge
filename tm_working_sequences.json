@@ -594,7 +594,7 @@
           "name": "Email 1 - the back office in every add-on",
           "mode": "fixed_template",
           "subject": "The back office in every add-on",
-          "body": "Hi {{first_name}},\n\nEvery company you acquire comes with its own bookkeeper, AP clerk, dispatcher and call taker. That is a lot of overhead sitting inside {{company_name}}'s EBITDA.\n\nI spent 14 years as a recruiter. After seeing firsthand how well professionals in the Philippines performed in those seats, I decided to do this full time. They work only for you, on your hours, in your systems, at up to 60 to 70% less than the fully burdened U.S. cost.\n\nWe've helped multiple similar companies raise EBITDA by about 40%.\n\nWorth a look at one seat?\n\nMike"
+          "body": "Hi {{first_name}},\n\nEvery company you acquire comes with its own bookkeeper, AP clerk, dispatcher and call taker. That is a lot of overhead sitting inside {{company_name}}'s EBITDA.\n\nI spent 14 years running a recruiting desk before I hired my first teammates in the Philippines, and they outworked my expectations at a fraction of the cost.\n\nNow I help US companies do the same through ThriveModal: degreed, clear-speaking Filipino professionals who work your hours as part of your team.\n\nWe've helped multiple similar companies raise EBITDA by about 40%.\n\nIf you're wondering whether it fits your business, I'll tell you where it works and where it doesn't.\n\nMike"
         },
         {
           "step": 2,

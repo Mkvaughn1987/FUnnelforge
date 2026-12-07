@@ -1024,7 +1024,8 @@ def test_private_equity_copy_keeps_the_house_rules():
     assert "benefits" not in low and "hmo" not in low
     assert "average about $2,000 a month" in text
     assert text.count("$") == text.count("$2,000")
-    assert "70% less" in text and "up to 60 to 70% less" in text
+    # Email 1 is Mike's own intro (2026-12-07): no percentage in the copy.
+    assert "70%" not in text and "fraction of the cost" in text
     assert "about three weeks" in text
     for banned in ("guarantee", "risk free", "zero risk", "24/7", "hipaa"):
         assert banned not in low
