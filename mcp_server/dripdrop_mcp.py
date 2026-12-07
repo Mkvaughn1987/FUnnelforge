@@ -1058,7 +1058,7 @@ async def tm_dnc(action: str = "list", email: str = "", domain: str = "",
     "last_name, company, title}] (or list_name='<saved list>') creates the "
     "campaign and launches it. The copy is fixed: never write or rewrite "
     "these emails. inboxslide researches each company and writes the one "
-    "personal sentence itself, and every email then waits on the To Approve "
+    "personal sentence itself, and every email then waits on the Awaiting Approval "
     "page; nothing sends until the user approves it there. Optional name "
     "and start_date (YYYY-MM-DD, default next business day). At most 500 "
     "contacts per start."

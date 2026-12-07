@@ -9438,7 +9438,7 @@ async def api_tm_send_preview(request: Request):
         return JSONResponse({"error": "no campaign found for that campaign_id"},
                             status_code=404)
     if camp.get("tm_working"):
-        # A Working Sequence keeps its PDFs on the To Approve rows: bring
+        # A Working Sequence keeps its PDFs on the Awaiting Approval rows: bring
         # them onto the campaign so the preview carries what will send.
         try:
             import tm_working as _tw
@@ -10315,7 +10315,7 @@ async def api_tm_settings_update(request: Request):
 @app.get("/api/v1/tm/working")
 async def api_tm_working(request: Request):
     """Working Sequences (Mike's fixed scripts, tm_working): every industry's
-    sequence and its steps, plus how many emails wait on To Approve."""
+    sequence and its steps, plus how many emails wait in Awaiting Approval."""
     from starlette.responses import JSONResponse
 
     owner = _tm_api_owner(request)
@@ -10325,13 +10325,13 @@ async def api_tm_working(request: Request):
     if not _is_thrivemodal():
         return JSONResponse({"error": "not found"}, status_code=404)
     import tm_working as _tw
-    _tw.resume_if_stalled(owner)   # as opening To Approve does
+    _tw.resume_if_stalled(owner)   # as opening Awaiting Approval does
     return JSONResponse({
         "sequences": [_tw.summary(q) for q in _tw.load_sequences()],
         "waiting_for_approval": len(_tw.waiting()),
         "how_it_works": ("The copy is fixed. inboxslide writes one researched "
                          "sentence into email 2 for each company; every "
-                         "email then waits on the To Approve page and nothing "
+                         "email then waits on the Awaiting Approval page and nothing "
                          "sends until the user approves it."),
     })
 
@@ -10343,7 +10343,7 @@ async def api_tm_working_start(request: Request):
     Body: {"industry", "contacts": [...]} or {"industry", "list": "<saved
     list>"}, optional "name" and "start_date" (YYYY-MM-DD, default the next
     business day). Creates the campaign and launches it, which holds every
-    email on To Approve (tm_working.hold_for_review): nothing sends."""
+    email in Awaiting Approval (tm_working.hold_for_review): nothing sends."""
     from starlette.responses import JSONResponse
 
     owner = _tm_api_owner(request)
@@ -10432,7 +10432,7 @@ async def api_tm_working_start(request: Request):
         "emails_waiting_for_approval": n,
         "next": ("inboxslide is researching each company and writing the "
                  "personal lines now (about a minute per few companies). "
-                 "Every email waits on To Approve in the sidebar; nothing "
+                 "Every email waits in Awaiting Approval in the sidebar; nothing "
                  "sends until the user approves it."),
     })
 
@@ -10475,7 +10475,7 @@ async def api_tm_referrals_update(request: Request):
     update: {"id", "status"?, "good"?, "note"?, "referrer"?, "prospect"?}.
     thank: {"id", "sent_on"?, "amount"? (default 200), "how"?, "undo"?}.
     intro: {"id", "start_date"?}: starts the warm-intro campaign; every
-      email waits on To Approve.
+      email waits in Awaiting Approval.
     delete: {"id", "confirm": true}."""
     from starlette.responses import JSONResponse
 
@@ -10536,7 +10536,7 @@ async def api_tm_referrals_update(request: Request):
         if err:
             return JSONResponse({"error": err}, status_code=400)
         return JSONResponse({"campaign": name, "emails_waiting_for_approval": n,
-                             "next": "Every email waits on To Approve; nothing "
+                             "next": "Every email waits in Awaiting Approval; nothing "
                                      "sends until the user approves it."})
     if err:
         return JSONResponse({"error": err},
@@ -18822,7 +18822,7 @@ def queue_campaign_emails(camp: dict, start_step: int = 0, only_step: int = None
             # Append signature  -  always treated as HTML at this point.
             # A Working Sequence gets its signature later, when an email is
             # approved into the send queue (tm_working.queue_item), so the
-            # To Approve copy and saved edits never hold it.
+            # Awaiting Approval copy and saved edits never hold it.
             if signature and not camp.get("tm_working"):
                 sig_html = signature.replace("\n", "<br>")
                 full_body = body + "<br><br>" + sig_html.lstrip("<br>")
@@ -18882,7 +18882,7 @@ def queue_campaign_emails(camp: dict, start_step: int = 0, only_step: int = None
         return 0
 
     # Working Sequences never go straight to the send queue: every email
-    # waits on To Approve until the user approves it (tm_working, Mike
+    # waits in Awaiting Approval until the user approves it (tm_working, Mike
     # 2026-11-27). Returns how many are waiting.
     if camp.get("tm_working"):
         import tm_working as _tw
@@ -22676,7 +22676,7 @@ SIDEBAR_NAV = [
     # view-design.md).
     ("CAMPAIGNS", [
         ("campaigns",  "Campaigns",          "seq_mgr"),
-        ("approvals",  "To Approve",         None),   # ThriveModal only: _tm_nav_page_key
+        ("approvals",  "Awaiting Approval",         None),   # ThriveModal only: _tm_nav_page_key
         ("newsletters", "Newsletters",       "newsletters"),
     ]),
     ("CONTENT", [
@@ -22763,7 +22763,7 @@ SIDEBAR_TITLES = {
     "start_seq": "New Campaign", "ai_campaign": "New Campaign", "seq_builder": "New Campaign",
     "tm_custom_campaign": "Build a Custom Campaign",
     "tm_signal_campaign": "Build a Campaign for One Company",
-    "tm_working": "Use a Working Sequence", "tm_approvals": "To Approve",
+    "tm_working": "Use a Working Sequence", "tm_approvals": "Awaiting Approval",
     "camp_gen": "New Campaign", "preview": "Preview", "launch": "Launch",
     "create_camp": "New Campaign", "emails_build": "New Campaign", "sequence": "Sequence",
     "prev_launch": "Preview & Launch",
@@ -24603,7 +24603,7 @@ START_CAMPAIGN_OPTIONS = [
     },
 ]
 # The third card, Use a Working Sequence (tm_working, 2026-11-27), came off
-# the dialog on 2026-12-07 at Mike's word. The page and To Approve stay.
+# the dialog on 2026-12-07 at Mike's word. The page and Awaiting Approval stay.
 
 
 def _start_campaign_options() -> list:
@@ -37623,7 +37623,7 @@ def enroll_contact_in_evergreen(contact: dict, evergreen_camp: dict,
 # issue date. Instead each reader is given a day offset: the earliest
 # business day, counting from the issue date, that still has room under the
 # daily send cap after everything already planned (other campaigns and the
-# Working Sequence emails waiting on To Approve). Only the next issue is
+# Working Sequence emails waiting in Awaiting Approval). Only the next issue is
 # queued; when it sends, that reader's following issue is queued on the same
 # offset (_nl_roll_next_issue), so readers stay spread out every month and
 # the queue holds about one item per reader.
@@ -37803,7 +37803,7 @@ def _nl_step_date(camp: dict, idx: int) -> date:
 
 def _emails_mid_campaign() -> set:
     """Everyone with an email still to come in a campaign that is not a
-    newsletter, including Working Sequence emails waiting on To Approve.
+    newsletter, including Working Sequence emails waiting in Awaiting Approval.
     They join their newsletter when that campaign's last email sends."""
     eg = {c.get("name") for c in load_campaigns() if c.get("evergreen_only")}
     out = {str(q.get("to") or "").strip().lower() for q in _load_queue()

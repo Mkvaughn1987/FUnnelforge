@@ -11,7 +11,7 @@ How they differ from every other ThriveModal campaign:
     ever touch these emails.
   * Nothing sends on its own. queue_campaign_emails hands a Working
     Sequence's emails to hold_for_review() instead of the send queue; they
-    wait on the To Approve page, and only an approval puts one in the queue.
+    wait on the Awaiting Approval page, and only an approval puts one in the queue.
   * The personalized line is written per company after launch, by one AI
     call with web search per company (write_lines), and checked by code
     (check_line) before it goes in. A line that breaks a rule is replaced by
@@ -34,7 +34,7 @@ TEMPLATE_KEY = "tm_working"
 PAGE_KEY = "tm_working"
 APPROVE_PAGE_KEY = "tm_approvals"
 TITLE = "Use a Working Sequence"
-APPROVE_TITLE = "To Approve"
+APPROVE_TITLE = "Awaiting Approval"
 REVIEW_FILE = "tm_working_review.json"
 
 # Merge tokens in a Working Sequence step. {FirstName} is the app's own
@@ -92,7 +92,7 @@ def load_sequences() -> list:
 
 def sequence(key, use_saved: bool = True) -> dict:
     """One Working Sequence, with any email the user saved for future runs
-    (an "Edit this email for everyone" on To Approve) in place of the
+    (an "Edit this email for everyone" in Awaiting Approval) in place of the
     script's own. use_saved=False gives the script as written."""
     for seq in all_sequences():
         if seq.get("key") == key:
@@ -100,7 +100,7 @@ def sequence(key, use_saved: bool = True) -> dict:
     return {}
 
 
-# Emails the user rewrote for everyone on To Approve, kept per user for the
+# Emails the user rewrote for everyone in Awaiting Approval, kept per user for the
 # next run of the same sequence: {key: {"<email no>": {subject, body,
 # saved_at}}}. Body is campaign text with {FirstName}, {CompanyShort} and
 # {PersonalLine} tokens. Kept out of the repo so a deploy never resets it.
@@ -713,7 +713,7 @@ def hold_for_review(camp: dict, queue_items: list) -> int:
                          (camp.get("tm_working") or {}).get("key") or "")
     try:
         from nicegui import ui
-        ui.notify(f"{n} email{'s' if n != 1 else ''} now wait on To Approve. "
+        ui.notify(f"{n} email{'s' if n != 1 else ''} now wait in Awaiting Approval. "
                   "Nothing sends until you approve it.", type="info",
                   timeout=10000)
     except Exception:
@@ -915,7 +915,7 @@ def signature_html() -> str:
 
 def with_signature(body: str) -> str:
     """The email under "Mike" gets the user's signature (Mike, 2026-11-29).
-    Added only as an approved email enters the send queue, so the To Approve
+    Added only as an approved email enters the send queue, so the Awaiting Approval
     copy, step edits and emails saved for future runs never hold it, and an
     email approved twice never gets it twice."""
     sig = signature_html()
@@ -1064,7 +1064,7 @@ def approved_unsent() -> dict:
 
 
 def take_back(campaign: str) -> int:
-    """Bring a campaign's approved, not-yet-sent emails back to To Approve
+    """Bring a campaign's approved, not-yet-sent emails back to Awaiting Approval
     so they can be edited. Anything already sent stays sent."""
     ids = {r.get("id") for r in load_review()
            if r.get("campaign") == campaign and r.get("status") == APPROVED}
@@ -1154,7 +1154,7 @@ def edit(row_id: str, subject: str, body_text: str) -> bool:
     return _mutate(go)
 
 
-# ── 7. Whole-step changes on To Approve: edit, PDFs, save for later ──────
+# ── 7. Whole-step changes in Awaiting Approval: edit, PDFs, save for later ──────
 
 FIRST_TOKEN = "{FirstName}"
 PARKED = "tw_parked"            # saved for later: out of Approve all
@@ -1300,7 +1300,7 @@ def attach_planned_pdfs(campaign: str, key: str, build=None) -> dict:
     """Build the PDFs a sequence plans (pdf_plan) and attach each to its
     email for everyone waiting, with its 'I attached' sentence above the
     sign-off. Returns {email number: file name}; an email whose PDF could
-    not be made is left without one (Add a PDF on To Approve still works).
+    not be made is left without one (Add a PDF in Awaiting Approval still works).
     `build` is _tm_build_campaign_pdfs unless a test passes its own."""
     seq = sequence(key, use_saved=False)
     plan = pdf_plan(seq)
@@ -1375,7 +1375,7 @@ def stalled_pdf_campaigns(rows: list = None) -> dict:
 
 def sync_campaign_pdfs(name: str) -> int:
     """Copy each email's PDFs, and a planned PDF's 'I attached' sentence,
-    from the To Approve rows into the campaign itself, so the Campaigns page
+    from the Awaiting Approval rows into the campaign itself, so the Campaigns page
     and a preview send carry what will really go out. Returns how many
     steps changed; safe to call again."""
     camp = _campaign(name)

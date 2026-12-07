@@ -12,7 +12,7 @@ So this module:
 - files the referred person on a saved contact list named "Referrals";
 - starts a warm-intro campaign for them (the hidden "referral" Working
   Sequence, whose first email opens "<Referrer> suggested I reach out");
-  every email waits on To Approve like any Working Sequence;
+  every email waits in Awaiting Approval like any Working Sequence;
 - puts "Thank <referrer> personally + send the $200 gift card" on My Day
   once a referral is a good one, has a meeting or became a client, until
   the thank-you is marked sent (on My Day or here).
@@ -668,7 +668,7 @@ def render_page(s, rf):
             if err:
                 ui.notify(err, type="warning")
             else:
-                ui.notify(f"Warm intro started: {n} emails wait on To Approve. "
+                ui.notify(f"Warm intro started: {n} emails wait in Awaiting Approval. "
                           f"Nothing sends until you approve.", type="positive")
             rf()
 

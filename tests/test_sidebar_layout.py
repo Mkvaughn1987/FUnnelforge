@@ -51,8 +51,8 @@ def test_sections_are_home_campaigns_content_crm_performance():
     assert fa.SIDEBAR_PAGE_ROW["active_clients"] == "companies"
     import sales_pages as sp
     assert ("clients", "Clients") in sp.VIEWS
-    # To Approve (Working Sequences, 2026-11-27) is ThriveModal only.
-    assert [r[1] for r in rows["CAMPAIGNS"]] == ["Campaigns", "To Approve",
+    # Awaiting Approval (Working Sequences, 2026-11-27) is ThriveModal only.
+    assert [r[1] for r in rows["CAMPAIGNS"]] == ["Campaigns", "Awaiting Approval",
                                                  "Newsletters"]
     assert [r[1] for r in rows["CONTENT"]] == ["Sales Assets", "AI Prompt", "Saved Prompts",
                                                "Buying Signals", "Target List", "Testimonials"]

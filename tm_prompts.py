@@ -2664,13 +2664,13 @@ ROUTINES = [
         # Mike's fixed-script sequences (tm_working, 2026-11-27): Claude
         # brings the contact list in and starts it through the connector;
         # inboxslide writes the one personal line and holds every email on
-        # To Approve. The same sequences start in-app from Start a Campaign.
+        # Awaiting Approval. The same sequences start in-app from Start a Campaign.
         "key": "tm_working",
         "name": "Run a Working Sequence",
         "blurb": "Your own scripts for one industry, word for word. Bring "
                  "the contact list and Claude starts it; inboxslide writes "
                  "one researched sentence per email and every email waits "
-                 "on To Approve until you OK it.",
+                 "in Awaiting Approval until you OK it.",
         "example": "Run the Construction Working Sequence on the "
                    "contractors in the CSV I'm attaching",
         "tools": ["tm_working_sequence", "tm_contacts", "tm_dnc",
@@ -2721,7 +2721,7 @@ ROUTINES = [
             "and say so.",
             "Tell me the campaign name and how many emails now wait on To "
             "Approve, and remind me that nothing sends until I approve each "
-            "one on the To Approve page in inboxslide.",
+            "one on the Awaiting Approval page in inboxslide.",
         ],
     },
     {

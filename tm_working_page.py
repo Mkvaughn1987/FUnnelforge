@@ -3,7 +3,7 @@
   * Use a Working Sequence (tm_working): pick the industry, read every step
     exactly as it will go, then create the draft campaign and pick its
     contacts on the campaign's own Choose Contacts screen.
-  * To Approve (tm_approvals): every Working Sequence email waits here,
+  * Awaiting Approval (tm_approvals): every Working Sequence email waits here,
     personal line written in, until it is approved, edited or skipped.
     Nothing from a Working Sequence sends without an approval.
 """
@@ -156,7 +156,7 @@ def render_page(s, rf):
     _header(tw.TITLE,
             "Mike's sequences for one industry, word for word. AI writes only "
             "the one personal sentence in email 2, from research on each "
-            "company. Every email waits on To Approve until you OK it.",
+            "company. Every email waits in Awaiting Approval until you OK it.",
             "← Back to Build a Campaign", _back)
 
     with ui.element("div").style("max-width:920px;"):
@@ -207,7 +207,7 @@ def render_page(s, rf):
             f"Create the {seq['label']} campaign and pick contacts →",
             lambda: _create(s, rf, seq["key"]), off=w["building"])
         tmc._note("Creates a draft. Nothing is written or sent until you "
-                  "launch it, and then every email waits on To Approve.",
+                  "launch it, and then every email waits in Awaiting Approval.",
                   margin="margin:8px 0 24px;")
 
 
@@ -237,11 +237,11 @@ def _create(s, rf, key):
     s.sp = "start_seq"
     s._tab = "custom"
     ui.notify(f'"{camp["name"]}" is ready. Pick who it goes to, then launch. '
-              "Emails will wait on To Approve.", type="positive", timeout=8000)
+              "Emails will wait in Awaiting Approval.", type="positive", timeout=8000)
     rf()
 
 
-# ── To Approve ────────────────────────────────────────────────────────────
+# ── Awaiting Approval ────────────────────────────────────────────────────────────
 
 _LINE_NOTE = {
     tw.LINE_PENDING: ("Writing the personal line...", "muted"),
@@ -357,7 +357,7 @@ def _approved_block(s, rf):
 
 def _editing(s) -> bool:
     """True while a person's email or a step's email-for-everyone is open
-    in an edit box on To Approve."""
+    in an edit box in Awaiting Approval."""
     return bool(getattr(s, "_tw_edit", None)
                 or getattr(s, "_tw_step_edit", None))
 
@@ -415,7 +415,7 @@ def render_approvals(s, rf):
                         return
                     if "tm_approvals" not in (getattr(s, "sp", None),
                                               getattr(s, "ep", None)):
-                        return  # left To Approve: never rebuild another page
+                        return  # left Awaiting Approval: never rebuild another page
                     if _editing(s):
                         continue
                     now = sum(1 for r in tw.waiting()

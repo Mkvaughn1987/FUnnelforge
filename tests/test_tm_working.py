@@ -336,7 +336,7 @@ def test_rendered_emails_are_the_script_word_for_word_plus_one_line(
         body = tw.html_to_text(r["body"])
         assert body == _expected(st, "Dana", "Summit Builders", ln)
         assert r["subject"] == st["subject"]
-        assert body.endswith("\n\nMike")          # To Approve copy: no signature
+        assert body.endswith("\n\nMike")          # Awaiting Approval copy: no signature
         assert "—" not in body and "$" not in body
     assert "headhunt 3 candidates" in tw.html_to_text(rows[0]["body"])
     assert tw.LINE_TOKEN not in rows[0]["body"]
@@ -558,7 +558,7 @@ def test_wired_into_the_app():
     import flowdrip_app as fa
     assert fa._TM_NAV_PAGES["approvals"] == "tm_approvals"
     rows = dict((sec, r) for sec, r in fa.SIDEBAR_NAV)["CAMPAIGNS"]
-    assert ("approvals", "To Approve", None) in rows
+    assert ("approvals", "Awaiting Approval", None) in rows
     assert fa.SIDEBAR_PAGE_ROW["tm_approvals"] == "approvals"
     assert "approvals" in fa._SIDEBAR_ICONS
     # Its Start a Campaign card came off on 2026-12-07.
@@ -856,7 +856,7 @@ def test_ai_prompt_job_starts_it_through_the_connector():
 
 
 def test_approvals_poll_holds_while_editing():
-    """The To Approve poll must not rebuild the page while an edit box is
+    """The Awaiting Approval poll must not rebuild the page while an edit box is
     open, or the typed text and cursor vanish."""
     import types
     import tm_working_page as twp
@@ -995,7 +995,7 @@ def test_approved_email_gets_the_signature_under_mike_once(monkeypatch):
     sig = ("Michael Vaughn<br>Account Executive &amp; Offshore Partner"
            "<br>ThriveModal Inc")
     assert item["body"] == row["body"] + "<br><br>" + sig
-    assert row["body"].endswith("Mike")              # To Approve copy untouched
+    assert row["body"].endswith("Mike")              # Awaiting Approval copy untouched
     assert tw.queue_item(dict(row, body=item["body"]))["body"] == item["body"]
     monkeypatch.setattr(fa, "_load_signature_text", lambda: "")
     assert tw.queue_item(row)["body"] == row["body"]
