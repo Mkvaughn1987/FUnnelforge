@@ -68140,7 +68140,7 @@ def _jway_ph_prompt(company: str, sector: str, month_year: str, plan: dict,
         + (" and it treats staffing and recruiting firms as buyers of "
            "offshore support staff for their own desks, never as "
            "competitors.\n" if _staffing else
-           " and NOT written for staffing firms.\n")
+           " and NOT written for staffing firms.\n")
         + _topic + _cand_rule +
         f"\nUse web search for every number and every company you name: the "
         f"Philippine IT-BPM / outsourcing industry (IBPAP, Philippine "
