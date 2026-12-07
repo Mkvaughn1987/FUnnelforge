@@ -1325,7 +1325,58 @@ def attach_planned_pdfs(campaign: str, key: str, build=None) -> dict:
             add_pdf(campaign, no, fname)
             add_sentence(campaign, no, p.get("line") or "")
             done[no] = fname
+    if done:
+        sync_campaign_pdfs(campaign)
     return done
+
+
+def sync_campaign_pdfs(name: str) -> int:
+    """Copy each email's PDFs, and a planned PDF's 'I attached' sentence,
+    from the To Approve rows into the campaign itself, so the Campaigns page
+    and a preview send carry what will really go out. Returns how many
+    steps changed; safe to call again."""
+    camp = _campaign(name)
+    if not camp:
+        return 0
+    key = (camp.get("tm_working") or {}).get("key") or ""
+    plan = pdf_plan(sequence(key, use_saved=False)) if key else {}
+    held = {}
+    for r in load_review():
+        if r.get("campaign") != name or r.get("status") == SKIPPED:
+            continue
+        no = int(r.get("tw_email_no") or 0)
+        names = [Path(a).name for a in (r.get("attachments") or [])]
+        if no and names and no not in held:
+            held[no] = names
+    changed = 0
+    for st in camp.get("emails") or []:
+        if not isinstance(st, dict):
+            continue
+        no = int(st.get("tw_email_no") or 0)
+        names = held.get(no)
+        if not names:
+            continue
+        have = [Path(a).name for a in (st.get("attachments") or [])]
+        body = st.get("body") or ""
+        line = html.escape(((plan.get(no) or {}).get("line") or "").strip(),
+                           quote=False)
+        new_body = body
+        if line and line not in body:
+            parts = body.split("<br><br>")
+            parts.insert(len(parts) - 1 if len(parts) > 1 else len(parts), line)
+            new_body = "<br><br>".join(parts)
+        merged = have + [n for n in names if n not in have]
+        if merged != have or new_body != body:
+            st["attachments"] = merged
+            st["body"] = new_body
+            changed += 1
+    if changed:
+        try:
+            _ff().save_campaign(camp)
+        except Exception as ex:
+            print(f"[WorkingSequence] PDF sync failed: {ex}", flush=True)
+            return 0
+    return changed
 
 
 def start_pdf_worker(owner: str, campaign: str, key: str) -> bool:

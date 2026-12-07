@@ -1088,3 +1088,24 @@ def test_private_equity_resolves_and_has_its_own_tile():
     assert "industry 'Private Equity'" in p
     assert "never write, reword or improve" in p
 
+
+def test_pdfs_sync_onto_the_campaign_for_previews(monkeypatch):
+    camp = tw.new_campaign("me", "private_equity", "PE Test", tw.date.today())
+    rows = [{"id": f"r{n}", "status": tw.AWAITING, "campaign": "PE Test",
+             "tw_email_no": n,
+             "attachments": (["/pdfs/roles.pdf"] if n == 3 else [])}
+            for n in range(1, 11)]
+    saved = []
+    ff = types.SimpleNamespace(load_campaigns=lambda: [camp],
+                               save_campaign=saved.append)
+    monkeypatch.setattr(tw, "_ff", lambda: ff)
+    monkeypatch.setattr(tw, "load_review", lambda: rows)
+    assert tw.sync_campaign_pdfs("PE Test") == 1 and len(saved) == 1
+    by = {st["tw_email_no"]: st for st in camp["emails"]
+          if st["channel"] == "email"}
+    assert by[3]["attachments"] == ["roles.pdf"]
+    assert by[3]["body"].endswith("where to start.<br><br>Mike")
+    assert by[6]["attachments"] == [] and "I attached" not in by[6]["body"]
+    # A second call changes nothing.
+    assert tw.sync_campaign_pdfs("PE Test") == 0 and len(saved) == 1
+

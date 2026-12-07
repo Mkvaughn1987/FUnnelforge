@@ -9437,6 +9437,15 @@ async def api_tm_send_preview(request: Request):
     if not camp:
         return JSONResponse({"error": "no campaign found for that campaign_id"},
                             status_code=404)
+    if camp.get("tm_working"):
+        # A Working Sequence keeps its PDFs on the To Approve rows: bring
+        # them onto the campaign so the preview carries what will send.
+        try:
+            import tm_working as _tw
+            if _tw.sync_campaign_pdfs(camp.get("name") or ""):
+                camp = _tm_api_camp(body.get("campaign_id")) or camp
+        except Exception as ex:
+            print(f"[send_preview] PDF sync failed: {ex}", flush=True)
     steps = camp.get("emails") or []
     try:
         idx = int(body.get("step") or 1) - 1
@@ -9457,6 +9466,7 @@ async def api_tm_send_preview(request: Request):
                  ("{LastName}", pc.get("last_name", "")),
                  ("{Company}", pc.get("company", "")),
                  ("{CompanyName}", pc.get("company", "")),
+                 ("{CompanyShort}", pc.get("company", "") or "your team"),
                  ("{JobTitle}", pc.get("title", ""))):
         subj = subj.replace(k, v)
         html = html.replace(k, v)
