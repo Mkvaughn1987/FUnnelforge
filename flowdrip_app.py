@@ -10325,6 +10325,7 @@ async def api_tm_working(request: Request):
     if not _is_thrivemodal():
         return JSONResponse({"error": "not found"}, status_code=404)
     import tm_working as _tw
+    _tw.resume_if_stalled(owner)   # as opening To Approve does
     return JSONResponse({
         "sequences": [_tw.summary(q) for q in _tw.load_sequences()],
         "waiting_for_approval": len(_tw.waiting()),

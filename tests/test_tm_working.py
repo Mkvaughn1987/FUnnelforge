@@ -1197,3 +1197,36 @@ def test_ten_email_sequences_resolve_and_have_tiles():
         camp = {"tm_working": {"key": key},
                 "template_name": tw.sequence(key)["sequence"]}
         assert tvn.vertical_for(camp) == key[:-3]
+
+
+def test_planned_pdfs_are_retried_after_a_restart(tmp_path, monkeypatch):
+    def row(n, camp="PE Test", **kw):
+        return dict({"id": f"{camp}{n}", "status": tw.AWAITING,
+                     "campaign": camp, "tw_key": "private_equity",
+                     "tw_email_no": n, "attachments": [],
+                     "body": "Hi Sam,<br><br>Body.<br><br>Mike"}, **kw)
+    rows = ([row(n) for n in range(1, 11)]
+            + [row(n, "Dropped") for n in range(1, 11)]
+            + [row(3, "Nooks", tw_key="construction")])
+    store = {"rows": rows}
+    monkeypatch.setattr(tw, "load_review", lambda: store["rows"])
+    monkeypatch.setattr(tw, "_save_review", lambda r: store.update(rows=r))
+    ff = types.SimpleNamespace(
+        _user_pdf_dir=lambda: tmp_path,
+        load_campaigns=lambda: [{"name": "Dropped", "status": "cancelled"}])
+    monkeypatch.setattr(tw, "_ff", lambda: ff)
+    # Nothing attached yet: the live campaign is stalled; the cancelled one
+    # and a sequence with no planned PDFs are not.
+    assert tw.stalled_pdf_campaigns() == {"PE Test": "private_equity"}
+
+    def build(kinds, company, role, location, industry):
+        return {k: k + ".pdf" for k in kinds if k != "tm_cost_compare"}
+
+    tw.attach_planned_pdfs("PE Test", "private_equity", build=build)
+    # Email 6 got nothing: one more try, then it is left alone.
+    assert tw.stalled_pdf_campaigns() == {"PE Test": "private_equity"}
+    tw.attach_planned_pdfs("PE Test", "private_equity", build=build)
+    assert tw.stalled_pdf_campaigns() == {}
+    # A PDF the user takes off an email is not put back.
+    tw.remove_pdf("PE Test", 3, "tm_roles_map.pdf")
+    assert tw.stalled_pdf_campaigns() == {}

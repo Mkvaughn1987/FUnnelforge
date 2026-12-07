@@ -1325,9 +1325,49 @@ def attach_planned_pdfs(campaign: str, key: str, build=None) -> dict:
             add_pdf(campaign, no, fname)
             add_sentence(campaign, no, p.get("line") or "")
             done[no] = fname
+    # Remember what happened, so a restart mid-build is retried
+    # (stalled_pdf_campaigns) and a PDF that cannot be made is not tried
+    # forever. A PDF the user later removes is not put back.
+    def mark(rows):
+        for r in rows:
+            no = int(r.get("tw_email_no") or 0)
+            if r.get("campaign") != campaign or no not in plan:
+                continue
+            if no in done:
+                r[PDF_DONE] = True
+            else:
+                r[PDF_TRIES] = int(r.get(PDF_TRIES) or 0) + 1
+    _mutate(mark)
     if done:
         sync_campaign_pdfs(campaign)
     return done
+
+
+PDF_DONE = "tw_pdf_done"        # its planned PDF was attached once
+PDF_TRIES = "tw_pdf_tries"      # builds that produced nothing
+PDF_MAX_TRIES = 2
+_PDF_RUNNING = set()
+
+
+def stalled_pdf_campaigns(rows: list = None) -> dict:
+    """{campaign: sequence key} for campaigns with an email still waiting
+    that should carry a planned PDF and never got one: the server
+    restarted while the PDFs were being made."""
+    out, plans = {}, {}
+    off = cancelled_campaigns()
+    for r in (load_review() if rows is None else rows):
+        if r.get("status") != AWAITING or r.get("attachments"):
+            continue
+        if r.get(PDF_DONE) or int(r.get(PDF_TRIES) or 0) >= PDF_MAX_TRIES:
+            continue
+        key, name = r.get("tw_key") or "", r.get("campaign") or ""
+        if not key or not name or name in off:
+            continue
+        if key not in plans:
+            plans[key] = pdf_plan(sequence(key, use_saved=False))
+        if int(r.get("tw_email_no") or 0) in plans[key]:
+            out[name] = key
+    return out
 
 
 def sync_campaign_pdfs(name: str) -> int:
@@ -1383,8 +1423,18 @@ def start_pdf_worker(owner: str, campaign: str, key: str) -> bool:
     """Make a sequence's planned PDFs in the background after a start."""
     if not pdf_plan(sequence(key, use_saved=False)):
         return False
-    _ff()._run_as_user(owner, lambda: attach_planned_pdfs(campaign, key),
-                       name="tm_working_pdfs")
+    with _RUN_LOCK:
+        if campaign in _PDF_RUNNING:
+            return False
+        _PDF_RUNNING.add(campaign)
+
+    def _run():
+        try:
+            attach_planned_pdfs(campaign, key)
+        finally:
+            with _RUN_LOCK:
+                _PDF_RUNNING.discard(campaign)
+    _ff()._run_as_user(owner, _run, name="tm_working_pdfs")
     return True
 
 
@@ -1434,10 +1484,16 @@ def park(campaign: str, on: bool = True) -> int:
 
 
 def resume_if_stalled(owner: str) -> None:
-    """Restart the line writer after a server restart left lines pending."""
+    """Restart the line writer after a server restart left lines pending,
+    and make any planned PDFs the restart cut short."""
     try:
         if not worker_running(owner) and any(
                 r.get("tw_line") == LINE_PENDING for r in waiting()):
             start_line_worker(owner)
+    except Exception:
+        pass
+    try:
+        for name, key in stalled_pdf_campaigns().items():
+            start_pdf_worker(owner, name, key)
     except Exception:
         pass
