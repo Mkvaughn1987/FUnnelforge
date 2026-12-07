@@ -845,10 +845,16 @@ async def tm_campaign_action(campaign_id: str, action: str, confirm: bool = Fals
 @mcp.tool(description=(
     "Send one email step of a campaign to the user's own inbox as a "
     "preview, merged with their own name and carrying its attachments. "
-    "step is 1-based, as campaign_get numbers the steps."
+    "step is 1-based, as campaign_get numbers the steps. Optional contact="
+    "'<email of someone on the campaign>' sends that person's own copy "
+    "(their name, company and PDFs) instead; it still goes only to the "
+    "user's inbox, never to the contact."
 ))
-async def tm_send_preview(campaign_id: str, step: int = 1) -> dict:
-    return await _tm_call("tm_send_preview", {"campaign_id": campaign_id, "step": step})
+async def tm_send_preview(campaign_id: str, step: int = 1, contact: str = "") -> dict:
+    body = {"campaign_id": campaign_id, "step": step}
+    if contact:
+        body["contact"] = contact
+    return await _tm_call("tm_send_preview", body)
 
 
 @mcp.tool(description=(

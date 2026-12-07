@@ -9429,7 +9429,10 @@ async def api_tm_campaign_action(request: Request):
 async def api_tm_send_preview(request: Request):
     """Send one email step of a campaign to the user's own inbox, merged
     with their own name, attachments and all. Body: {"campaign_id",
-    "step": n} (1-based, as campaign_get numbers them)."""
+    "step": n} (1-based, as campaign_get numbers them). With "contact":
+    "<email of someone on the campaign>" the preview is that person's own
+    copy (their name, company, PDFs and, on a Working Sequence, the email
+    waiting in Awaiting Approval). It still goes only to the user."""
     from starlette.responses import JSONResponse
 
     owner = _tm_api_owner(request)
@@ -9469,18 +9472,55 @@ async def api_tm_send_preview(request: Request):
     html = step.get("body") or ""
     if not html.strip():
         return JSONResponse({"error": "that step has no body yet"}, status_code=400)
-    pc = _preview_self_contact(None)
+    att_names = list(step.get("attachments") or [])
+    as_email = str(body.get("contact") or "").strip().lower()
+    preview_as = ""
+    if as_email:
+        person = next((c for c in camp.get("contacts") or []
+                       if isinstance(c, dict)
+                       and str(c.get("email") or "").strip().lower() == as_email),
+                      None)
+        if not person:
+            return JSONResponse({"error": "that contact is not on this campaign"},
+                                status_code=404)
+        pc = {"first_name": person.get("first_name", "") or "",
+              "last_name": person.get("last_name", "") or "",
+              "company": person.get("company", "") or "",
+              "title": person.get("title", "") or ""}
+        short = pc["company"]
+        if camp.get("tm_working"):
+            # Their own email as it waits in Awaiting Approval (or was
+            # approved): edits, the personal line and the PDFs included.
+            try:
+                import tm_working as _tw
+                short = _tw.clean_company(pc["company"]) or _tw.NO_COMPANY
+                no = int(step.get("tw_email_no") or 0)
+                row = next((r for r in _tw.load_review()
+                            if r.get("campaign") == camp.get("name")
+                            and r.get("status") != _tw.SKIPPED
+                            and str(r.get("to") or "").strip().lower() == as_email
+                            and no and int(r.get("tw_email_no") or 0) == no), None)
+                if row and (row.get("body") or "").strip():
+                    subj = row.get("subject") or subj
+                    html = (row.get("body") or "").replace(_tw.LINE_TOKEN, "")
+                    att_names = list(row.get("attachments") or []) or att_names
+            except Exception as ex:
+                print(f"[send_preview] contact copy lookup failed: {ex}", flush=True)
+        preview_as = as_email
+    else:
+        pc = _preview_self_contact(None)
+        short = pc.get("company", "")
     for k, v in (("{FirstName}", pc.get("first_name", "")),
                  ("{LastName}", pc.get("last_name", "")),
                  ("{Company}", pc.get("company", "")),
                  ("{CompanyName}", pc.get("company", "")),
-                 ("{CompanyShort}", pc.get("company", "") or "your team"),
+                 ("{CompanyShort}", short or "your team"),
                  ("{JobTitle}", pc.get("title", ""))):
         subj = subj.replace(k, v)
         html = html.replace(k, v)
     to_addr = load_config().get("smtp_email", "") or owner
     atts = [str(_user_pdf_dir() / a) if not os.path.isabs(a) else a
-            for a in step.get("attachments", [])]
+            for a in att_names]
 
     def _send():
         _CURRENT_USER_EMAIL.set(owner)
@@ -9497,8 +9537,11 @@ async def api_tm_send_preview(request: Request):
         return JSONResponse({"error": str(ex)}, status_code=500)
     if not ok:
         return JSONResponse({"error": f"the send failed: {err}"}, status_code=502)
-    return JSONResponse({"sent_to": to_addr, "subject": subj,
-                         "attachments": [os.path.basename(a) for a in atts]})
+    out = {"sent_to": to_addr, "subject": subj,
+           "attachments": [os.path.basename(a) for a in atts]}
+    if preview_as:
+        out["previewed_as"] = preview_as
+    return JSONResponse(out)
 
 
 def _nl_campaign_dict(nl_name, sector_key, sector_label, niche, region,

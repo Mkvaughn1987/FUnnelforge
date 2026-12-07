@@ -317,6 +317,51 @@ def test_send_preview_merges_the_users_own_name(api, monkeypatch):
     assert r.status_code == 400
 
 
+def test_send_preview_as_a_contact_goes_to_the_user_only(api, monkeypatch):
+    sent = {}
+    monkeypatch.setattr(fa, "load_config", lambda: {})
+    monkeypatch.setattr(fa, "_send_email_universal",
+                        lambda **kw: sent.update(kw) or (True, ""))
+    api["camps"][0]["contacts"] = [{"email": "Bob@x.com", "first_name": "Bob",
+                                    "company": "Acme, Inc."}]
+    r = api["call"]("post", "/api/v1/tm/send_preview",
+                    {"campaign_id": "Acme_Outreach", "contact": "bob@x.com"})
+    assert r.status_code == 200, r.text
+    assert sent["to"] == _OWNER and sent["is_preview"] is True
+    assert sent["subject"] == "Hi Bob"
+    assert sent["html_body"] == "Hello Bob at Acme, Inc."
+    assert r.json()["previewed_as"] == "bob@x.com"
+    r = api["call"]("post", "/api/v1/tm/send_preview",
+                    {"campaign_id": "Acme_Outreach", "contact": "nobody@x.com"})
+    assert r.status_code == 404
+
+
+def test_send_preview_as_a_contact_uses_their_working_sequence_email(api, monkeypatch):
+    import tm_working as tw
+    sent = {}
+    monkeypatch.setattr(fa, "load_config", lambda: {})
+    monkeypatch.setattr(fa, "_send_email_universal",
+                        lambda **kw: sent.update(kw) or (True, ""))
+    monkeypatch.setattr(tw, "sync_campaign_pdfs", lambda name: 0)
+    c = api["camps"][0]
+    c["tm_working"] = {"key": "recruiting"}
+    c["emails"][0]["tw_email_no"] = 1
+    c["contacts"] = [{"email": "bob@x.com", "first_name": "Bob",
+                      "company": "Acme, Inc."}]
+    monkeypatch.setattr(tw, "load_review", lambda: [
+        {"campaign": "Acme Outreach", "to": "amy@x.com", "tw_email_no": 1,
+         "status": tw.AWAITING, "subject": "Amy", "body": "For Amy"},
+        {"campaign": "Acme Outreach", "to": "bob@x.com", "tw_email_no": 1,
+         "status": tw.AWAITING, "subject": "Bob's own",
+         "body": "Hi Bob, about Acme", "attachments": ["/p/bob.pdf"]}])
+    r = api["call"]("post", "/api/v1/tm/send_preview",
+                    {"campaign_id": "Acme_Outreach", "contact": "bob@x.com"})
+    assert r.status_code == 200, r.text
+    assert sent["to"] == _OWNER
+    assert sent["subject"] == "Bob's own" and sent["html_body"] == "Hi Bob, about Acme"
+    assert r.json()["attachments"] == ["bob.pdf"]
+
+
 def test_send_preview_reports_a_failed_send(api, monkeypatch):
     monkeypatch.setattr(fa, "_preview_self_contact", lambda s=None: {})
     monkeypatch.setattr(fa, "load_config", lambda: {})
