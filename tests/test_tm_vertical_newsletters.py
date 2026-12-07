@@ -27,6 +27,8 @@ def test_every_working_sequence_has_a_vertical():
     for key in tm_working.keys():
         if key == "private_equity":   # no industry: the catch-all newsletter
             continue
+        if key.endswith("_10"):       # the 10-email twin of an industry
+            key = key[:-3]
         assert key in tvn.KEYS
 
 

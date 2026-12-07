@@ -744,6 +744,519 @@
       ]
     },
     {
+      "key": "construction_10",
+      "label": "Construction (10 emails)",
+      "draft": false,
+      "sequence": "Construction 10-Email Sequence",
+      "source": "Written with Claude 2026-12-07 on the Private Equity Sequence's shape, at Mike's request",
+      "sender": "Mike Vaughn, ThriveModal",
+      "audience": "Leaders at US construction firms: general contractors, specialty subcontractors, civil contractors",
+      "pdf_industry": "Construction",
+      "send_mode": "All emails are manual: drafted, then reviewed before sending",
+      "placeholders": {
+        "fixed_templates": "{{first_name}}, {{company_name}} are merge fields"
+      },
+      "steps": [
+        {
+          "step": 1,
+          "type": "email",
+          "day": 0,
+          "delay_minutes": 0,
+          "name": "Email 1 - intro",
+          "mode": "fixed_template",
+          "subject": "Your estimators' week",
+          "body": "Hi {{first_name}},\n\nEstimators and project managers at firms like {{company_name}} lose a big part of every week to takeoffs, submittals and paperwork.\n\nI spent 14 years running a recruiting desk before I hired my first teammates in the Philippines, and they outworked my expectations at a fraction of the cost.\n\nNow I help US contractors do the same through ThriveModal: degreed, clear-speaking Filipino professionals who work your hours as part of your team.\n\nIf you're wondering whether it fits your business, I'll tell you where it works and where it doesn't.\n\nMike"
+        },
+        {
+          "step": 2,
+          "type": "call",
+          "day": 1,
+          "delay_minutes": 1440,
+          "name": "Call 1 - intro",
+          "script": "LIVE: Hi {{first_name}}, Mike Vaughn with ThriveModal. I sent you a note yesterday about the takeoffs and paperwork that eat your estimators' week. Quick question: who handles takeoffs and submittals at {{company_name}} right now?\n\nVOICEMAIL: Mike Vaughn, ThriveModal. I spent 14 years running a recruiting desk, and now I place full-time estimators and project coordinators in the Philippines for contractors like {{company_name}}. I sent an email with the details."
+        },
+        {
+          "step": 3,
+          "type": "email",
+          "day": 2,
+          "delay_minutes": 1440,
+          "name": "Email 2 - how this works",
+          "mode": "fixed_template",
+          "subject": "How this works",
+          "body": "Hi {{first_name}},\n\nMost contractors are wary of offshore, and I get it. I was too, until I hired my own team there.\n\nHere's how it works. You tell us the seat. We headhunt three candidates and send you their video interviews. You pick. That person works only for {{company_name}}, on your hours, in your software, and reports to your manager. We employ them and handle HR, payroll, the laptop and the internet.\n\nNo placement fee, month to month.\n\nWant to see a few candidates?\n\nMike"
+        },
+        {
+          "step": 4,
+          "type": "email",
+          "day": 4,
+          "delay_minutes": 2880,
+          "name": "Email 3 - what the seat covers",
+          "mode": "fixed_template",
+          "subject": "What comes off your team's plate",
+          "body": "Hi {{first_name}},\n\nHere's where I'd look first at {{company_name}}:\n\nQuantity takeoffs and bid prep in Bluebeam\nSubmittal, RFI and change order logs\nShop drawings and as-builts\nJob cost entry, AP and pay apps\nProject coordination and document control\n\nNone of it has to happen on the jobsite. Your estimators and project managers stay on bids, clients and the field.\n\nWhich one is the biggest headache right now?\n\nMike",
+          "pdf": {
+            "kind": "tm_roles_map",
+            "role": "Estimator",
+            "line": "I attached Roles That Work Offshore for your review. It shows which seats work well offshore, which stay in house, and where to start."
+          }
+        },
+        {
+          "step": 5,
+          "type": "call",
+          "day": 4,
+          "delay_minutes": 0,
+          "name": "Call 2 - the seat",
+          "script": "LIVE: I sent a short list of work that doesn't have to sit in your office. If you could take one of those off your estimators' plate tomorrow, which would it be?\n\nVOICEMAIL: Mike with ThriveModal. One question: which is the bigger headache right now, takeoffs, submittals or pay apps? Reply to my email with one word and I'll send candidates."
+        },
+        {
+          "step": 6,
+          "type": "email",
+          "day": 7,
+          "delay_minutes": 4320,
+          "name": "Email 4 - bid week",
+          "mode": "fixed_template",
+          "subject": "Bid week",
+          "body": "Hi {{first_name}},\n\nMy guess is bid week at {{company_name}} still means your estimators doing their own takeoffs at night.\n\nA dedicated takeoff specialist in the Philippines works in Bluebeam, on your hours, and hands your estimator the quantities. Your estimator spends bid week on pricing and subs.\n\nHow many bids did you pass on last quarter because the team was full?\n\nMike"
+        },
+        {
+          "step": 7,
+          "type": "email",
+          "day": 9,
+          "delay_minutes": 2880,
+          "name": "Email 5 - the price",
+          "mode": "fixed_template",
+          "subject": "Putting a number on it",
+          "body": "Hi {{first_name}},\n\nTouching base with something more concrete.\n\nA dedicated estimator or takeoff specialist averages about $2,400 a month, and a project coordinator about $2,000. That covers the person's pay, HR and back office, payroll, the laptop and the internet. No placement fee, month to month.\n\nSend me one role and what it costs you fully loaded today, and I'll price it both ways so you can see the gap.\n\nWhich role should I price?\n\nMike"
+        },
+        {
+          "step": 8,
+          "type": "call",
+          "day": 9,
+          "delay_minutes": 0,
+          "name": "Call 3 - the price",
+          "script": "LIVE: A dedicated estimator averages about $2,400 a month and a project coordinator about $2,000, all in. Give me one role and I'll price it both ways. Which one should I run?\n\nVOICEMAIL: Mike with ThriveModal. I can price any office role at {{company_name}} against what it costs you today. Tell me the role and I'll send it over."
+        },
+        {
+          "step": 9,
+          "type": "email",
+          "day": 12,
+          "delay_minutes": 4320,
+          "name": "Email 6 - the paperwork behind every job",
+          "mode": "fixed_template",
+          "subject": "The paperwork behind every job",
+          "body": "Hi {{first_name}},\n\nEvery job {{company_name}} wins comes with submittals, RFIs, change orders and pay apps, and my guess is your project managers are doing that paperwork themselves.\n\nOne dedicated project coordinator keeps those logs current every day, in your software, so your project managers stay on the schedule and the client.\n\nWorth testing on one project?\n\nMike",
+          "pdf": {
+            "kind": "tm_cost_compare",
+            "role": "Estimator",
+            "line": "I attached the Staffing Cost Comparison for your review. It shows our average monthly fee by role and what that fee covers."
+          }
+        },
+        {
+          "step": 10,
+          "type": "email",
+          "day": 15,
+          "delay_minutes": 4320,
+          "name": "Email 7 - when the backlog grows",
+          "mode": "fixed_template",
+          "subject": "When the backlog grows",
+          "body": "Hi {{first_name}},\n\nWhen the backlog grows, the usual answer is another estimator or project engineer, if you can find one.\n\nThere's another option. Keep your US team on the work that has to be local, and put the takeoffs, logs and job cost entry with a dedicated team in the Philippines that grows as the work does, one seat at a time.\n\nIs adding office headcount on your list for this year?\n\nMike"
+        },
+        {
+          "step": 11,
+          "type": "call",
+          "day": 15,
+          "delay_minutes": 0,
+          "name": "Call 4 - the right person",
+          "script": "LIVE: I know this may not sit on your desk. Who owns preconstruction or the office team at {{company_name}}? I'd like to tell them you pointed me their way.\n\nVOICEMAIL: Mike with ThriveModal. If this sits with someone else on your team, I'm happy to take it to them. Just reply with a name."
+        },
+        {
+          "step": 12,
+          "type": "email",
+          "day": 18,
+          "delay_minutes": 4320,
+          "name": "Email 8 - after the hire",
+          "mode": "fixed_template",
+          "subject": "What it looks like after the hire",
+          "body": "Hi {{first_name}},\n\nHonestly, choosing the candidate is the easy part. What matters is month six.\n\nHere's what one of our clients says about that. Kristy Knichel, CEO of Knichel Logistics:\n\n\"The team Thrivemodal placed with us has been a strong fit. We've seen good attendance, strong performance, and people who take ownership of their work. That consistency allows our leadership team to focus on strategy, customers, and relationships instead of constantly having to fill staffing gaps.\"\n\nOpen to a 15-minute conversation?\n\nMike"
+        },
+        {
+          "step": 13,
+          "type": "email",
+          "day": 22,
+          "delay_minutes": 5760,
+          "name": "Email 9 - start with one seat",
+          "mode": "fixed_template",
+          "subject": "Start with one seat",
+          "body": "Hi {{first_name}},\n\nNo pressure on this one.\n\nYou don't have to decide on an offshore team. Pick one seat. No upfront fee, month to month, no cancellation fee, and if the person doesn't work out we replace them at no charge. It takes about three weeks from defining the role to the start date.\n\nMy suggestion: start behind the scenes, with takeoffs or document control, and judge it from there.\n\nDo you have one seat you'd be willing to test?\n\nMike",
+          "pdf": {
+            "kind": "tm_first_90",
+            "role": "Estimator",
+            "line": "I attached the First 90 Days Plan for your review. It shows what happens after a yes and who does what in the first three months."
+          }
+        },
+        {
+          "step": 14,
+          "type": "call",
+          "day": 22,
+          "delay_minutes": 0,
+          "name": "Call 5 - last try",
+          "script": "LIVE: Last call from me. The offer is one seat, month to month, no fee to start. Is there one role you'd test?\n\nVOICEMAIL: Mike with ThriveModal, last voicemail. One seat, month to month, no upfront fee. If it's worth a conversation, reply to my email."
+        },
+        {
+          "step": 15,
+          "type": "email",
+          "day": 26,
+          "delay_minutes": 5760,
+          "name": "Email 10 - closing the loop",
+          "mode": "fixed_template",
+          "subject": "Closing the loop",
+          "body": "Hi {{first_name}},\n\nI don't want to keep filling your inbox, so one last question.\n\nIs this a timing thing, or is offshore support just not something you'd consider for {{company_name}}?\n\nEither answer helps. And if someone else on your team owns this, point me to them and I'll take it from there.\n\nMike"
+        }
+      ]
+    },
+    {
+      "key": "engineering_10",
+      "label": "Engineering (10 emails)",
+      "draft": false,
+      "sequence": "Engineering 10-Email Sequence",
+      "source": "Written with Claude 2026-12-07 on the Private Equity Sequence's shape, at Mike's request",
+      "sender": "Mike Vaughn, ThriveModal",
+      "audience": "Leaders at US engineering and design firms: civil, structural, MEP, geotechnical, multi-discipline",
+      "pdf_industry": "Engineering",
+      "send_mode": "All emails are manual: drafted, then reviewed before sending",
+      "placeholders": {
+        "fixed_templates": "{{first_name}}, {{company_name}} are merge fields"
+      },
+      "steps": [
+        {
+          "step": 1,
+          "type": "email",
+          "day": 0,
+          "delay_minutes": 0,
+          "name": "Email 1 - intro",
+          "mode": "fixed_template",
+          "subject": "Your engineers' week",
+          "body": "Hi {{first_name}},\n\nEngineers at firms like {{company_name}} lose a big part of every week to drafting, redlines and project admin.\n\nI spent 14 years running a recruiting desk before I hired my first teammates in the Philippines, and they outworked my expectations at a fraction of the cost.\n\nNow I help US engineering firms do the same through ThriveModal: degreed, clear-speaking Filipino professionals who work your hours as part of your team.\n\nIf you're wondering whether it fits your business, I'll tell you where it works and where it doesn't.\n\nMike"
+        },
+        {
+          "step": 2,
+          "type": "call",
+          "day": 1,
+          "delay_minutes": 1440,
+          "name": "Call 1 - intro",
+          "script": "LIVE: Hi {{first_name}}, Mike Vaughn with ThriveModal. I sent you a note yesterday about the drafting and redlines that eat your engineers' week. Quick question: who handles drafting and redlines at {{company_name}} right now?\n\nVOICEMAIL: Mike Vaughn, ThriveModal. I spent 14 years running a recruiting desk, and now I place full-time CAD drafters and project coordinators in the Philippines for engineering firms like {{company_name}}. I sent an email with the details."
+        },
+        {
+          "step": 3,
+          "type": "email",
+          "day": 2,
+          "delay_minutes": 1440,
+          "name": "Email 2 - how this works",
+          "mode": "fixed_template",
+          "subject": "How this works",
+          "body": "Hi {{first_name}},\n\nMost firm leaders are wary of offshore, and I get it. I was too, until I hired my own team there.\n\nHere's how it works. You tell us the seat. We headhunt three candidates and send you their video interviews. You pick. That person works only for {{company_name}}, on your hours, in your software, and reports to your manager. We employ them and handle HR, payroll, the laptop and the internet.\n\nNo placement fee, month to month.\n\nWant to see a few candidates?\n\nMike"
+        },
+        {
+          "step": 4,
+          "type": "email",
+          "day": 4,
+          "delay_minutes": 2880,
+          "name": "Email 3 - what the seat covers",
+          "mode": "fixed_template",
+          "subject": "What comes off your engineers' plate",
+          "body": "Hi {{first_name}},\n\nHere's where I'd look first at {{company_name}}:\n\nCAD drafting and plan set production\nRedlines and markup pickup\nSubmittal and RFI logs\nProject setup, timesheets and billing support\nReport and proposal formatting\n\nNone of it needs a stamp. Your engineers stay on design, clients and the work that bills.\n\nWhich one is the biggest headache right now?\n\nMike",
+          "pdf": {
+            "kind": "tm_roles_map",
+            "role": "CAD Drafter",
+            "line": "I attached Roles That Work Offshore for your review. It shows which seats work well offshore, which stay in house, and where to start."
+          }
+        },
+        {
+          "step": 5,
+          "type": "call",
+          "day": 4,
+          "delay_minutes": 0,
+          "name": "Call 2 - the seat",
+          "script": "LIVE: I sent a short list of work that doesn't have to sit in your office. If you could take one of those off your engineers' plate tomorrow, which would it be?\n\nVOICEMAIL: Mike with ThriveModal. One question: which is the bigger headache right now, drafting, redlines or project admin? Reply to my email with one word and I'll send candidates."
+        },
+        {
+          "step": 6,
+          "type": "email",
+          "day": 7,
+          "delay_minutes": 4320,
+          "name": "Email 4 - your drafting backlog",
+          "mode": "fixed_template",
+          "subject": "Your drafting backlog",
+          "body": "Hi {{first_name}},\n\nMy guess is engineers at {{company_name}} still pick up their own redlines, because good drafters are hard to find locally.\n\nA dedicated CAD drafter in the Philippines works in AutoCAD, on your hours, to your standards, and turns the markups around. Your engineers stay on design.\n\nHow long has your last drafter opening been posted?\n\nMike"
+        },
+        {
+          "step": 7,
+          "type": "email",
+          "day": 9,
+          "delay_minutes": 2880,
+          "name": "Email 5 - the price",
+          "mode": "fixed_template",
+          "subject": "Putting a number on it",
+          "body": "Hi {{first_name}},\n\nTouching base with something more concrete.\n\nA dedicated CAD drafter or engineer averages about $2,400 a month, and a project coordinator about $2,000. That covers the person's pay, HR and back office, payroll, the laptop and the internet. No placement fee, month to month.\n\nSend me one role and what it costs you fully loaded today, and I'll price it both ways so you can see the gap.\n\nWhich role should I price?\n\nMike"
+        },
+        {
+          "step": 8,
+          "type": "call",
+          "day": 9,
+          "delay_minutes": 0,
+          "name": "Call 3 - the price",
+          "script": "LIVE: A dedicated CAD drafter averages about $2,400 a month and a project coordinator about $2,000, all in. Give me one role and I'll price it both ways. Which one should I run?\n\nVOICEMAIL: Mike with ThriveModal. I can price any office role at {{company_name}} against what it costs you today. Tell me the role and I'll send it over."
+        },
+        {
+          "step": 9,
+          "type": "email",
+          "day": 12,
+          "delay_minutes": 4320,
+          "name": "Email 6 - where the billable hours go",
+          "mode": "fixed_template",
+          "subject": "Where the billable hours go",
+          "body": "Hi {{first_name}},\n\nEvery hour an engineer at {{company_name}} spends on drafting, formatting or timesheets is an hour billed at the wrong rate, or not billed at all.\n\nOne dedicated drafter or coordinator takes that work, in your software, to your standards, and those hours go back to design.\n\nWorth testing on one project team?\n\nMike",
+          "pdf": {
+            "kind": "tm_cost_compare",
+            "role": "CAD Drafter",
+            "line": "I attached the Staffing Cost Comparison for your review. It shows our average monthly fee by role and what that fee covers."
+          }
+        },
+        {
+          "step": 10,
+          "type": "email",
+          "day": 15,
+          "delay_minutes": 4320,
+          "name": "Email 7 - when the workload grows",
+          "mode": "fixed_template",
+          "subject": "When the workload grows",
+          "body": "Hi {{first_name}},\n\nWhen the workload grows, the usual answer is another drafter or EIT, if you can find one.\n\nThere's another option. Keep your engineers on the work that needs their license, and put the drafting, redlines and project admin with a dedicated team in the Philippines that grows as the work does, one seat at a time.\n\nIs adding production staff on your list for this year?\n\nMike"
+        },
+        {
+          "step": 11,
+          "type": "call",
+          "day": 15,
+          "delay_minutes": 0,
+          "name": "Call 4 - the right person",
+          "script": "LIVE: I know this may not sit on your desk. Who owns production or operations at {{company_name}}? I'd like to tell them you pointed me their way.\n\nVOICEMAIL: Mike with ThriveModal. If this sits with someone else on your team, I'm happy to take it to them. Just reply with a name."
+        },
+        {
+          "step": 12,
+          "type": "email",
+          "day": 18,
+          "delay_minutes": 4320,
+          "name": "Email 8 - after the hire",
+          "mode": "fixed_template",
+          "subject": "What it looks like after the hire",
+          "body": "Hi {{first_name}},\n\nHonestly, choosing the candidate is the easy part. What matters is month six.\n\nHere's what one of our clients says about that. Kristy Knichel, CEO of Knichel Logistics:\n\n\"The team Thrivemodal placed with us has been a strong fit. We've seen good attendance, strong performance, and people who take ownership of their work. That consistency allows our leadership team to focus on strategy, customers, and relationships instead of constantly having to fill staffing gaps.\"\n\nOpen to a 15-minute conversation?\n\nMike"
+        },
+        {
+          "step": 13,
+          "type": "email",
+          "day": 22,
+          "delay_minutes": 5760,
+          "name": "Email 9 - start with one seat",
+          "mode": "fixed_template",
+          "subject": "Start with one seat",
+          "body": "Hi {{first_name}},\n\nNo pressure on this one.\n\nYou don't have to decide on an offshore team. Pick one seat. No upfront fee, month to month, no cancellation fee, and if the person doesn't work out we replace them at no charge. It takes about three weeks from defining the role to the start date.\n\nMy suggestion: start behind the scenes, with drafting and redlines, and judge it from there.\n\nDo you have one seat you'd be willing to test?\n\nMike",
+          "pdf": {
+            "kind": "tm_first_90",
+            "role": "CAD Drafter",
+            "line": "I attached the First 90 Days Plan for your review. It shows what happens after a yes and who does what in the first three months."
+          }
+        },
+        {
+          "step": 14,
+          "type": "call",
+          "day": 22,
+          "delay_minutes": 0,
+          "name": "Call 5 - last try",
+          "script": "LIVE: Last call from me. The offer is one seat, month to month, no fee to start. Is there one role you'd test?\n\nVOICEMAIL: Mike with ThriveModal, last voicemail. One seat, month to month, no upfront fee. If it's worth a conversation, reply to my email."
+        },
+        {
+          "step": 15,
+          "type": "email",
+          "day": 26,
+          "delay_minutes": 5760,
+          "name": "Email 10 - closing the loop",
+          "mode": "fixed_template",
+          "subject": "Closing the loop",
+          "body": "Hi {{first_name}},\n\nI don't want to keep filling your inbox, so one last question.\n\nIs this a timing thing, or is offshore support just not something you'd consider for {{company_name}}?\n\nEither answer helps. And if someone else on your team owns this, point me to them and I'll take it from there.\n\nMike"
+        }
+      ]
+    },
+    {
+      "key": "recruitment_10",
+      "label": "Staffing and Recruiting (10 emails)",
+      "draft": false,
+      "sequence": "Staffing and Recruiting 10-Email Sequence",
+      "source": "Written with Claude 2026-12-07 on the Private Equity Sequence's shape, at Mike's request",
+      "sender": "Mike Vaughn, ThriveModal",
+      "audience": "Leaders at US staffing and recruiting firms",
+      "pdf_industry": "Staffing and recruiting",
+      "send_mode": "All emails are manual: drafted, then reviewed before sending",
+      "placeholders": {
+        "fixed_templates": "{{first_name}}, {{company_name}} are merge fields"
+      },
+      "steps": [
+        {
+          "step": 1,
+          "type": "email",
+          "day": 0,
+          "delay_minutes": 0,
+          "name": "Email 1 - intro",
+          "mode": "fixed_template",
+          "subject": "Your recruiters' week",
+          "body": "Hi {{first_name}},\n\nRecruiters at firms like {{company_name}} lose a big part of every week to list building, screening and scheduling.\n\nI spent 14 years running a recruiting desk before I hired my first teammates in the Philippines, and they outworked my expectations at a fraction of the cost.\n\nNow I help US staffing and recruiting firms do the same through ThriveModal: degreed, clear-speaking Filipino professionals who work your hours as part of your team.\n\nIf you're wondering whether it fits your business, I'll tell you where it works and where it doesn't.\n\nMike"
+        },
+        {
+          "step": 2,
+          "type": "call",
+          "day": 1,
+          "delay_minutes": 1440,
+          "name": "Call 1 - intro",
+          "script": "LIVE: Hi {{first_name}}, Mike Vaughn with ThriveModal. I sent you a note yesterday about the sourcing and scheduling that eat your recruiters' week. Quick question: who handles sourcing and scheduling at {{company_name}} right now?\n\nVOICEMAIL: Mike Vaughn, ThriveModal. I spent 14 years running a recruiting desk, and now I place full-time sourcers and recruiting coordinators in the Philippines for staffing and recruiting firms like {{company_name}}. I sent an email with the details."
+        },
+        {
+          "step": 3,
+          "type": "email",
+          "day": 2,
+          "delay_minutes": 1440,
+          "name": "Email 2 - how this works",
+          "mode": "fixed_template",
+          "subject": "How this works",
+          "body": "Hi {{first_name}},\n\nMost agency owners are wary of offshore, and I get it. I was too, until I hired my own team there.\n\nHere's how it works. You tell us the seat. We headhunt three candidates and send you their video interviews. You pick. That person works only for {{company_name}}, on your hours, in your software, and reports to your manager. We employ them and handle HR, payroll, the laptop and the internet.\n\nNo placement fee, month to month.\n\nWant to see a few candidates?\n\nMike"
+        },
+        {
+          "step": 4,
+          "type": "email",
+          "day": 4,
+          "delay_minutes": 2880,
+          "name": "Email 3 - what the seat covers",
+          "mode": "fixed_template",
+          "subject": "What a sourcer takes off your desk",
+          "body": "Hi {{first_name}},\n\nHere's where I'd look first at {{company_name}}:\n\nBuilding and cleaning candidate lists\nFirst-pass screens and resume review\nInterview scheduling and follow-up\nKeeping the ATS current\nOnboarding and credentialing paperwork\n\nNone of it is the work that bills. Your recruiters stay on the phone with clients and candidates.\n\nWhich one is the biggest headache right now?\n\nMike",
+          "pdf": {
+            "kind": "tm_roles_map",
+            "role": "Recruiting Coordinator",
+            "line": "I attached Roles That Work Offshore for your review. It shows which seats work well offshore, which stay in house, and where to start."
+          }
+        },
+        {
+          "step": 5,
+          "type": "call",
+          "day": 4,
+          "delay_minutes": 0,
+          "name": "Call 2 - the seat",
+          "script": "LIVE: I sent a short list of work that doesn't have to sit in your office. If you could take one of those off your recruiters' plate tomorrow, which would it be?\n\nVOICEMAIL: Mike with ThriveModal. One question: which is the bigger headache right now, sourcing, screening or scheduling? Reply to my email with one word and I'll send candidates."
+        },
+        {
+          "step": 6,
+          "type": "email",
+          "day": 7,
+          "delay_minutes": 4320,
+          "name": "Email 4 - your recruiters' phone time",
+          "mode": "fixed_template",
+          "subject": "Your recruiters' phone time",
+          "body": "Hi {{first_name}},\n\nI ran a desk for 14 years, so this one is close to home.\n\nMy guess is your best recruiters spend too much of the day sourcing and scheduling, and not enough of it on the phone. A dedicated sourcer in the Philippines builds the lists, works the job boards and books the screens. Your recruiters spend their time closing.\n\nHow many open job orders is {{company_name}} carrying right now?\n\nMike"
+        },
+        {
+          "step": 7,
+          "type": "email",
+          "day": 9,
+          "delay_minutes": 2880,
+          "name": "Email 5 - the price",
+          "mode": "fixed_template",
+          "subject": "Putting a number on it",
+          "body": "Hi {{first_name}},\n\nTouching base with something more concrete.\n\nA dedicated sourcer or recruiting coordinator averages about $2,000 a month. That covers the person's pay, HR and back office, payroll, the laptop and the internet. No placement fee, month to month.\n\nSend me one role and what it costs you fully loaded today, and I'll price it both ways so you can see the gap.\n\nWhich role should I price?\n\nMike"
+        },
+        {
+          "step": 8,
+          "type": "call",
+          "day": 9,
+          "delay_minutes": 0,
+          "name": "Call 3 - the price",
+          "script": "LIVE: A dedicated sourcer or recruiting coordinator averages about $2,000 a month, all in. Give me one role and I'll price it both ways. Which one should I run?\n\nVOICEMAIL: Mike with ThriveModal. I can price any office role at {{company_name}} against what it costs you today. Tell me the role and I'll send it over."
+        },
+        {
+          "step": 9,
+          "type": "email",
+          "day": 12,
+          "delay_minutes": 4320,
+          "name": "Email 6 - the candidates already in your ats",
+          "mode": "fixed_template",
+          "subject": "The candidates already in your ATS",
+          "body": "Hi {{first_name}},\n\nMy guess is {{company_name}}'s ATS is full of candidates nobody has called in a year, because your recruiters are working today's job orders.\n\nOne dedicated sourcer working that database every day, on your script, is placements from people you already paid to find.\n\nWorth testing on one desk?\n\nMike",
+          "pdf": {
+            "kind": "tm_cost_compare",
+            "role": "Recruiting Coordinator",
+            "line": "I attached the Staffing Cost Comparison for your review. It shows our average monthly fee by role and what that fee covers."
+          }
+        },
+        {
+          "step": 10,
+          "type": "email",
+          "day": 15,
+          "delay_minutes": 4320,
+          "name": "Email 7 - more job orders, same desks",
+          "mode": "fixed_template",
+          "subject": "More job orders, same desks",
+          "body": "Hi {{first_name}},\n\nWhen job orders pick up, the usual answer is another recruiter, if you can find a good one.\n\nThere's another option. Keep your recruiters on clients and closes, and put the sourcing, screening and scheduling with a dedicated team in the Philippines that grows as the job orders do, one seat at a time.\n\nIs adding desks on your list for this year?\n\nMike"
+        },
+        {
+          "step": 11,
+          "type": "call",
+          "day": 15,
+          "delay_minutes": 0,
+          "name": "Call 4 - the right person",
+          "script": "LIVE: I know this may not sit on your desk. Who owns recruiting operations at {{company_name}}? I'd like to tell them you pointed me their way.\n\nVOICEMAIL: Mike with ThriveModal. If this sits with someone else on your team, I'm happy to take it to them. Just reply with a name."
+        },
+        {
+          "step": 12,
+          "type": "email",
+          "day": 18,
+          "delay_minutes": 4320,
+          "name": "Email 8 - after the hire",
+          "mode": "fixed_template",
+          "subject": "What it looks like after the hire",
+          "body": "Hi {{first_name}},\n\nHonestly, choosing the candidate is the easy part. What matters is month six.\n\nHere's what one of our clients says about that. Kristy Knichel, CEO of Knichel Logistics:\n\n\"The team Thrivemodal placed with us has been a strong fit. We've seen good attendance, strong performance, and people who take ownership of their work. That consistency allows our leadership team to focus on strategy, customers, and relationships instead of constantly having to fill staffing gaps.\"\n\nOpen to a 15-minute conversation?\n\nMike"
+        },
+        {
+          "step": 13,
+          "type": "email",
+          "day": 22,
+          "delay_minutes": 5760,
+          "name": "Email 9 - start with one seat",
+          "mode": "fixed_template",
+          "subject": "Start with one seat",
+          "body": "Hi {{first_name}},\n\nNo pressure on this one.\n\nYou don't have to decide on an offshore team. Pick one seat. No upfront fee, month to month, no cancellation fee, and if the person doesn't work out we replace them at no charge. It takes about three weeks from defining the role to the start date.\n\nMy suggestion: start behind the scenes, with sourcing and list building, and judge it from there.\n\nDo you have one seat you'd be willing to test?\n\nMike",
+          "pdf": {
+            "kind": "tm_first_90",
+            "role": "Recruiting Coordinator",
+            "line": "I attached the First 90 Days Plan for your review. It shows what happens after a yes and who does what in the first three months."
+          }
+        },
+        {
+          "step": 14,
+          "type": "call",
+          "day": 22,
+          "delay_minutes": 0,
+          "name": "Call 5 - last try",
+          "script": "LIVE: Last call from me. The offer is one seat, month to month, no fee to start. Is there one role you'd test?\n\nVOICEMAIL: Mike with ThriveModal, last voicemail. One seat, month to month, no upfront fee. If it's worth a conversation, reply to my email."
+        },
+        {
+          "step": 15,
+          "type": "email",
+          "day": 26,
+          "delay_minutes": 5760,
+          "name": "Email 10 - closing the loop",
+          "mode": "fixed_template",
+          "subject": "Closing the loop",
+          "body": "Hi {{first_name}},\n\nI don't want to keep filling your inbox, so one last question.\n\nIs this a timing thing, or is offshore support just not something you'd consider for {{company_name}}?\n\nEither answer helps. And if someone else on your team owns this, point me to them and I'll take it from there.\n\nMike"
+        }
+      ]
+    },
+    {
       "key": "referral",
       "label": "Referral warm intro",
       "draft": true,

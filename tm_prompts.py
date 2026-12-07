@@ -1528,6 +1528,16 @@ def _working_labels():
 
 WORKING_LABELS = _working_labels()
 PE_LABEL = "Private Equity"
+# (tile id, icon, tile name, who it is for, the sequence's label)
+TEN_EMAIL_TILES = [
+    ("recruit10_seq", "groups", "Staffing & Recruiting 10-Email Sequence",
+     "leaders of staffing and recruiting firms",
+     "Staffing and Recruiting (10 emails)"),
+    ("construct10_seq", "construction", "Construction 10-Email Sequence",
+     "leaders of construction firms", "Construction (10 emails)"),
+    ("engineer10_seq", "architecture", "Engineering 10-Email Sequence",
+     "leaders of engineering firms", "Engineering (10 emails)"),
+]
 
 # One AI Prompt tile, under its own ThriveModal Sequences heading. The
 # industry is the first question on the next screen, so it is not picked
@@ -1556,7 +1566,18 @@ def _working_starters():
         "summary": ("Start my Private Equity Sequence on a contact list."),
         "routine": "tm_working",
         "vals": {"industry": PE_LABEL},
-    }]
+    }] + [{
+        # Mike, 2026-12-07: "can we do the same for Staffing and recruiting
+        # and Construction and Engineering? Make new one like this".
+        "id": tid,
+        "icon": icon,
+        "label": label,
+        "sub": (f"10 emails and 5 calls for {who}, with PDFs on emails 3, 6 "
+                "and 9. Pick the list next; every email waits for your OK."),
+        "summary": f"Start my {label} on a contact list.",
+        "routine": "tm_working",
+        "vals": {"industry": industry},
+    } for tid, icon, label, who, industry in TEN_EMAIL_TILES]
 
 
 WORKING_STARTERS = _working_starters()
@@ -1583,6 +1604,8 @@ WORKING_BUYERS = {
     "private_equity": "CEO, President, COO, CFO, VP of Shared Services, "
                       "VP of Operations",
 }
+for _k in ("construction", "engineering", "recruitment"):
+    WORKING_BUYERS[_k + "_10"] = WORKING_BUYERS[_k]
 
 
 def _ws_source(r, vals):
@@ -2659,7 +2682,8 @@ ROUTINES = [
                    "are your Nooks scripts. Logistics and Home Healthcare "
                    "are drafts: read them under Start a Campaign first. "
                    "Private Equity is the 10 email, 5 call sequence for "
-                   "PE-backed platform companies."),
+                   "PE-backed platform companies. The ones marked (10 "
+                   "emails) are the same shape for that industry."),
             F("contacts_source", "Where the contacts come from", "details",
               "select", default=WS_OWN, options=WS_SOURCES, refresh=True,
               hint="Your own file, a list already in inboxslide, or have "

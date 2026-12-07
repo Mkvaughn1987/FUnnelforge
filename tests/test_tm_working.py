@@ -12,6 +12,7 @@ ORDER = ["linkedin_connection_request", "email", "call", "call", "email",
 WAITS = [0, 0, 1, 1, 1, 0, 2, 0, 3, 3]
 ALL_KEYS = ["construction", "engineering", "recruitment", "logistics",
             "home_care"]
+TEN_KEYS = ["construction_10", "engineering_10", "recruitment_10"]
 
 
 def _all_copy(seq):
@@ -30,10 +31,13 @@ def _all_copy(seq):
 
 def test_five_sequences_with_mikes_three_final_and_two_drafts():
     seqs = tw.load_sequences()
-    assert [s["key"] for s in seqs] == ALL_KEYS + ["private_equity"]
+    assert [s["key"] for s in seqs] == (ALL_KEYS + ["private_equity"]
+                                        + TEN_KEYS)
     assert {s["key"]: s["draft"] for s in seqs} == {
         "construction": False, "engineering": False, "recruitment": False,
-        "logistics": True, "home_care": True, "private_equity": False}
+        "logistics": True, "home_care": True, "private_equity": False,
+        "construction_10": False, "engineering_10": False,
+        "recruitment_10": False}
 
 
 @pytest.mark.parametrize("key", ALL_KEYS)
@@ -745,7 +749,8 @@ def test_connector_lists_the_sequences(wapi):
     r = wapi["c"].get("/api/v1/tm/working", headers=wapi["h"])
     assert r.status_code == 200
     data = r.json()
-    assert [q["key"] for q in data["sequences"]] == ALL_KEYS + ["private_equity"]
+    assert [q["key"] for q in data["sequences"]] == (
+        ALL_KEYS + ["private_equity"] + TEN_KEYS)
     assert data["waiting_for_approval"] == 0
     assert wapi["c"].get("/api/v1/tm/working").status_code == 401
 
@@ -810,7 +815,9 @@ def test_ai_prompt_job_starts_it_through_the_connector():
     # Its own section with ONE tile; the industry is picked on the next
     # screen (Mike 2026-11-27).
     groups = dict(t.TM.tile_groups)
-    assert groups["ThriveModal Sequences"] == ["working_seq", "pe_seq"]
+    assert groups["ThriveModal Sequences"] == [
+        "working_seq", "pe_seq", "recruit10_seq", "construct10_seq",
+        "engineer10_seq"]
     assert [h for h, _ in t.TM.tile_groups][-2:] == ["ThriveModal Sequences",
                                                      "Off script"]
     st = t.STARTER_BY_ID["working_seq"]
@@ -843,7 +850,8 @@ def test_ai_prompt_job_starts_it_through_the_connector():
     assert "campaigns_list" in p and "tm_clients" in p
     req["vals"]["who_to_reach"] = "Owner only"
     assert "best fit first: Owner only" in _flat(t.build_prompt(req))
-    assert set(t.WORKING_BUYERS) == set(ALL_KEYS) | {"private_equity"}
+    assert set(t.WORKING_BUYERS) == (set(ALL_KEYS) | {"private_equity"}
+                                     | set(TEN_KEYS))
 
 
 def test_approvals_poll_holds_while_editing():
@@ -1110,3 +1118,82 @@ def test_pdfs_sync_onto_the_campaign_for_previews(monkeypatch):
     # A second call changes nothing.
     assert tw.sync_campaign_pdfs("PE Test") == 0 and len(saved) == 1
 
+
+# ── The 10-email industry sequences (Mike 2026-12-07) ─────────────────────
+
+@pytest.mark.parametrize("key", TEN_KEYS)
+def test_ten_email_sequences_match_the_private_equity_shape(key):
+    seq = tw.sequence(key, use_saved=False)
+    pe = tw.sequence("private_equity", use_saved=False)
+    assert [st["type"] for st in seq["steps"]] == [st["type"] for st in pe["steps"]]
+    assert ([st["delay_days"] for st in tw.build_steps(seq)]
+            == [st["delay_days"] for st in tw.build_steps(pe)])
+    assert tw.ai_steps(seq) == []
+    plan = tw.pdf_plan(seq)
+    assert [plan[n]["kind"] for n in (3, 6, 9)] == [
+        "tm_roles_map", "tm_cost_compare", "tm_first_90"]
+    calls = [st for st in tw.build_steps(seq) if st["step_type"] == "call"]
+    assert len(calls) == 5 and all(
+        "LIVE:" in c["script_notes"] and "VOICEMAIL:" in c["script_notes"]
+        for c in calls)
+
+
+@pytest.mark.parametrize("key", TEN_KEYS)
+def test_ten_email_copy_keeps_the_house_rules(key):
+    seq = tw.sequence(key, use_saved=False)
+    text = _all_copy(seq) + " ".join(st.get("script") or ""
+                                     for st in seq["steps"])
+    low = text.lower()
+    assert chr(8212) not in text and chr(8211) not in text
+    assert "benefits" not in low and "hmo" not in low
+    # Only the approved average monthly rates, and no percentages at all.
+    assert text.count("$") == text.count("$2,000") + text.count("$2,400")
+    assert "averages about $" in text and "%" not in text
+    assert "ebitda" not in low and "about three weeks" in text
+    for banned in ("guarantee", "risk free", "zero risk", "24/7", "hipaa",
+                   "75%", "private equity", "add-on"):
+        assert banned not in low, banned
+    for st in tw.email_steps(seq):
+        assert st["body"].startswith("Hi {{first_name}},")
+        assert st["body"].endswith("Mike")
+        assert len(st["body"].split()) <= 125, st["name"]
+    first = tw.email_steps(seq)[0]["body"]
+    assert "I spent 14 years running a recruiting desk" in first
+    assert "where it works and where it doesn't" in first
+
+
+def test_ten_email_sequences_keep_to_their_own_industry():
+    words = {"construction_10": ("sourcer", "redline", "ATS", "AutoCAD"),
+             "engineering_10": ("sourcer", "takeoff", "ATS", "pay app"),
+             "recruitment_10": ("takeoff", "redline", "Bluebeam", "AutoCAD")}
+    for key, banned in words.items():
+        scripts = " ".join(st.get("body") or st.get("script") or ""
+                           for st in tw.sequence(key, use_saved=False)["steps"])
+        for w in banned:
+            assert w.lower() not in scripts.lower(), (key, w)
+
+
+def test_ten_email_sequences_resolve_and_have_tiles():
+    import ai_prompts
+    import tm_prompts as t
+    import tm_vertical_newsletters as tvn
+    pairs = {"Construction (10 emails)": "construction_10",
+             "Engineering (10 emails)": "engineering_10",
+             "Staffing and Recruiting (10 emails)": "recruitment_10",
+             "Construction 10-Email Sequence": "construction_10"}
+    for said, key in pairs.items():
+        assert tw.resolve_key(said) == key, said
+    # The plain industry names still mean Mike's own Nooks scripts.
+    assert tw.resolve_key("Construction") == "construction"
+    assert tw.resolve_key("Staffing") == "recruitment"
+    for tid, _icon, label, _who, industry in t.TEN_EMAIL_TILES:
+        st = t.STARTER_BY_ID[tid]
+        assert st["label"] == label
+        req = ai_prompts._req_from_starter(st, t.TM)
+        assert req["vals"]["industry"] == industry
+        assert f"industry '{industry}'" in _flat(t.build_prompt(req))
+    # Each graduates into its industry's newsletter.
+    for key in TEN_KEYS:
+        camp = {"tm_working": {"key": key},
+                "template_name": tw.sequence(key)["sequence"]}
+        assert tvn.vertical_for(camp) == key[:-3]
