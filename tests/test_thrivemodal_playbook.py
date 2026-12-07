@@ -440,8 +440,8 @@ def test_profile_body_renders_the_section_and_binds_every_field():
     # Every editable playbook field must reach a widget, or a user can see
     # it in the playbook text yet have no way to change it.
     assert 'for _fk, _flabel, _fhelp, _fdefault in THRIVEMODAL_PLAYBOOK_FIELDS' in src
-    assert '_refs["pb_fields"][_fk] = _fa' in src
-    assert '_refs["pb_choice"] = _pb_radio' in src
+    assert '_refs["pb_fields"][_fk] = _track("pb:" + _fk, _fa)' in src
+    assert '_refs["pb_choice"] = _track("pb_choice", _pb_radio)' in src
     # The box is loaded with the value actually IN FORCE: the shipped text
     # until the workspace edits it. That is what makes an empty box mean
     # "this workspace cleared it" rather than "nobody has been here yet",
@@ -729,7 +729,7 @@ def test_locked_profile_page_offers_no_playbook_choice():
     # The radio and every mention of the other playbook live behind the
     # lock check, so a pinned instance shows content only.
     assert "if not _LOCKED_PLAYBOOK:" in src
-    assert src.index("if not _LOCKED_PLAYBOOK:") < src.index('_refs["pb_choice"] = _pb_radio')
+    assert src.index("if not _LOCKED_PLAYBOOK:") < src.index('_refs["pb_choice"] = _track("pb_choice", _pb_radio)')
 
 
 # ── 11. the workspace's own added sections ─────────────────────────────────

@@ -72175,6 +72175,27 @@ def _p_profile_body(s, rf):
              # added sections as {"title", "body", "deleted"} rows.
              "pb_choice": None, "pb_fields": {}, "pb_custom": []}
 
+    # Unsaved edits, kept across re-renders. Switching sections in the left
+    # sidebar, uploading a photo or logo and applying a crop all call rf(),
+    # which rebuilds every input from what is on disk. Without this, anything
+    # typed in one section was thrown away the moment another was opened, so
+    # Save Profile only ever saved the section on screen. Cleared on Save
+    # and whenever another page is rendered (see render_page).
+    if not isinstance(getattr(s, "_profile_draft", None), dict):
+        s._profile_draft = {}
+    _draft = s._profile_draft
+
+    def _dv(key: str, stored):
+        """The unsaved edit for this field if there is one, else `stored`."""
+        return _draft[key] if key in _draft else stored
+
+    def _track(key: str, widget):
+        """Remember every change to `widget` under `key` until Save."""
+        def _on(_e=None, _k=key, _w=widget):
+            _draft[_k] = _w.value
+        widget.on_value_change(_on)
+        return widget
+
     def _display_row(lbl: str, val: str, big: bool = False):
         """Read-only label + value row for the display view."""
         _v = (val or "").strip() or " - "
@@ -72295,7 +72316,7 @@ def _p_profile_body(s, rf):
 
         # ── Newsletter Sig: personal note ───────────────────────────
         if _refs.get("nl_note") is not None:
-            note_text = (getattr(s, "_nl_note", "") or "").strip()
+            note_text = (_refs["nl_note"].value or "").strip()
             _cfg = load_config()
             _cfg["newsletter_personal_note"] = note_text
             save_config(_cfg)
@@ -72308,6 +72329,10 @@ def _p_profile_body(s, rf):
             _sig_path.parent.mkdir(parents=True, exist_ok=True)
             _sig_path.write_text(sig_text, encoding="utf-8")
             _saved_parts.append("signature")
+
+        # Everything on screen is now on disk, so the unsaved-edit cache is
+        # spent. Cleared in place: _track's handlers hold this same dict.
+        _draft.clear()
 
         print(f"[ProfileSave] {_uemail}: saved {_saved_parts}", flush=True)
         ui.notify("✓ Profile saved", type="positive", timeout=3000)
@@ -72496,15 +72521,17 @@ def _p_profile_body(s, rf):
                     if _edit_mode:
                         ui.label("Display Name").classes("fd-fl").style("margin-bottom:4px;")
                         _user_name_in = ui.input(
-                            value=_rec.get("name", ""), placeholder="Your full name",
+                            value=_dv("user_name", _rec.get("name", "")),
+                            placeholder="Your full name",
                         ).classes("fd-input").style("margin-bottom:10px;")
-                        _refs["user_name"] = _user_name_in
+                        _refs["user_name"] = _track("user_name", _user_name_in)
 
                         ui.label("Phone Number").classes("fd-fl").style("margin-bottom:4px;")
                         _user_phone_in = ui.input(
-                            value=_rec.get("phone", ""), placeholder="e.g. (555) 123-4567",
+                            value=_dv("user_phone", _rec.get("phone", "")),
+                            placeholder="e.g. (555) 123-4567",
                         ).classes("fd-input").style("margin-bottom:4px;")
-                        _refs["user_phone"] = _user_phone_in
+                        _refs["user_phone"] = _track("user_phone", _user_phone_in)
                     else:
                         _display_row("Display Name", _rec.get("name", ""))
                         _display_row("Phone Number", _rec.get("phone", ""))
@@ -72748,15 +72775,12 @@ def _p_profile_body(s, rf):
                                         ).on("click", _apply_crop):
                                     ui.label("Apply Crop")
 
-                    # Personal note. Bound to s._nl_note so the value is
-                    # round-tripped to the server on every change — no
-                    # race between fast typing and a quick Save click.
+                    # Personal note. Shows the unsaved edit if there is one
+                    # (see _profile_draft), else what is saved.
                     ui.label("Personal note").classes("fd-fl").style("margin-top:4px;")
                     _cur_note = (load_config().get("newsletter_personal_note", "") or "").strip()
-                    if not hasattr(s, "_nl_note") or s._nl_note != _cur_note:
-                        s._nl_note = _cur_note
                     _note_in = ui.textarea(
-                        value=_cur_note,
+                        value=_dv("nl_note", _cur_note),
                         placeholder=(
                             "Write 2-4 lines in your own voice. This is the intro block "
                             "right above the 'Let's Talk' button on every newsletter.\n\n"
@@ -72771,10 +72795,9 @@ def _p_profile_body(s, rf):
                         f"border:1px solid {C['border']};border-radius:8px;padding:10px;"
                         f"font-size:12px;color:{C['text_l']};font-family:inherit;"
                         f"line-height:1.5;resize:vertical;")
-                    _note_in.bind_value(s, "_nl_note")
                     # Register the textarea so the top-right Save Profile
                     # button can persist it alongside everything else.
-                    _refs["nl_note"] = _note_in
+                    _refs["nl_note"] = _track("nl_note", _note_in)
 
                     ui.label(
                         "Leave blank to use the default. Position yourself as a "
@@ -72903,9 +72926,9 @@ def _p_profile_body(s, rf):
                     with ui.element("div").style(
                             "display:flex;align-items:center;gap:14px;padding-top:8px;"):
                         _color_in = ui.color_input(
-                            value=profile.get("company_color", "#1AE3D9"),
+                            value=_dv("co_color", profile.get("company_color", "#1AE3D9")),
                         ).style("width:200px;")
-                        _refs["co_color"] = _color_in
+                        _refs["co_color"] = _track("co_color", _color_in)
                         ui.label(
                             "If you set this, Save will still overwrite it with "
                             "the auto-extracted color from your logo. Remove the "
@@ -72980,6 +73003,12 @@ def _p_profile_body(s, rf):
                         s._cp_autofill_pending = _staged
                         s._cp_autofill_done = True
                         _pb_loaded = _tm_playbook_autofill_stage(s)
+                        # The import wins over earlier unsaved typing in the
+                        # fields it fills; edits elsewhere are kept.
+                        for _sk in list(_staged):
+                            _draft.pop(_sk, None)
+                        for _sk in (getattr(s, "_cp_autofill_pb_pending", None) or {}):
+                            _draft.pop("pb:" + _sk, None)
                         try:
                             _logo_set = _tm_autofill_logo(url)
                         except Exception as _le:
@@ -73079,53 +73108,53 @@ def _p_profile_body(s, rf):
                 if _edit_mode:
                     # Company Name
                     ui.label("Company Name").classes("fd-fl")
-                    _name_in = ui.input(value=profile.get("company_name", ""),
+                    _name_in = ui.input(value=_dv("company_name", profile.get("company_name", "")),
                         placeholder="Your company name").classes("fd-input").style("margin-bottom:14px;")
-                    _refs["co_name"] = _name_in
+                    _refs["co_name"] = _track("company_name", _name_in)
 
                     with ui.element("div").style("display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px;"):
                         with ui.element("div"):
                             ui.label("Industry / Vertical").classes("fd-fl")
-                            _ind_in = ui.input(value=profile.get("company_industry", ""),
+                            _ind_in = ui.input(value=_dv("company_industry", profile.get("company_industry", "")),
                                 placeholder="e.g. Staffing, Construction, Healthcare").classes("fd-input")
-                            _refs["co_ind"] = _ind_in
+                            _refs["co_ind"] = _track("company_industry", _ind_in)
                         with ui.element("div"):
                             ui.label("Website").classes("fd-fl")
-                            _web_in = ui.input(value=profile.get("company_website", ""),
+                            _web_in = ui.input(value=_dv("company_website", profile.get("company_website", "")),
                                 placeholder="www.yourcompany.com").classes("fd-input")
-                            _refs["co_web"] = _web_in
+                            _refs["co_web"] = _track("company_website", _web_in)
 
                     ui.label("Company Description").classes("fd-fl")
                     ui.label("Used by AI to write emails in your voice. Be specific about what you do and who you serve.").style(
                         f"font-size:10px;color:{C['muted']};margin-bottom:6px;")
-                    _desc_in = ui.textarea(value=profile.get("company_description", ""),
+                    _desc_in = ui.textarea(value=_dv("company_description", profile.get("company_description", "")),
                         placeholder="We are a direct-hire staffing firm specializing in...").style(
                         f"width:100%;min-height:100px;background:{C['surface']};border:1px solid {C['border']};"
                         f"border-radius:8px;padding:12px;font-size:13px;color:{C['text_l']};"
                         f"font-family:inherit;resize:none;margin-bottom:14px;")
-                    _refs["co_desc"] = _desc_in
+                    _refs["co_desc"] = _track("company_description", _desc_in)
 
                     ui.label("Tagline / Slogan (optional)").classes("fd-fl")
-                    _tag_in = ui.input(value=profile.get("company_tagline", ""),
+                    _tag_in = ui.input(value=_dv("company_tagline", profile.get("company_tagline", "")),
                         placeholder="Your company tagline").classes("fd-input").style("margin-bottom:14px;")
-                    _refs["co_tag"] = _tag_in
+                    _refs["co_tag"] = _track("company_tagline", _tag_in)
 
                     with ui.element("div").style("display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px;"):
                         with ui.element("div"):
                             ui.label("Phone").classes("fd-fl")
-                            _phone_in = ui.input(value=profile.get("company_phone", ""),
+                            _phone_in = ui.input(value=_dv("company_phone", profile.get("company_phone", "")),
                                 placeholder="555-123-4567").classes("fd-input")
-                            _refs["co_phone"] = _phone_in
+                            _refs["co_phone"] = _track("company_phone", _phone_in)
                         with ui.element("div"):
                             ui.label("LinkedIn").classes("fd-fl")
-                            _li_in = ui.input(value=profile.get("company_linkedin", ""),
+                            _li_in = ui.input(value=_dv("company_linkedin", profile.get("company_linkedin", "")),
                                 placeholder="linkedin.com/company/yourcompany").classes("fd-input")
-                            _refs["co_li"] = _li_in
+                            _refs["co_li"] = _track("company_linkedin", _li_in)
 
                     ui.label("Location / Address").classes("fd-fl")
-                    _addr_in = ui.input(value=profile.get("company_address", ""),
+                    _addr_in = ui.input(value=_dv("company_address", profile.get("company_address", "")),
                         placeholder="City, State").classes("fd-input").style("margin-bottom:14px;")
-                    _refs["co_addr"] = _addr_in
+                    _refs["co_addr"] = _track("company_address", _addr_in)
                 else:
                     # ── Display mode: clean label/value rows ──
                     _display_row("Company Name", profile.get("company_name", ""))
@@ -73218,7 +73247,9 @@ def _p_profile_body(s, rf):
                     value=_workspace_playbook(),
                 ).props("dense").style(
                     f"color:{C['text_l']};margin-bottom:6px;")
-                _refs["pb_choice"] = _pb_radio
+                if _draft.get("pb_choice") in _VALID_PLAYBOOKS:
+                    _pb_radio.value = _draft["pb_choice"]
+                _refs["pb_choice"] = _track("pb_choice", _pb_radio)
 
                 ui.label(
                     "Arena keeps candidate-led recruiting: Find Candidates, "
@@ -73291,6 +73322,7 @@ def _p_profile_body(s, rf):
                 # section; shown for review, written only on Save.
                 if _fk in _pb_autofill_staged and not _fval.strip():
                     _fval = _pb_autofill_staged[_fk]
+                _fval = str(_dv("pb:" + _fk, _fval) or "")
                 ui.label(_flabel).classes("fd-fl")
                 ui.label(_fhelp).style(
                     f"font-size:10px;color:{C['muted']};margin-bottom:6px;"
@@ -73308,7 +73340,7 @@ def _p_profile_body(s, rf):
                     f"border-radius:8px;padding:12px;font-size:13px;"
                     f"color:{C['text_l']};font-family:inherit;resize:vertical;"
                     f"margin-bottom:4px;")
-                _refs["pb_fields"][_fk] = _fa
+                _refs["pb_fields"][_fk] = _track("pb:" + _fk, _fa)
 
                 with ui.element("div").style(
                         "display:flex;gap:8px;align-items:center;"
@@ -73385,6 +73417,15 @@ def _p_profile_body(s, rf):
 
             _pb_custom_box = ui.element("div").style("width:100%;")
 
+            def _pb_custom_snapshot(_e=None) -> None:
+                # Unsaved added / edited / removed rows, kept across
+                # re-renders the same way the fields above are.
+                _draft["pb_custom"] = [
+                    {"title": _r["title"].value or "",
+                     "body": _r["body"].value or ""}
+                    for _r in (_refs.get("pb_custom") or [])
+                    if not _r.get("deleted") and "body" in _r]
+
             def _pb_add_custom(title: str = "", body: str = "") -> None:
                 _row = {"deleted": False}
                 with _pb_custom_box:
@@ -73404,6 +73445,7 @@ def _p_profile_body(s, rf):
                             def _drop(_e=None, _w=_wrap, _r=_row) -> None:
                                 _r["deleted"] = True
                                 _w.style("display:none;")
+                                _pb_custom_snapshot()
                                 ui.notify("Section removed. Save to confirm.",
                                           type="info")
 
@@ -73420,14 +73462,20 @@ def _p_profile_body(s, rf):
                 _row["title"] = _ti
                 _row["body"] = _bi
                 _refs.setdefault("pb_custom", []).append(_row)
+                _ti.on_value_change(_pb_custom_snapshot)
+                _bi.on_value_change(_pb_custom_snapshot)
 
-            for _crow in (_tm_saved.get("tm_custom_sections") or []):
+            for _crow in (_draft["pb_custom"] if "pb_custom" in _draft
+                          else (_tm_saved.get("tm_custom_sections") or [])):
                 if isinstance(_crow, dict):
                     _pb_add_custom(str(_crow.get("title") or ""),
                                    str(_crow.get("body") or ""))
 
-            ui.button("+ Add section",
-                      on_click=lambda _e=None: _pb_add_custom()).props(
+            def _pb_add_blank(_e=None) -> None:
+                _pb_add_custom()
+                _pb_custom_snapshot()
+
+            ui.button("+ Add section", on_click=_pb_add_blank).props(
                 "flat dense").style(f"font-size:11px;color:{C['teal']};")
 
     with ui.element("div").style(_hide_if("email_sig") + "margin-top:24px;"):
@@ -73455,7 +73503,7 @@ def _p_profile_body(s, rf):
                 ui.label("No signature set - emails will be sent without one.").style(
                     f"font-size:12px;color:{C['warn']};margin-bottom:8px;")
 
-            _sig_area = ui.textarea(value=_current_sig, placeholder=(
+            _sig_area = ui.textarea(value=_dv("sig", _current_sig), placeholder=(
                 "Best,\nYour Name\nYour Company\n"
                 "email@company.com\n(555) 123-4567"
             )).style(
@@ -73465,7 +73513,7 @@ def _p_profile_body(s, rf):
             # Register so the top-right Save Profile button persists this
             # alongside everything else. No standalone Save button here —
             # one global save button handles every section on the page.
-            _refs["sig"] = _sig_area
+            _refs["sig"] = _track("sig", _sig_area)
 
 
 # ═══════════════════════════════════════════════════════════════════════════
@@ -74991,6 +75039,11 @@ def render_page(s: AppState, rf):
     if s.hub == "today":
         s.hub = "sales"; s.sp = "dashboard"
     page = s.sp if s.hub == "sales" else s.ep
+    # Unsaved Profile edits live only while the Profile page is on screen:
+    # leaving without Save discards them, as it always has. Timezone is
+    # a pill in the Profile sidebar, so a detour there keeps them.
+    if page not in ("company_profile", "timezone") and getattr(s, "_profile_draft", None):
+        s._profile_draft = {}
     # Clear nav history when home so stale back buttons never appear
     if page == "dashboard":
         s._nav_history.clear()
