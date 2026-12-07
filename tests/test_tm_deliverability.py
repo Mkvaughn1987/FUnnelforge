@@ -230,4 +230,7 @@ def test_render_draws_team_table_for_admin_and_own_checklist_otherwise():
     assert asked and asked[0] == [("acme.io", "google")]
     text = _draw(False)
     assert "Everyone on the team" not in text
+    assert "How every email is protected" in text
+    for head, body in dc.SAFEGUARDS:
+        assert head in text and body in text
     assert "Postal address in the footer" in text

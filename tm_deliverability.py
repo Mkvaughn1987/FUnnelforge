@@ -41,6 +41,42 @@ _ALL_SELECTORS = ("google", "selector1", "selector2")
 
 PAGE_MAX_PX = 1240
 
+# What the system does on every email, for every user, with nobody having to
+# remember it. Shown under the checklist. Each line is a rule the send path
+# enforces, never a figure for one account, so it reads the same for everyone.
+SAFEGUARDS = (
+    ("Sent from our own mailbox",
+     "Every email goes out from the rep's real mailbox, under their own "
+     "name. No relay service and no \"sent via\" label."),
+    ("Every email has a way out",
+     "The system adds the unsubscribe line and our postal address to every "
+     "email. A rep cannot remove them."),
+    ("Opt-outs are automatic",
+     "A reply that says unsubscribe, opt out or remove me puts that person "
+     "on the Do Not Contact list and cancels everything still scheduled for "
+     "them. No one has to remember to do it."),
+    ("Do Not Contact is checked every time",
+     "Every new campaign and newsletter checks the list before a contact is "
+     "enrolled. A whole company can be blocked by its domain."),
+    ("Any reply stops the sequence",
+     "Once a contact writes back, their remaining emails in that campaign "
+     "are cancelled, so nobody gets an automated follow-up after replying."),
+    ("Bad addresses are removed",
+     "Contacts whose domain has no mail server are dropped before "
+     "enrollment. An address that does not exist is removed after the first "
+     "bounce and never retried."),
+    ("Sending is paced",
+     "Emails go out one at a time, spaced apart, on business days only and "
+     "under a daily limit. Anything over the limit rolls to the next "
+     "business day."),
+    ("No tracking",
+     "No tracking pixels and no rewritten links. Emails look like ordinary "
+     "one-to-one mail."),
+    ("Business contacts only",
+     "We hold business contact details only: name, title, company, work "
+     "email and phone."),
+)
+
 
 # ── DNS: parsing is pure, the lookup is injectable ──────────────────────────
 
@@ -559,6 +595,21 @@ def _render_page(ui, C, s, rf, sources_fn, today, is_admin, run_lookups):
                     ui.label(c["detail"]).style(cell)
                 ui.label(c["fix"] or "").style(
                     f"font-size:12px;color:{colors[c['status']] if c['fix'] else muted};")
+
+    ui.label("How every email is protected").style(title_css)
+    ui.label("Built into the system for every user. None of it depends on a "
+             "rep remembering.").style(cell + "margin-bottom:8px;")
+    with ui.element("div").style(
+            "display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));"
+            "gap:8px;margin-bottom:8px;"):
+        for head, body in SAFEGUARDS:
+            with ui.element("div").style(
+                    f"background:{C['card']};border:1px solid {C['border']};"
+                    f"border-left:3px solid {C['good']};border-radius:10px;"
+                    f"padding:12px 14px;"):
+                ui.label(head).style(
+                    f"font-size:12px;font-weight:700;color:{text};margin-bottom:3px;")
+                ui.label(body).style(cell + "line-height:1.5;")
 
     note = ("Bounce and opt-out rates are counted over the last "
             f"{WINDOW_DAYS} days, per person emailed. Opens and clicks are "
