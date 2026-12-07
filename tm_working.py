@@ -872,10 +872,13 @@ def _is_blocked(email: str, blocked: set) -> bool:
 
 def waiting(rows: list = None, blocked: set = None) -> list:
     """Rows still waiting for approval, soonest first, minus anyone who has
-    replied or is on Do Not Contact."""
+    replied or is on Do Not Contact, and minus every email of a cancelled
+    campaign (approve() refuses those, so they must not be offered)."""
     rows = load_review() if rows is None else rows
     blocked = blocked_emails() if blocked is None else blocked
+    dead = cancelled_campaigns()
     out = [r for r in rows if r.get("status") == AWAITING
+           and r.get("campaign") not in dead
            and not _is_blocked(r.get("to"), blocked)]
     return sorted(out, key=lambda r: (r.get("send_dt") or "", r.get("to") or ""))
 

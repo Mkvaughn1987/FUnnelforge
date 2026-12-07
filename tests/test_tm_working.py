@@ -1231,3 +1231,16 @@ def test_planned_pdfs_are_retried_after_a_restart(tmp_path, monkeypatch):
     # A PDF the user takes off an email is not put back.
     tw.remove_pdf("PE Test", 3, "tm_roles_map.pdf")
     assert tw.stalled_pdf_campaigns() == {}
+
+
+def test_cancelled_campaign_leaves_to_approve(monkeypatch):
+    """Mike, 2026-12-07: four cancelled test campaigns still showed 40
+    emails under Approve all, and approving only said "campaign is
+    cancelled". A cancelled campaign's emails are not waiting."""
+    import tm_working as tw
+    rows = [{"id": "a", "status": tw.AWAITING, "campaign": "Dead", "to": "a@x.com"},
+            {"id": "b", "status": tw.AWAITING, "campaign": "Live", "to": "b@x.com"}]
+    monkeypatch.setattr(tw, "cancelled_campaigns", lambda: {"Dead"})
+    assert [r["id"] for r in tw.waiting(rows, blocked=set())] == ["b"]
+    monkeypatch.setattr(tw, "cancelled_campaigns", lambda: set())
+    assert [r["id"] for r in tw.waiting(rows, blocked=set())] == ["a", "b"]
