@@ -16317,6 +16317,7 @@ def _tm_analytics_sources():
 # to everyone with page_key None, so Arena keeps rendering exactly what it
 # rendered before this file changed.
 _TM_NAV_PAGES = {"analytics": "tm_analytics",
+                 "deliverability": "tm_deliverability",
                  "ai_prompt": "tm_prompts", "saved_prompts": "tm_saved_prompts",
                  "signals": "tm_signals", "targets": "tm_targets",
                  "testimonials": "tm_testimonials",
@@ -22698,6 +22699,8 @@ SIDEBAR_NAV = [
         ("sales_dash", "Sales Dashboard",    "sales_dashboard"),  # sales_pages.p_sales_dashboard
         ("analytics",  "Outreach Analytics", None),   # ThriveModal only:
                                                       # _tm_nav_page_key
+        ("deliverability", "Email Compliance", None),  # ThriveModal only:
+                                                       # tm_deliverability.py
     ]),
 ]
 # Everything that used to be its own sidebar row (Team, My Profile, Settings)
@@ -22743,6 +22746,7 @@ SIDEBAR_PAGE_ROW = {
     "ai_settings": "settings", "company_profile": "settings", "team_settings": "settings",
     "signature": "settings", "e_signature": "settings", "timezone": "settings", "dnc": "settings",
     "tm_analytics": "analytics",
+    "tm_deliverability": "deliverability",
     "admin": "admin",
 }
 # Compact page header titles. Fallback: the page key, humanised.
@@ -22768,6 +22772,7 @@ SIDEBAR_TITLES = {
     "create_camp": "New Campaign", "emails_build": "New Campaign", "sequence": "Sequence",
     "prev_launch": "Preview & Launch",
     "tm_analytics": "Outreach Analytics",
+    "tm_deliverability": "Deliverability & Compliance",
 }
 
 # ═══════════════════════════════════════════════════════════════════════════
@@ -24321,6 +24326,8 @@ _SIDEBAR_ICONS = {
                   '<path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8Z"/>',
     "sales_dash": '<path d="M3 3v18h18"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/>',
     "analytics":  '<polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/>',
+    "deliverability": '<path d="M20 13c0 5-3.5 7.5-7.7 8.9a1 1 0 0 1-.6 0C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.2-2.7a1.2 1.2 0 0 1 1.6 0C14.5 3.8 17 5 19 5a1 1 0 0 1 1 1Z"/>'
+                      '<path d="m9 12 2 2 4-4"/>',
     "settings":   '<line x1="21" x2="14" y1="4" y2="4"/><line x1="10" x2="3" y1="4" y2="4"/><line x1="21" x2="12" y1="12" y2="12"/>'
                   '<line x1="8" x2="3" y1="12" y2="12"/><line x1="21" x2="16" y1="20" y2="20"/><line x1="12" x2="3" y1="20" y2="20"/>'
                   '<line x1="14" x2="14" y1="2" y2="6"/><line x1="8" x2="8" y1="10" y2="14"/><line x1="16" x2="16" y1="18" y2="22"/>',
@@ -24484,6 +24491,7 @@ _PAGE_LANDING = {
                         ("_ac_upload_pending", None), ("_ac_search", "")),
     "sales_dashboard": (("_sd_pick", ""),),
     "tm_analytics":    (("_oa_type", None), ("_oa_step", None), ("_oa_camp", None)),
+    "tm_deliverability": (("_dc_pick", ""),),
     "ai_settings":     (("_ai_panel_open", False), ("_api_key_revealed", False)),
     "company_profile": (("_profile_section", "personal"),),
     "team_settings":   (("_team_focus_domain", ""), ("_team_edit_branding", False)),
@@ -45763,6 +45771,100 @@ def p_tm_analytics(s, rf):
     _types = [(t[0], t[1], t[3]) for t in AICB_CAMPAIGN_TYPES]
     _oa.render(ui, C, s, rf, _sources, _types,
                help_fn=lambda: _show_page_help(s, rf, "analytics"))
+
+
+def _tm_deliv_source(email, name=""):
+    """One user's raw inputs for the Deliverability & Compliance page.
+
+    Read straight from that user's own files by path, never by rebinding the
+    current-user ContextVar: this runs inside another user's page render, and
+    a rebind there is exactly how one user's data ends up on another's
+    screen. Read-only, and each load is guarded so one unreadable file costs
+    one user a blank row, not the page. Only counts leave this function's
+    caller; no email body or contact detail is shown."""
+    if not _is_thrivemodal():
+        return {"email": email, "name": name}
+    root = _resolve_user_root(email)
+
+    def _json(fname, default):
+        try:
+            got = json.loads((root / fname).read_text(encoding="utf-8"))
+        except Exception:
+            return default
+        return got if isinstance(got, type(default)) else default
+
+    cfg = _json("dripdrop_config.json", {})
+    sender = _tm_primary_sender(cfg)
+    try:
+        today = _user_today(cfg)
+    except Exception:
+        today = date.today()
+    boxes = _tm_load_mailboxes(root) or [_tm_primary_row(sender)]
+    rows = []
+    for box in boxes:
+        full = int(box.get("daily_cap") or 0)
+        cap_today = _tm_warmup_cap(box, today)
+        paused = bool(box.get("paused"))
+        if box.get("id") == _TM_PRIMARY_MAILBOX_ID and not sender["connected"]:
+            paused = True
+        rows.append({"email": box.get("email") or "", "cap_today": cap_today,
+                     "full_cap": full, "paused": paused,
+                     "warming": bool(box.get("warmup_start")) and cap_today < full})
+    try:
+        cap = int(cfg.get("daily_send_limit", 250))
+    except (TypeError, ValueError):
+        cap = 250
+    return {"email": email, "name": name, "sender": sender,
+            "address": cfg.get("company_address", ""),
+            "cap": cap, "nl_cap": _nl_limit_from_cfg(cfg),
+            "mailboxes": rows,
+            "queue": _json("scheduled_queue.json", []),
+            "dnc": _json("dnc_list.json", [])}
+
+
+def p_tm_deliverability(s, rf):
+    """Deliverability & Compliance (PERFORMANCE): live sender-authentication,
+    CAN-SPAM, bounce, opt-out and volume checks for the signed-in user, and
+    for every teammate when the viewer is a team admin. Logic and drawing
+    live in tm_deliverability.py; this only gathers each user's inputs."""
+    if not _is_thrivemodal():
+        return
+    import tm_deliverability as _dc
+
+    me = (getattr(s, "_user_email", "") or "").strip().lower()
+    if me:
+        _CURRENT_USER_EMAIL.set(me)
+    else:
+        me = (_CURRENT_USER_EMAIL.get() or "").strip().lower()
+    admin = bool(me) and _is_tenant_admin(me)
+
+    def _sources():
+        people = [(me, "")]
+        if admin:
+            try:
+                team = _tenant_users(me)
+            except Exception:
+                team = []
+            names = {u["email"].lower(): u.get("name", "") for u in team}
+            people = [(me, names.get(me, ""))] + [
+                (e, n) for e, n in sorted(names.items()) if e != me]
+        return [_tm_deliv_source(e, n) for e, n in people if e]
+
+    def _run_lookups(pairs, done):
+        async def _go():
+            for dom, prov in pairs:
+                try:
+                    await asyncio.to_thread(_dc.fetch_auth, dom, prov)
+                except Exception:
+                    pass
+            # Redraw only if this page is still the one open: a refresh
+            # landing on another page could wipe a form mid-typing.
+            if _sidebar_current_page(s) == "tm_deliverability":
+                done()
+        ui.timer(0.1, _go, once=True)
+
+    _dc.render(ui, C, s, rf, _sources, _user_today(), is_admin=admin,
+               run_lookups=_run_lookups)
 
 
 def p_active_clients(s, rf, embedded=False):
@@ -75196,6 +75298,8 @@ def render_page(s: AppState, rf):
             # session with a stale page key never reaches the function.
             elif page == "tm_analytics" and _is_thrivemodal():
                 p_tm_analytics(s, rf)
+            elif page == "tm_deliverability" and _is_thrivemodal():
+                p_tm_deliverability(s, rf)
             elif page == "tm_signals" and _is_thrivemodal():
                 # Buying News & Signals: the Tuesday/Thursday email and its
                 # issues. Companion module, lazy like ai_prompts, so a
