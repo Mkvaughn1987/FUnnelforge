@@ -234,3 +234,10 @@ def test_render_draws_team_table_for_admin_and_own_checklist_otherwise():
     for head, body in dc.SAFEGUARDS:
         assert head in text and body in text
     assert "Postal address in the footer" in text
+
+
+def test_total_cap_is_the_limit_shown():
+    r = dc.user_report(_src(cap=250, nl_cap=125, total_cap=250), TODAY, GOOD_AUTH, NOW)
+    assert r["limit"] == 250
+    r = dc.user_report(_src(cap=250, nl_cap=100), TODAY, GOOD_AUTH, NOW)
+    assert r["limit"] == 350

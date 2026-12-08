@@ -245,7 +245,10 @@ def user_report(src, today, auth=None, now=None):
     nl_cap = int(src.get("nl_cap") or 0)
     boxes = [b for b in (src.get("mailboxes") or []) if not b.get("paused")]
     n_boxes = max(1, len(boxes))
-    per_box = (cap + nl_cap) / n_boxes
+    # total_cap: one ceiling over campaign and newsletter emails together.
+    total_cap = int(src.get("total_cap") or 0)
+    limit = total_cap or (cap + nl_cap)
+    per_box = limit / n_boxes
     warming = any(b.get("warming") for b in boxes)
     address = str(src.get("address") or "").strip()
     active = connected or pending or sent30
@@ -356,10 +359,17 @@ def user_report(src, today, auth=None, now=None):
 
         if connected:
             st = WARN if per_box > PER_MAILBOX_WARN else OK
-            detail = (f"Up to {cap} campaign emails and {nl_cap} newsletter "
-                      f"emails a day across {n_boxes} mailbox"
-                      f"{'es' if n_boxes != 1 else ''}. Sent today: "
-                      f"{sent_today} and {nl_today}.")
+            if total_cap:
+                detail = (f"Up to {total_cap} emails a day in total, "
+                          f"newsletters included (at most {nl_cap} of them "
+                          f"newsletters), across {n_boxes} mailbox"
+                          f"{'es' if n_boxes != 1 else ''}. Sent today: "
+                          f"{sent_today} campaign and {nl_today} newsletter.")
+            else:
+                detail = (f"Up to {cap} campaign emails and {nl_cap} newsletter "
+                          f"emails a day across {n_boxes} mailbox"
+                          f"{'es' if n_boxes != 1 else ''}. Sent today: "
+                          f"{sent_today} and {nl_today}.")
             if warming:
                 detail += " A mailbox is still on its warmup ramp."
             if pending:
@@ -391,7 +401,7 @@ def user_report(src, today, auth=None, now=None):
         "status": worst, "checks": checks, "issues": issues,
         "sent30": sent30, "sent7": sent7, "people30": people,
         "sent_today": sent_today, "nl_today": nl_today,
-        "cap": cap, "nl_cap": nl_cap, "pending": pending,
+        "cap": cap, "nl_cap": nl_cap, "limit": limit, "pending": pending,
         "bounces": bounces, "bounce_rate": bounce_rate,
         "optouts": optouts, "optout_rate": optout_rate,
         "dnc_total": len(dnc), "failed30": failed30,
@@ -548,7 +558,7 @@ def _render_page(ui, C, s, rf, sources_fn, today, is_admin, run_lookups):
                         ui.label(f"{r['optouts']} ({_pct(r['optout_rate'])})"
                                  if r["people30"] else "-").style(cell)
                         ui.label(f"{r['sent_today'] + r['nl_today']} of "
-                                 f"{r['cap'] + r['nl_cap']}"
+                                 f"{r['limit']}"
                                  if r["connected"] else "-").style(cell)
                         _pill(r["status"])
                         ui.label("; ".join(c["label"] for c in r["issues"]) or
@@ -569,7 +579,7 @@ def _render_page(ui, C, s, rf, sources_fn, today, is_admin, run_lookups):
                  colors[WARN] if r["bounce_rate"] >= BOUNCE_WARN else text),
                 (_pct(r["optout_rate"]) if r["people30"] else "-", "Opt-out rate",
                  colors[WARN] if r["optout_rate"] >= OPTOUT_WARN else text),
-                (f"{r['sent_today'] + r['nl_today']} / {r['cap'] + r['nl_cap']}"
+                (f"{r['sent_today'] + r['nl_today']} / {r['limit']}"
                  if r["connected"] else "-", "Sent today / limit", text),
                 (str(r["pending"]), "Scheduled", C["teal"] if r["pending"] else muted),
                 (str(r["dnc_total"]), "Do Not Contact", text)]:

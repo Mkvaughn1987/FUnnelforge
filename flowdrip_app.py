@@ -37718,11 +37718,28 @@ def _nl_send_minute(email: str) -> int:
     return _NL_WINDOW_START_MIN + h % span
 
 
+def _tm_total_send_cap(cfg: dict) -> int:
+    """ThriveModal: daily_send_limit is the ceiling on EVERY email a day,
+    newsletters included (Mike, 2026-12-07: one total cap, for
+    deliverability). 0 means no total cap (Arena keeps separate budgets)."""
+    try:
+        if not _is_thrivemodal(cfg or {}):
+            return 0
+        return max(1, int((cfg or {}).get("daily_send_limit", 250)))
+    except Exception:
+        return 0
+
+
 def _nl_limit_from_cfg(cfg: dict) -> int:
     try:
         n = int((cfg or {}).get("newsletter_daily_limit") or _NL_DAILY_LIMIT_DEFAULT)
     except (TypeError, ValueError):
         n = _NL_DAILY_LIMIT_DEFAULT
+    # Under a total cap newsletters may take at most half of it, so they
+    # cannot use up the day before campaign emails go out.
+    total = _tm_total_send_cap(cfg)
+    if total:
+        n = min(n, max(1, total // 2))
     return max(1, n)
 
 
@@ -45870,6 +45887,7 @@ def _tm_deliv_source(email, name=""):
     return {"email": email, "name": name, "sender": sender,
             "address": cfg.get("company_address", ""),
             "cap": cap, "nl_cap": _nl_limit_from_cfg(cfg),
+            "total_cap": _tm_total_send_cap(cfg),
             "mailboxes": rows,
             "queue": _json("scheduled_queue.json", []),
             "dnc": _json("dnc_list.json", [])}
@@ -77940,6 +77958,12 @@ def _server_scheduler_tick():
                              if q.get("status") == "sent" and _is_nl_item(q)
                              and (q.get("sent_at") or "")[:10] == _user_today)
         _nl_budget = max(0, _nl_limit_from_cfg(_user_cfg) - _nl_sent_today)
+        # ThriveModal: one ceiling over campaign + newsletter emails.
+        _total_cap = _tm_total_send_cap(_user_cfg)
+        if _total_cap:
+            _total_left = max(0, _total_cap - _sent_today - _nl_sent_today)
+            _remaining_budget = min(_remaining_budget, _total_left)
+            _nl_budget = min(_nl_budget, _total_left)
         _nl_due = [i for i in due if _is_nl_item(i)]
         due = [i for i in due if not _is_nl_item(i)]
 
@@ -77979,6 +78003,9 @@ def _server_scheduler_tick():
         # reader already has a spread-out time of day, so this just keeps
         # a backlog from bursting.
         _nl_pick = []
+        if _total_cap:
+            # Campaign emails picked this tick come out of the same total.
+            _nl_budget = max(0, min(_nl_budget, _total_left - len(due)))
         if _nl_due and _nl_budget > 0 and time.time() >= _camp_gate.get(_NL_LANE, 0):
             _nl_due.sort(key=lambda i: str(i.get("send_dt") or ""))
             _nl_pick = _nl_due[:min(_NL_PER_TICK, _nl_budget)]

@@ -211,3 +211,20 @@ def test_respread_packs_500_a_day_spread_through_the_day():
     assert per_day == {"2026-11-30": 500, "2026-12-01": 500, "2026-12-02": 200}
     assert q[-1]["send_dt"] == "2026-12-01T09:00:00"
     assert fa._nl_respread(q, date(2026, 11, 30), 500) == []      # idempotent
+
+
+def test_thrivemodal_daily_limit_is_a_total_cap(monkeypatch):
+    # Mike, 2026-12-07: one ceiling over campaign + newsletter emails.
+    monkeypatch.setattr(fa, "_is_thrivemodal", lambda cfg=None: True)
+    assert fa._tm_total_send_cap({"daily_send_limit": 250}) == 250
+    assert fa._tm_total_send_cap({}) == 250
+    # Newsletters take at most half of the total.
+    assert fa._nl_limit_from_cfg({"daily_send_limit": 250}) == 125
+    assert fa._nl_limit_from_cfg({"daily_send_limit": 250,
+                                  "newsletter_daily_limit": 60}) == 60
+
+
+def test_arena_keeps_separate_newsletter_budget(monkeypatch):
+    monkeypatch.setattr(fa, "_is_thrivemodal", lambda cfg=None: False)
+    assert fa._tm_total_send_cap({"daily_send_limit": 250}) == 0
+    assert fa._nl_limit_from_cfg({"daily_send_limit": 250}) == 500
