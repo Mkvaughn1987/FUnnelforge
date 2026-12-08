@@ -959,10 +959,27 @@ async def tm_clients(action: str = "list", domain: str = "", name: str = "",
     "companies found on Filipino resumes; each row is reported added or "
     "skipped (already listed, a client, a vendor, a big firm). Markets: "
     "freight, accounting, construction, manufacturing, staffing, other. "
-    "Save companies only, never a candidate's name or details."
+    "Save companies only, never a candidate's name or details. "
+    "The user's own Top Targets (the cards at the top of the page): "
+    "action='top' returns each company with its saved decision makers, "
+    "signals and what AI research found. action='top_save' with "
+    "companies=[{name, people: [{name, title, why, email, phone, mobile, "
+    "phone_dnc, mobile_dnc, linkedin, source}], signals: [{signal, headline, "
+    "date, why_now, source_url, source}], changes: [{what, date, source_url, "
+    "source}]}] saves 3 to 5 decision makers with contact info (from "
+    "ZoomInfo) and buying signals onto those cards; name must match a "
+    "company on the list, a list that is given replaces the saved one, "
+    "signal is one of offshore, pe, exec, cost, growth, hiring, remote and "
+    "its date must be in the last 90 days. Only people and facts a source "
+    "returned, never a guessed email or phone."
 ))
 async def tm_targets(action: str = "list", market: str = "", query: str = "",
                      companies: list | None = None) -> dict:
+    if action == "top":
+        return await _tm_call("tm_targets", {"action": "top"})
+    if action == "top_save":
+        return await _tm_call("tm_targets", {"action": "top_save",
+                                             "companies": companies or []})
     if action != "add":
         return await _tm_call("tm_targets", None, market)
     return await _tm_call("tm_targets", {"action": "add", "market": market,

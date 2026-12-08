@@ -219,3 +219,130 @@ def test_start_research_runs_each_card_once_and_stores_it(tt, tmp_path, monkeypa
     # A forced refresh of one card runs just that card.
     assert tt.start_research("u@example.com", tmp_path, keys={k0}) == 1
     assert len(calls) == 11
+
+
+# ── Saved details: decision makers with contact info ─────────────────────
+
+def _top(tt, n=10):
+    state = {}
+    tt.add_top(state, _names(n), TODAY)
+    return state
+
+
+def _person(**kw):
+    p = {"name": "Dana Reyes", "title": "CEO", "why": "Owns cost decisions",
+         "email": "Dana.Reyes@company0.com", "phone": "(212) 555-0101 x12",
+         "mobile": "+1 646-555-0199", "mobile_dnc": True,
+         "linkedin": "https://www.linkedin.com/in/danareyes"}
+    p.update(kw)
+    return p
+
+
+def test_save_details_keeps_contact_info_on_the_named_card(tt):
+    state = _top(tt)
+    res = tt.save_details(state, [{"name": "company 0 logistics", "people": [_person()]}], TODAY)
+    assert res["saved"] == [{"name": "Company 0 Logistics", "people": 1}]
+    p = state["top"][0]["saved"]["people"][0]
+    assert p["email"] == "dana.reyes@company0.com"
+    assert p["phone"] == "(212) 555-0101 x12" and p["mobile"] == "+1 646-555-0199"
+    assert p["mobile_dnc"] is True and p["phone_dnc"] is False
+    assert p["linkedin"].startswith("https://www.linkedin.com/") and p["source"] == "ZoomInfo"
+    assert state["top"][0]["saved"]["at"] == TODAY.isoformat()
+
+
+def test_save_details_drops_bad_contact_fields_not_the_person(tt):
+    state = _top(tt)
+    bad = _person(email="not an email", phone="call me", mobile="",
+                  linkedin="https://evil.example/in/x")
+    tt.save_details(state, [{"name": "Company 0 Logistics",
+                             "people": [bad, {"name": "No Title"}, _person()]}], TODAY)
+    people = state["top"][0]["saved"]["people"]
+    assert len(people) == 1                      # no title dropped, duplicate name dropped
+    assert people[0]["email"] == "" and people[0]["phone"] == "" and people[0]["linkedin"] == ""
+
+
+def test_save_details_skips_companies_not_on_the_list_and_caps_people(tt):
+    state = _top(tt)
+    many = [_person(name=f"Person {i}") for i in range(9)]
+    res = tt.save_details(state, [{"name": "Stranger Inc", "people": many},
+                                  {"name": "Company 1 Logistics", "people": many},
+                                  {"name": "Company 2 Logistics"}], TODAY)
+    assert ("Stranger Inc", "not on your top targets") in res["skipped"]
+    assert ("Company 2 Logistics", "no people, signals or changes given") in res["skipped"]
+    assert len(state["top"][1]["saved"]["people"]) == tt.SAVED_PEOPLE
+    assert "saved" not in state["top"][2]
+
+
+def test_saved_signals_need_known_id_and_recent_date_url_optional(tt):
+    state = _top(tt)
+    ok = {"signal": "hiring", "headline": "Recruiting coordinator posting open",
+          "date": (TODAY - timedelta(days=20)).isoformat(), "source": "Indeed"}
+    rows = [ok, dict(ok, signal="made_up"),
+            dict(ok, headline="Old one", date=(TODAY - timedelta(days=200)).isoformat()),
+            dict(ok, headline="No date", date="")]
+    tt.save_details(state, [{"name": "Company 0 Logistics", "signals": rows}], TODAY)
+    got = state["top"][0]["saved"]["signals"]
+    assert [x["headline"] for x in got] == ["Recruiting coordinator posting open"]
+    assert got[0]["source_url"] == "" and got[0]["source"] == "Indeed"
+
+
+def test_a_people_save_leaves_saved_signals_alone(tt):
+    state = _top(tt)
+    sg = {"signal": "pe", "headline": "New investor", "date": TODAY.isoformat()}
+    tt.save_details(state, [{"name": "Company 0 Logistics", "signals": [sg]}], TODAY)
+    tt.save_details(state, [{"name": "Company 0 Logistics", "people": [_person()]}], TODAY)
+    saved = state["top"][0]["saved"]
+    assert len(saved["signals"]) == 1 and len(saved["people"]) == 1
+
+
+def test_card_people_puts_saved_first_and_drops_the_ai_duplicate(tt):
+    entry = {"saved": {"people": [{"name": "Dana Reyes", "title": "CEO", "email": "d@x.com"}]},
+             "research": {"people": [{"name": "dana reyes", "title": "Chief Executive"},
+                                     {"name": "Lee Park", "title": "COO"}]}}
+    assert [p["name"] for p in tt.card_people(entry)] == ["Dana Reyes", "Lee Park"]
+
+
+def test_card_signals_heavy_first_and_saved_ones_expire(tt):
+    old = (TODAY - timedelta(days=tt.SIGNAL_DAYS + 5)).isoformat()
+    entry = {"saved": {"signals": [
+                 {"signal": "hiring", "headline": "Posting", "date": TODAY.isoformat()},
+                 {"signal": "pe", "headline": "Expired deal", "date": old}]},
+             "research": {"signals": [
+                 {"signal": "exec", "headline": "New CFO",
+                  "date": (TODAY - timedelta(days=30)).isoformat()},
+                 {"signal": "hiring", "headline": "posting", "date": TODAY.isoformat()}]}}
+    assert [x["headline"] for x in tt.card_signals(entry, TODAY)] == ["New CFO", "Posting"]
+    assert tt.strength(entry, TODAY) == 2
+    assert tt.strength({"saved": {"signals": entry["saved"]["signals"]}}, TODAY) == 1
+    assert tt.strength({}, TODAY) == 0
+
+
+def test_research_never_overwrites_saved_details(tt, tmp_path):
+    state = _top(tt)
+    tt.save_details(state, [{"name": "Company 0 Logistics", "people": [_person()]}], TODAY)
+    from tm_targets import load_state, save_state
+    save_state(state, tmp_path)
+    key = state["top"][0]["key"]
+    assert tt.store_research(tmp_path, key, {"people": [], "checked": NOW.isoformat()})
+    back = load_state(tmp_path)["top"][0]
+    assert back["saved"]["people"][0]["name"] == "Dana Reyes"
+    assert tt.top_detail(load_state(tmp_path))[0]["saved"]["people"][0]["email"]
+
+
+def test_research_prompt_asks_for_heavy_signals_and_own_postings(tt):
+    p = tt.research_prompt("Acme Staffing", TODAY)
+    assert "heavy ones" in p and "own open job postings" in p
+
+
+def test_contact_line_links_email_phone_and_flags_do_not_call(tt):
+    html = tt._contact_line(tt.clean_saved({"people": [_person()]}, TODAY)["people"][0])
+    assert 'href="mailto:dana.reyes@company0.com"' in html
+    assert 'href="tel:2125550101"' in html and "do not call" in html
+    assert tt._contact_line({"name": "X", "title": "Y"}) == ""
+
+
+def test_connector_and_api_know_the_top_actions():
+    api = (ROOT / "flowdrip_app.py").read_text(encoding="utf-8")
+    mcp = (ROOT / "mcp_server" / "dripdrop_mcp.py").read_text(encoding="utf-8")
+    assert 'action in ("top", "top_save")' in api and "save_details(" in api
+    assert "action='top_save'" in mcp and '"action": "top_save"' in mcp

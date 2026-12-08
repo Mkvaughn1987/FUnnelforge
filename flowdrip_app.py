@@ -10085,8 +10085,30 @@ async def api_tm_targets_add(request: Request):
         return JSONResponse({"error": "body must be a JSON object"}, status_code=400)
     import tm_targets_data as _ttd
     import tm_targets_scan as _tts
-    if str(body.get("action") or "add").strip().lower() != "add":
-        return JSONResponse({"error": "action must be add"}, status_code=400)
+    action = str(body.get("action") or "add").strip().lower()
+    if action in ("top", "top_save"):
+        # The user's own top targets: read them, or save decision makers
+        # (with contact info) and signals onto the cards.
+        import tm_targets as _tmt
+        import tm_top_targets as _ttt
+        if action == "top":
+            return JSONResponse({"top_targets": _ttt.top_detail(_tm_targets_state())})
+        rows = body.get("companies")
+        if not isinstance(rows, list) or not rows:
+            return JSONResponse({"error": "companies must be a non-empty list"},
+                                status_code=400)
+        if len(rows) > _ttt.MAX_TOP:
+            return JSONResponse({"error": f"at most {_ttt.MAX_TOP} companies per call"},
+                                status_code=400)
+        with _ttt.LOCK:
+            state = _tm_targets_state()
+            res = _ttt.save_details(state, rows, _user_today())
+            if res["saved"]:
+                _tmt.save_state(state)
+        res["skipped"] = [{"name": n, "why": w} for n, w in res["skipped"]]
+        return JSONResponse(res)
+    if action != "add":
+        return JSONResponse({"error": "action must be add, top or top_save"}, status_code=400)
     market = str(body.get("market") or "").strip().lower()
     if market not in dict(_ttd.MARKETS):
         return JSONResponse({"error": "market must be one of "

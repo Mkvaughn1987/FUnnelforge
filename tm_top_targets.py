@@ -14,7 +14,13 @@ suggested list's "status", "found" and "scans":
     {"key", "name", "added", "source": "typed" | "list",
      "research": {"checked", "hq", "about", "offshore_history",
                   "people": [...], "signals": [...], "changes": [...],
-                  "error"}}
+                  "error"},
+     "saved": {"at", "people": [...], "signals": [...], "changes": [...]}}
+
+"saved" is what the connector wrote (tm_targets action='top_save'): decision
+makers with their email, phones and LinkedIn from ZoomInfo, and signals such
+as the company's own open job postings. The weekly AI research never
+overwrites it; the card shows saved people first, then the AI's.
 
 Companion module, lazy-imported by tm_targets, so a failure here takes out
 this section and nothing else.
@@ -35,7 +41,8 @@ STALE_DAYS = 7          # a card older than this is researched again on a visit
 RETRY_HOURS = 1         # wait this long after a failed research call
 SIGNAL_DAYS = 90
 CHANGE_DAYS = 365
-SEARCHES = 8
+SEARCHES = 10
+SAVED_PEOPLE = 5
 PARALLEL = 3
 MODEL = os.environ.get("DRIPDROP_TM_TOP_TARGETS_MODEL", "claude-sonnet-5-5")
 
@@ -130,6 +137,179 @@ def checked_label(entry, now):
     return "Checked 1 day ago" if n == 1 else f"Checked {n} days ago"
 
 
+# ── Saved details: decision makers with contact info (pure, tested) ──────
+
+HEAVY_IDS = ("pe", "exec", "cost", "growth", "offshore")
+_EMAIL_RE = re.compile(r"^[A-Za-z0-9._%+'-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$")
+
+
+def _email(s):
+    s = str(s or "").strip()
+    return s.lower() if len(s) <= 120 and _EMAIL_RE.match(s) else ""
+
+
+def _phone(s):
+    s = " ".join(re.sub(r"[^0-9+()\-. xX]", " ", str(s or "")).split())[:30]
+    return s if len(re.sub(r"\D", "", s)) >= 7 else ""
+
+
+def _linkedin(u):
+    import tm_signals as sig
+    u = sig._ok_url(u)
+    return u if u and "linkedin.com/" in u.lower() else ""
+
+
+def clean_saved(row, today):
+    """One company's saved details from the connector, checked. People need
+    a name and a title; a bad email, phone or LinkedIn link is dropped, not
+    the person. Signals need a known id, a headline and a date inside
+    SIGNAL_DAYS. Only the lists the row carries are returned, so a save of
+    people alone leaves saved signals as they were."""
+    import tm_signals as sig
+
+    def rows(k):
+        v = row.get(k)
+        return [x for x in v if isinstance(x, dict)] if isinstance(v, list) else None
+
+    out = {}
+    ppl = rows("people")
+    if ppl is not None:
+        people, seen = [], set()
+        for p in ppl:
+            name = sig._clean(p.get("name"), 80)
+            title = sig._clean(p.get("title"), 100)
+            if not name or not title or name.lower() in seen:
+                continue
+            seen.add(name.lower())
+            people.append({
+                "name": name, "title": title,
+                "why": sig._clean(p.get("why"), 160),
+                "email": _email(p.get("email")),
+                "phone": _phone(p.get("phone")),
+                "mobile": _phone(p.get("mobile")),
+                "phone_dnc": bool(p.get("phone_dnc")),
+                "mobile_dnc": bool(p.get("mobile_dnc")),
+                "linkedin": _linkedin(p.get("linkedin")),
+                "source": sig._clean(p.get("source"), 40) or "ZoomInfo"})
+        out["people"] = people[:SAVED_PEOPLE]
+    sgs = rows("signals")
+    if sgs is not None:
+        signals = []
+        for r in sgs:
+            sid = str(r.get("signal") or "").strip().lower()
+            d = sig._parse_date(r.get("date"))
+            head = sig._clean(r.get("headline"), 160)
+            if (sid not in sig.SIGNAL_BY_ID or not head or d is None
+                    or not -1 <= (today - d).days <= SIGNAL_DAYS):
+                continue
+            signals.append({"signal": sid, "headline": head, "date": d.isoformat(),
+                            "why_now": sig._clean(r.get("why_now"), 400),
+                            "source_url": sig._ok_url(r.get("source_url")),
+                            "source": sig._clean(r.get("source"), 40)})
+        out["signals"] = signals[:6]
+    chs = rows("changes")
+    if chs is not None:
+        changes = []
+        for r in chs:
+            what = sig._clean(r.get("what"), 240)
+            d = sig._parse_date(r.get("date"))
+            if not what or (d is not None and not -1 <= (today - d).days <= CHANGE_DAYS):
+                continue
+            changes.append({"what": what, "date": d.isoformat() if d else "",
+                            "source_url": sig._ok_url(r.get("source_url")),
+                            "source": sig._clean(r.get("source"), 40)})
+        out["changes"] = changes[:5]
+    return out
+
+
+def save_details(state, rows, today):
+    """Write saved details onto the top targets they name. Returns
+    {"saved": [{name, people, signals, changes}], "skipped": [(name, why)]}."""
+    by = {norm(t["name"]): t for t in state.get("top") or []}
+    saved, skipped = [], []
+    for row in rows or []:
+        if not isinstance(row, dict):
+            continue
+        name = str(row.get("name") or "").strip()[:120]
+        t = by.get(norm(name)) if name else None
+        if t is None:
+            skipped.append((name or "(no name)", "not on your top targets"))
+            continue
+        clean = clean_saved(row, today)
+        if not clean:
+            skipped.append((name, "no people, signals or changes given"))
+            continue
+        cur = dict(t.get("saved") or {})
+        cur.update(clean)
+        cur["at"] = today.isoformat()
+        t["saved"] = cur
+        saved.append({"name": t["name"], **{k: len(v) for k, v in clean.items()}})
+    return {"saved": saved, "skipped": skipped}
+
+
+def card_people(entry):
+    """Saved decision makers first, then the AI's people not already there."""
+    saved = list((entry.get("saved") or {}).get("people") or [])
+    have = {p["name"].lower() for p in saved}
+    return saved + [p for p in (entry.get("research") or {}).get("people") or []
+                    if p.get("name", "").lower() not in have]
+
+
+def card_signals(entry, today, extra=None):
+    """Saved signals still inside SIGNAL_DAYS, the AI's and the suggested
+    list's, one per headline, heavy ones first, then newest."""
+    import tm_signals as sig
+    out, seen = [], set()
+    pool = (list((entry.get("saved") or {}).get("signals") or [])
+            + list((entry.get("research") or {}).get("signals") or [])
+            + ([extra] if extra else []))
+    for x in pool:
+        head = str(x.get("headline") or "").strip().lower()
+        d = sig._parse_date(x.get("date"))
+        if not head or head in seen or (d is not None and (today - d).days > SIGNAL_DAYS):
+            continue
+        seen.add(head)
+        out.append(x)
+    out.sort(key=lambda x: str(x.get("date") or ""), reverse=True)
+    out.sort(key=lambda x: x.get("signal") not in HEAVY_IDS)
+    return out
+
+
+def card_changes(entry):
+    out, seen = [], set()
+    for x in (list((entry.get("saved") or {}).get("changes") or [])
+              + list((entry.get("research") or {}).get("changes") or [])):
+        k = str(x.get("what") or "").strip().lower()
+        if k and k not in seen:
+            seen.add(k)
+            out.append(x)
+    out.sort(key=lambda x: str(x.get("date") or ""), reverse=True)
+    return out[:6]
+
+
+def strength(entry, today, extra=None):
+    """2 = a heavy buying signal, 1 = a lighter one (postings), 0 = none."""
+    sigs = card_signals(entry, today, extra)
+    if any(x.get("signal") in HEAVY_IDS for x in sigs):
+        return 2
+    return 1 if sigs else 0
+
+
+def top_detail(state):
+    """The top list for the connector: each company with what is saved and
+    what AI research found."""
+    out = []
+    for t in state.get("top") or []:
+        r = t.get("research") or {}
+        out.append({"name": t["name"], "hq": r.get("hq", ""), "about": r.get("about", ""),
+                    "checked": r.get("checked", ""),
+                    "saved": t.get("saved") or {},
+                    "ai_people": r.get("people") or [],
+                    "ai_signals": r.get("signals") or [],
+                    "ai_changes": r.get("changes") or []})
+    return out
+
+
 # ── The research call ────────────────────────────────────────────────────
 
 SYSTEM = (
@@ -166,7 +346,13 @@ def research_prompt(name, today, hint=""):
         "For each: signal, headline (under fifteen words), date (YYYY-MM-DD), "
         "why_now (two sentences, under fifty words, on why this makes them a "
         "buyer of offshore back-office staff now, written for a seller), "
-        "source_url.\n\n"
+        "source_url. Look hardest for the heavy ones: a new owner or "
+        "investor, a new CEO, COO or CFO, layoffs or restructuring, an "
+        "acquisition, a new office, a big contract or funding. Then check the "
+        "company's own open job postings (its careers page, LinkedIn, Indeed) "
+        "for back-office roles it is hiring for itself; an open posting "
+        "counts under hiring or remote, with the posting's URL and the date "
+        "it was posted.\n\n"
         f"3. changes: what else has changed at the company in the last "
         f"{CHANGE_DAYS // 30} months that a seller should know before calling: "
         "a new leader, an acquisition or sale, a new office or market, "
@@ -406,6 +592,12 @@ def _css(ui):
         ".ttt-person{font-size:12.5px;color:var(--dd-text_l);line-height:1.45;}"
         ".ttt-person b{font-weight:700;}"
         ".ttt-person span{color:var(--dd-muted);}"
+        ".ttt-contact{font-size:12px;color:var(--dd-muted);line-height:1.5;margin:1px 0 6px;"
+        "overflow-wrap:anywhere;}"
+        ".ttt-contact a{color:var(--dd-teal);font-weight:600;text-decoration:none;}"
+        ".ttt-heavy{font-size:10px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;"
+        "color:var(--dd-good);border:1px solid var(--dd-good);border-radius:999px;padding:1px 7px;"
+        "margin-left:6px;}"
         ".ttt-person a,.ttt-chg a{color:var(--dd-teal);font-weight:600;text-decoration:none;}"
         ".ttt-chg{font-size:12.5px;color:var(--dd-text_l);line-height:1.45;}"
         ".ttt-chg span{color:var(--dd-muted);}"
@@ -419,6 +611,23 @@ def _css(ui):
 def _src(url):
     return (f' <a href="{_e(url)}" target="_blank" rel="noopener">Source ↗</a>'
             if url else "")
+
+
+def _contact_line(p):
+    """Email, phones and LinkedIn for a saved decision maker, as links."""
+    bits = []
+    if p.get("email"):
+        bits.append(f'<a href="mailto:{_e(p["email"])}">{_e(p["email"])}</a>')
+    for k, label in (("phone", "Direct"), ("mobile", "Mobile")):
+        if p.get(k):
+            tel = re.sub(r"[^0-9+]", "", p[k].lower().split("x")[0])
+            dnc = " (on a do not call list)" if p.get(k + "_dnc") else ""
+            bits.append(f'{label} <a href="tel:{_e(tel)}">{_e(p[k])}</a>{dnc}')
+    if p.get("linkedin"):
+        bits.append(f'<a href="{_e(p["linkedin"])}" target="_blank" rel="noopener">LinkedIn ↗</a>')
+    if not bits:
+        return ""
+    return '<div class="ttt-contact">' + " · ".join(bits) + "</div>"
 
 
 def _card(ui, t, row, now, email, on_refresh, on_remove, live):
@@ -453,30 +662,31 @@ def _card(ui, t, row, now, email, on_refresh, on_remove, live):
             with ui.element("div").classes("ttt-busy"):
                 ui.spinner("dots", size="sm")
                 ui.label("AI is researching this company. About a minute.")
-        if not r.get("checked"):
+        if not r.get("checked") and not t.get("saved"):
             if not busy:
                 ui.label("AI research starts once your list has %d companies." % MIN_TOP
                          if not live else "Waiting for AI research.").classes("ttt-none")
             return
 
-        ui.label("People to call").classes("ttt-sec")
-        if r.get("people"):
-            for p in r["people"]:
+        ui.label("Decision makers").classes("ttt-sec")
+        people = card_people(t)
+        if people:
+            for p in people:
                 why = f' <span>· {_e(p["why"])}</span>' if p.get("why") else ""
                 ui.html(f'<div class="ttt-person"><b>{_e(p["name"])}</b>, {_e(p["title"])}'
-                        f'{why}{_src(p.get("source_url"))}</div>', sanitize=False)
+                        f'{why}{_src(p.get("source_url"))}</div>{_contact_line(p)}',
+                        sanitize=False)
         else:
             ui.label("No named leaders found yet.").classes("ttt-none")
 
         ui.label("Buying signals").classes("ttt-sec")
-        sigs = list(r.get("signals") or [])
-        sg = row.get("signal")
-        if sg and not any(x["headline"] == sg.get("headline") for x in sigs):
-            sigs.append(sg)
+        sigs = card_signals(t, now.date(), row.get("signal"))
         if sigs:
             for x in sigs:
                 sdef = tm_signals.SIGNAL_BY_ID.get(x.get("signal"), {})
                 body = f'<b>{_e(sdef.get("label") or "Signal")}</b>'
+                if x.get("signal") in HEAVY_IDS:
+                    body += '<span class="ttt-heavy">Heavy</span>'
                 if x.get("date"):
                     body += f' <span style="color:var(--dd-muted);">· {_e(x["date"])}</span>'
                 body += f'<div style="margin-top:3px;font-weight:600;">{_e(x.get("headline"))}</div>'
@@ -486,13 +696,17 @@ def _card(ui, t, row, now, email, on_refresh, on_remove, live):
                     body += (f'<div style="margin-top:3px;"><a href="{_e(x["source_url"])}" '
                              f'target="_blank" rel="noopener" style="color:var(--dd-teal);'
                              f'font-weight:600;">Source ↗</a></div>')
+                elif x.get("source"):
+                    body += (f'<div style="margin-top:3px;color:var(--dd-muted);">'
+                             f'Source: {_e(x["source"])}</div>')
                 ui.html(f'<div class="tmt-sigbox">{body}</div>', sanitize=False)
         else:
             ui.label(f"No buying signal in the last {SIGNAL_DAYS} days.").classes("ttt-none")
 
         ui.label("What has changed").classes("ttt-sec")
-        if r.get("changes"):
-            for x in r["changes"]:
+        chgs = card_changes(t)
+        if chgs:
+            for x in chgs:
                 when = f'<span>{_e(x["date"])} · </span>' if x.get("date") else ""
                 ui.html(f'<div class="ttt-chg">{when}{_e(x["what"])}{_src(x.get("source_url"))}</div>',
                         sanitize=False)
@@ -520,6 +734,9 @@ def render_section(s, rf, state, rows):
     live = need == 0
     by_norm = {norm(r["name"]): r for r in rows}
     hints = {t["key"]: hint_for(by_norm.get(norm(t["name"]))) for t in top}
+    # Heaviest buying signal first; the user's own order inside each group.
+    rank = {t["key"]: strength(t, now.date(), (by_norm.get(norm(t["name"])) or {}).get("signal"))
+            for t in top}
 
     if live:
         start_research(email, user_dir, hints=hints)
@@ -572,6 +789,9 @@ def render_section(s, rf, state, rows):
             with ui.element("div").style("display:flex;gap:12px;align-items:center;"):
                 ui.label(f"{len(top)} of {MIN_TOP}" if not live else
                          f"{len(top)} companies").classes("ttt-count" + (" ok" if live else ""))
+                if live:
+                    ui.label(f"{sum(1 for v in rank.values() if v)} with a buying signal, "
+                             f"{sum(1 for v in rank.values() if v == 2)} heavy").classes("ttt-none")
                 if live and not is_running(email):
                     with ui.element("button").classes("fd-gb").props('type="button"').style(
                             "padding:6px 14px;font-size:12px;").on("click", _refresh_all):
@@ -613,7 +833,7 @@ def render_section(s, rf, state, rows):
 
     if top and live:
         with ui.element("div").classes("tmt-grid").style("margin-bottom:22px;"):
-            for t in top:
+            for t in sorted(top, key=lambda t: -rank[t["key"]]):
                 _card(ui, t, by_norm.get(norm(t["name"])), now, email,
                       _refresh, _remove, live)
 
