@@ -391,7 +391,11 @@ def get_recent_inbox(access_token: str, since_minutes: int = 60,
 
     import time as _time
     cutoff_epoch = int(_time.time()) - (since_minutes * 60)
-    query = f"in:inbox after:{cutoff_epoch}"
+    # All received mail, not just the Inbox: Gmail filters that skip the
+    # Inbox (a "Bounces" or "Prospects" label) hid every NDR and most
+    # replies from the reply/bounce scan (2026-12-09). Gmail search already
+    # leaves out Spam and Trash.
+    query = f"-in:sent -in:drafts -in:chats after:{cutoff_epoch}"
 
     try:
         # Step 1: List message IDs
